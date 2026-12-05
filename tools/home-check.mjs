@@ -10,6 +10,8 @@ mkdirSync('shots', { recursive: true })
 let failures = 0
 const b = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const p = await b.newPage({ viewport: { width: 1600, height: 900 }, locale: 'en-US' })
+// The checks type and read metres; a US browser would use feet
+await p.addInitScript(() => localStorage.setItem('homescape-units', 'metric'))
 const errors = []
 p.on('pageerror', (e) => errors.push(e.message))
 await p.goto(BASE)
@@ -450,12 +452,14 @@ await p.evaluate(() => window.__homescape.select(null))
   await p.evaluate((id) => window.__homescape.select({ type: 'room', id }), entrance.id)
   await p.waitForTimeout(300)
   await p.fill(`#d-${entrance.id}`, String(entrance.d + 0.5))
+  await p.press(`#d-${entrance.id}`, 'Enter')
   await p.waitForTimeout(300)
   L = await level()
   const fd2 = L.items.find((i) => i.id === frontDoor.id)
   ok(Math.abs(fd2.z - frontDoor.z - 0.5) < 1e-6, 'When Entrance gets 50 cm deeper the door on the front wall moves 50 cm too')
   ok(far.every((f) => L.items.find((i) => i.id === f.id).z === f.z), 'Items at the back stayed in place')
   await p.fill(`#d-${entrance.id}`, String(entrance.d - 1.5))
+  await p.press(`#d-${entrance.id}`, 'Enter')
   await p.waitForTimeout(300)
   L = await level()
   const g2 = L.rooms.find((r) => r.id === entrance.id)
@@ -2452,6 +2456,90 @@ ok(components(L) === 1, `Inner doors are added when an old plan (without inner d
     L.setMode('view')
   }, ids)
   await p.waitForTimeout(500)
+}
+
+// Units: lengths are read and shown in metres or feet, the plan stays in metres
+{
+  const failed = await p.evaluate(async () => {
+    const units = await import('/src/model/units.ts')
+    const near = (a, b) => Math.abs(a - b) <= 1e-9
+    const ft = 0.3048, inch = 0.0254
+    const bad = []
+    const check = (condition, name) => condition || bad.push(name)
+    // A typed unit wins, a bare number uses the setting, unclear text is refused instead of guessed
+    const lengths = [
+      ["12' 6\"", 'metric', 12.5 * ft], ["12'6", 'imperial', 12.5 * ft], ["12'-6 1/2\"", 'imperial', 12 * ft + 6.5 * inch], ['12ft 6in', 'metric', 12.5 * ft], ['12 feet 6½ inches', 'metric', 12 * ft + 6.5 * inch],
+      ['12′ 6″', 'metric', 12.5 * ft], ['12’ 6”', 'metric', 12.5 * ft], ["12' 6''", 'metric', 12.5 * ft], ['12.5 ft', 'metric', 12.5 * ft], ["12'", 'metric', 12 * ft], ['150 in', 'metric', 150 * inch], ['6 1/2"', 'metric', 6.5 * inch], ['½"', 'metric', 0.5 * inch],
+      ['12.6', 'imperial', 12.6 * ft], ['12.6', 'metric', 12.6], ['3.81 m', 'imperial', 3.81], ['381cm', 'imperial', 3.81], ['3810 mm', 'imperial', 3.81], ['3,81', 'metric', 3.81], ['.5 m', 'metric', 0.5], [' 3.81 METERS ', 'imperial', 3.81],
+    ]
+    const wrong = lengths.filter(([text, system, metres]) => !near(units.parseLength(text, system) ?? NaN, metres))
+    check(!wrong.length, `typed lengths in every format ${JSON.stringify(wrong)}`)
+    const refused = ['', 'abc', '12 6', "12' 14\"", "12.5' 6\"", '1/0"', '-3 m', '0', '3 km', '1e3', '1,250.5', 'Infinity', '9'.repeat(60)].filter((text) => units.parseLength(text, 'imperial') !== null)
+    check(!refused.length, `unclear, negative and zero lengths refused ${JSON.stringify(refused)}`)
+    check(near(units.parseLength('-3.5 m', 'metric', true), -3.5) && units.parseLength('0', 'metric', true) === 0, 'positions may be negative or zero')
+    check(units.formatLength(12.5 * ft, 'imperial') === "12' 6\"" && units.formatLength(12 * ft - 0.001, 'imperial') === "12' 0\"" && units.formatLength(6.5 * inch, 'imperial') === '6½"' && units.formatLength(0.5 * inch, 'imperial') === '½"' && units.formatLength(-ft, 'imperial') === "-1' 0\"" && units.formatLength(0, 'imperial') === '0"', 'feet and inches round to half an inch')
+    check(units.formatLength(3.81, 'metric') === '3.81 m' && units.formatArea(10, 'metric') === '10.00 m²' && units.formatArea(10, 'imperial') === '108 ft²' && units.formatThickness(0.1, 'imperial') === '3.9"', 'lengths, areas and thicknesses')
+    check(units.formatCardSize(4, 3.5, 'imperial') === `13'1" × 11'6"` && units.formatCardSize(0.3048 * 2 - 0.001, 0.2, 'imperial') === `2'0" × 8"` && units.formatCardSize(4, 3.5, 'metric') === '4 × 3.5 m', 'short card sizes')
+    check(Array.from({ length: 400 }, (_, i) => (i * inch) / 2 + inch / 2).every((metres) => near(units.parseLength(units.formatLength(metres, 'imperial'), 'metric'), metres)), 'shown feet and inches can be typed back')
+    check(units.regionUnits(['en', 'en-US']) === 'imperial' && units.regionUnits(['en-GB', 'en-US']) === 'metric' && units.regionUnits(['en', 'x']) === 'metric' && units.unitsOfHome('mi') === 'imperial' && units.unitsOfHome('km') === 'metric' && units.unitsOfHome(null) === null, 'automatic units follow Home Assistant or the region, never a bare language')
+    return bad
+  })
+  ok(!failed.length, `Lengths are typed and shown in metres or feet${failed.length ? `: ${failed.join(' | ')}` : ''}`)
+
+  // In a page of its own: the plan here stays as it is. Headless Chrome reports en-US, so automatic units are feet.
+  const context = await b.newContext({ viewport: { width: 1600, height: 900 }, locale: 'en-US' })
+  const q = await context.newPage()
+  const pageErrors = []
+  q.on('pageerror', (e) => pageErrors.push(e.message))
+  await q.goto(BASE)
+  await q.waitForSelector('body[data-ready="1"]')
+  const room = await q.evaluate(() => {
+    window.__homescape.setMode('edit')
+    const s = window.__homescape.getState().layout
+    const first = s.layout.levels.find((l) => l.id === s.levelId).rooms.find((r) => !r.parts?.length)
+    window.__homescape.select({ type: 'room', id: first.id })
+    return first
+  })
+  await q.waitForTimeout(300)
+  const texts = () => q.evaluate(() => [...document.querySelectorAll('[data-room-tag], nav[aria-label="Build bar"]')].map((n) => n.textContent).join(' '))
+  const plan = () => q.evaluate(() => JSON.stringify(window.__homescape.getState().layout.layout))
+  const choose = async (value) => {
+    if (!(await q.locator('#language-menu').isVisible().catch(() => false))) await q.click('#language-toggle')
+    await q.locator(`#language-menu [data-unit-choice="${value}"]`).click()
+    await q.waitForTimeout(150)
+  }
+  const metres = /\d × [\d.]+ m/, feet = /\d' \d/
+  await choose('auto')
+  const automatic = await texts()
+  await choose('metric')
+  const inMetres = await texts()
+  const before = await plan()
+  await choose('imperial')
+  const inFeet = await texts()
+  ok(feet.test(automatic) && metres.test(inMetres) && !metres.test(inFeet) && feet.test(inFeet) && before === (await plan()), 'Room labels and the build bar follow the units (feet by default in the US), and the plan does not change')
+  // Escape closes the menu and the selection with it
+  await q.keyboard.press('Escape')
+  await q.evaluate((id) => window.__homescape.select({ type: 'room', id }), room.id)
+  await q.waitForTimeout(200)
+  await q.fill(`#w-${room.id}`, "12' 6\"")
+  await q.press(`#w-${room.id}`, 'Enter')
+  await q.waitForTimeout(300)
+  const typed = await q.evaluate((id) => {
+    const s = window.__homescape.getState().layout
+    return s.layout.levels.find((l) => l.id === s.levelId).rooms.find((r) => r.id === id).w
+  }, room.id)
+  ok(Math.abs(typed - 12.5 * 0.3048) < 1e-6, `A room width typed in feet and inches is stored in metres (${typed})`)
+  // Automatic units follow Home Assistant's setting: a fake live source says km (never a real home)
+  await choose('auto')
+  await q.keyboard.press('Escape')
+  await q.evaluate(() => window.__homescape.fakeLive())
+  await q.waitForTimeout(600)
+  const live = await texts()
+  await q.evaluate(() => window.__homescape.demo())
+  await q.waitForTimeout(600)
+  ok(metres.test(live) && feet.test(await texts()), 'Automatic units follow Home Assistant while connected, and the region without it')
+  ok(!pageErrors.length, `No page errors while switching units${pageErrors.length ? `: ${pageErrors.join(' | ')}` : ''}`)
+  await context.close()
 }
 
 // Save protection: before a migration a raw copy of the old version is kept; an unreadable record is copied to the rescue key before it can be overwritten
