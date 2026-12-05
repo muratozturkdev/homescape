@@ -30,7 +30,9 @@ import { regenerateFromHa } from './regenerate'
 import { KIND_ICON } from './kindIcons'
 import { fmt, type RoomStats } from './useHome'
 import { CAMERA_BASE_HEIGHT, CAMERA_SUPPORTS, defaultCameraHeight, type CameraMountSurface } from '@/model/cameraMount'
+import { ReferencePlanControls } from './ReferencePlanControls'
 import { LengthField } from './LengthField'
+import { useFloorPlanEditor } from '@/model/floorPlanEditor'
 import { currentUnits, formatArea, formatLength, formatThickness, useUnits } from '@/model/units'
 
 /** Longest side of a room that can be typed (m) */
@@ -1992,12 +1994,14 @@ function EditHelp() {
   const hasRegistry = useHa((s) => Boolean(s.registry))
   const list = useUnboundDevices()
   const [more, setMore] = useState(false)
+  // A large floor plan surface is open: show its step only
+  const guide = useFloorPlanEditor((s) => s.activeWorkspace !== null)
   const shown = more ? list : list.slice(0, 8)
   return (
     <div className={panel}>
       <Header eyebrow={empty ? t('Empty plan') : t('Edit')} title={empty ? t('Draw your home') : t('Shape your home')} Icon={Pencil} />
       <div className={`${body} gap-3 text-[13px] leading-relaxed text-ink-2`}>
-        <ol className="grid gap-2">
+        {!guide && <ol className="grid gap-2">
           {STEPS[empty ? 'empty' : 'edit'].map(([title, text], i) => (
             <li key={title} className="grid grid-cols-[24px_1fr] gap-2">
               <span className="grid size-6 place-items-center rounded-full bg-brand-50 font-mono text-[11px] font-semibold text-brand">{i + 1}</span>
@@ -2006,15 +2010,16 @@ function EditHelp() {
               </span>
             </li>
           ))}
-        </ol>
-        {!empty && <HomeType />}
-        {empty && hasRegistry && (
+        </ol>}
+        {!guide && !empty && <HomeType />}
+        <ReferencePlanControls />
+        {!guide && empty && hasRegistry && (
           <button type="button" onClick={regenerateFromHa} className="flex items-center justify-center gap-2 rounded-xl border border-line py-2 text-[12.5px] font-semibold text-ink-2 hover:border-brand hover:text-brand">
             <WandSparkles size={15} />
             {t('Or set it up automatically from the Home Assistant areas')}
           </button>
         )}
-        {backup && (
+        {!guide && backup && (
           <button
             type="button"
             onClick={() => {
@@ -2035,7 +2040,7 @@ function EditHelp() {
             </span>
           </button>
         )}
-        {list.length > 0 && (
+        {!guide && list.length > 0 && (
           <div className="grid gap-1.5">
             <p className="text-[12px] font-semibold text-ink">{t('Devices not bound to any item ({count})', { count: list.length })}</p>
             {shown.map(({ e, kind, extra }) => {
@@ -2073,6 +2078,8 @@ function EditHelp() {
 export default function Inspector({ stats }: { stats: Record<string, RoomStats> }) {
   // Redraws every card when the units change; the cards read them with currentUnits()
   useUnits()
+  // The build bar is hidden under a large floor plan surface: the panel can use its space
+  const guide = useFloorPlanEditor((s) => s.activeWorkspace !== null)
   const fps = useView((s) => s.fps)
   // Whether the panel is open (ui/panelState.ts): when closed it slides out to the right (down on narrow screens) and hides
   const open = usePanel((s) => s.open)
@@ -2106,7 +2113,7 @@ export default function Inspector({ stats }: { stats: Record<string, RoomStats> 
         data-open={open ? '1' : '0'}
         aria-hidden={open ? undefined : true}
         className={`pointer-events-none absolute inset-x-3 z-30 flex max-h-(--sheet) flex-col justify-end transition-[translate,opacity,visibility] duration-200 ease-out lg:inset-x-auto lg:right-4 lg:top-4 lg:max-h-none lg:w-(--panel-w) lg:justify-start ${
-          mode === 'edit' ? 'bottom-[176px] lg:bottom-[184px]' : 'bottom-[76px] lg:bottom-[84px]'
+          guide ? 'bottom-3 lg:bottom-4' : mode === 'edit' ? 'bottom-[176px] lg:bottom-[184px]' : 'bottom-[76px] lg:bottom-[84px]'
         } ${helpOnly ? 'hidden lg:flex' : ''} ${open ? '' : 'invisible translate-y-[calc(100%+80px)] opacity-0 lg:translate-x-[calc(100%+24px)] lg:translate-y-0'}`}
       >
         <SheetGrip />

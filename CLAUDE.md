@@ -25,7 +25,7 @@ Writing rule (everywhere: code, UI text, docs, commits): no em dash or en dash c
 | Topic | Decision |
 | --- | --- |
 | Distribution | A plain web app that also runs inside Home Assistant: as an app (add-ons were renamed Apps in Home Assistant 2026.2) with an ingress panel, or as built files in `/config/www` behind a Webpage dashboard (section 4). |
-| Editing | Directly in 3D (no 2D plan editor). Precision comes from the top-down plan view and 0.25 m / 0.05 m snapping. |
+| Editing | Native rooms and items are edited directly in 3D. Reference-image detection has a dedicated central 2D correction workspace; its normalized image coordinates feed the same native generation pipeline. Precision in 3D comes from the top-down plan view and 0.25 m / 0.05 m snapping. |
 | Test data | A real HA may be read read-only (for example through an MCP server). Never call services, never change settings. |
 | Name | Homescape (package `homescape`). |
 | Visual language | A pastel isometric dollhouse plus its night version. |
@@ -53,7 +53,7 @@ npm run promo:x         # short promo for X and the README (tools/promo-x.mjs: s
 npm run media           # README screenshots: docs/screenshots/overview.png (the Home Assistant app page) and dashboard.png
 npm run perf            # performance: fps idle and while rotating, main thread time, draw calls, triangles (Retina emulation, PERF_DPR)
 npm run check           # all regression suites below (dev server must be running)
-npm run check:controls  # camera (rotate by default, right drag and Space pan, hand mode), editing, placement, item search (types, English names), the sectional sofa card: 64 checks
+npm run check:controls  # camera (rotate by default, right drag and Space pan, hand mode), editing, placement, item search (types, English names), the sectional sofa card, the floor plan tools: 65 checks
 npm run check:world     # homes, floors, outdoor walls, View clickability, quick pill (position, touch, one thing at a time), Dashboard (layout, animation), search, walk (walls, stairs, sun without leaks), garage door, home flight, tablet panel, fullscreen guide, home screen app, room names on and off: 51 checks
 npm run check:interior  # cabinet interiors and doors, the tall kitchen cabinet's types, screens and the TV film, people moving, pressing devices, watching TV, the counter sink, routes, pets roaming: 26 checks
 npm run check:outdoor   # ground surfaces and road markings, rotating roads, street furniture rules, street lamp light: 34 checks
@@ -68,6 +68,8 @@ npm run check:weather   # HA weather: rain, snow, storm, fog, wind, clouds, prev
 npm run check:dashboard # Dashboard customization: moving and dragging cards, hiding cards, tiles and rows, favorites, saving, new rooms, sync to HA, reset, phone: 15 checks
 npm run check:apartment # apartment mode: House / Apartment and the building floor, floor names, no roof or roof controls, the street below with the facade, nobody waiting outside, arrivals and the walk inside the entrance, reload, undo; gardens, roads and their items down on the street (labels, lights, railing, walk, dragging, the placing ghost, street life) while the balcony stays up: 34 checks
 npm run check:windows   # fixed windows: the Opens / Fixed switch, no hinge or flip on a fixed window, the preset card, undo; sliding doors, hinged door width, double windows, wall openings, garage door width: 43 checks
+npm run check:floor-plan # reference floor plan guide (beta): image changes, photos taken at an angle, scale from several lines, light walls, automatic plan type on drawn samples (tools/floor-plan-samples.mjs), detection in the background, detecting again without losing corrections, review list, generation, drafts (reloads, two tabs, unreadable and newer data), project files, meters and feet, themes, phone, why a place is no room, exact wall positions, room types, Home Assistant areas, paste and drop, redo, use without a mouse, mirroring, the sample plan, door symbols, hinge and swing, suggested stairs, walls drawn as two lines, the picked wall color, AVIF, HEIC and SVG files (tools/floor-plan-images.mjs; docs/floor-plan-workspace.md): 385 checks
+npm run bench:floor-plan # how well floor plans are detected, on random drawn plans with known answers or a folder of your own (tools/floor-plan-bench.mjs, tools/floor-plan-set.mjs); a measurement, not a check
 npm run check:home      # editing and items: doors, bindings, shaped rooms, resizing, deletion, item settings and models, the L sectional sofa, lights, migrations, people cues, groups, meters and feet, storage protection: 217 checks
 ```
 
@@ -137,6 +139,7 @@ src/
 │  ├─ pets.ts           pets: walking grid, A*, needs, goals
 │  ├─ migrate.ts        stored plan migrations
 │  ├─ units.ts          meters or feet: choice (useUnits), display (formatLength...) and reading (parseLength); data is always in metres
+│  ├─ referencePlan.ts, floorPlan*.ts, heifHeader.ts, pageImage.ts   reference floor plan: image and file formats, scale, detection, corrections, import, review, drafts and project files (docs/floor-plan-workspace.md)
 │  ├─ ids.ts            uid
 │  ├─ generate.ts       auto plan from HA areas + entities
 │  └─ layoutStore.ts    plan, selection, mode, tool, undo/redo, localStorage, JSON export/import
@@ -581,4 +584,4 @@ Rules:
 
 - Visual inspiration: WareTrack by Dilum Sanjaya.
 - License: GPL-3.0-or-later (`LICENSE`, `package.json > license`). Licenses of the libraries, fonts and generated sounds: `THIRD_PARTY_NOTICES.md` (home-assistant-js-websocket Apache-2.0, Lucide ISC, Stable Audio 3 sounds under the Stability AI Community License).
-- Running inside Home Assistant (user guide): `docs/home-assistant.md`. Contributing: `CONTRIBUTING.md`.
+- User guides: running inside Home Assistant `docs/home-assistant.md`, importing a floor plan `docs/floor-plan-import.md`. Contributing: `CONTRIBUTING.md`.

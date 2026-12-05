@@ -11,6 +11,8 @@ import type { Item } from '@/model/types'
 import { AlarmBanner } from '@/ui/AlarmBanner'
 import { generateLayout } from '@/model/generate'
 import { activeLevel, useLayout } from '@/model/layoutStore'
+import { floorPlanWorkspaceActive, useFloorPlanEditor } from '@/model/floorPlanEditor'
+import { useReferencePlan } from '@/model/referencePlan'
 import { isApartment } from '@/model/apartment'
 import { usePlacement } from '@/model/placement'
 import { cameraApi, toggleRoof, useView } from '@/scene/camera'
@@ -120,6 +122,8 @@ function useShortcuts() {
       if (isField(e.target)) return
       // In first-person walk FpsControls handles the keys (WASD walks, Esc exits)
       if (useView.getState().fps) return
+      // The 2D floor plan workspace has its own keys (ui/FloorPlanWorkspace.tsx); the hidden 3D editor must not undo, delete or move anything
+      if (floorPlanWorkspaceActive()) return
       const s = useLayout.getState()
 
       if (e.key === 'Alt' || e.key === 'Shift') {
@@ -434,6 +438,7 @@ export default function App() {
   const [welcome, setWelcome] = useState(() => !SITE && askStandalone())
   const [connectOpen, setConnectOpen] = useState(welcome)
   const mode = useLayout((s) => s.mode)
+  const floorPlanWorkspace = useFloorPlanEditor((s) => s.activeWorkspace !== null)
   const dashboard = useView((s) => s.dashboard) && mode === 'view'
   const dash = usePresence(dashboard, 200)
   const fps = useView((s) => s.fps)
@@ -502,6 +507,8 @@ export default function App() {
       planView: (on) => useView.getState().setPlan(on),
       getState: () => ({ layout: useLayout.getState(), ha: { status: useHa.getState().status, entities: Object.keys(useHa.getState().entities).length } }),
       camera: () => cameraApi.debug(),
+      // Reference floor plans and their correction sessions, and whether the plan view is on (tests never import stores)
+      floorPlan: () => ({ plans: useReferencePlan.getState().plans, sessions: useFloorPlanEditor.getState().sessions, planView: useView.getState().plan }),
       // Camera commands and framing (tests do not import the camera module: after HMR it would be a second copy)
       cameraPan: (x, z) => cameraApi.pan(x, z),
       framePose: (rooms, pad) => cameraApi.framePose(rooms, pad),
@@ -531,7 +538,7 @@ export default function App() {
       roof: () => import('@/scene/camera').then((m) => ({ ...m.roofView })),
       weather: () => import('@/scene/weatherState').then((m) => ({ ...m.weatherDebug, light: { ...m.weatherLight } })),
       weatherPreview: (sky) => import('@/ha/weather').then((m) => m.useWeatherPref.getState().setPreview((sky ?? null) as never)),
-      fakeLive: () => import('@/dev/fakeLive').then((m) => m.fakeLive()),
+      fakeLive: (areas) => import('@/dev/fakeLive').then((m) => m.fakeLive(areas)),
       doorTraffic: () => import('@/scene/doorTraffic').then((m) => Object.keys(m.useDoorTraffic.getState().open)),
       fakeLiveCalls: () => import('@/dev/fakeLive').then((m) => [...m.fakeCalls]),
       sync: () => import('@/ha/planSync').then((m) => JSON.parse(JSON.stringify(m.syncDebug()))),
@@ -587,7 +594,7 @@ export default function App() {
       <div id="quick-layer" className="pointer-events-none absolute inset-0 z-[40] overflow-hidden">
         <QuickPill />
       </div>
-      {!fps && <PinLayer stats={stats} />}
+      {!fps && !floorPlanWorkspace && <PinLayer stats={stats} />}
       <div className="pointer-events-none absolute inset-0 flex flex-col">
         <TopBar onConnect={() => setConnectOpen(true)} />
         <div className="relative flex-1">
@@ -600,10 +607,10 @@ export default function App() {
             <>
               {!dashboard && (
                 <>
-                  {mode === 'view' ? <KpiTiles totals={totals} /> : <EditToolbar />}
-                  <MapControls />
+                  {!floorPlanWorkspace && (mode === 'view' ? <KpiTiles totals={totals} /> : <EditToolbar />)}
+                  {!floorPlanWorkspace && <MapControls />}
                   <Inspector stats={stats} />
-                  {mode === 'edit' ? <BuildBar /> : <RoomBar stats={stats} />}
+                  {!floorPlanWorkspace && (mode === 'edit' ? <BuildBar /> : <RoomBar stats={stats} />)}
                 </>
               )}
               {/* The dashboard stays briefly while leaving and fades out (index.css > dash-out) */}
@@ -612,8 +619,8 @@ export default function App() {
           )}
         </div>
       </div>
-      {mode === 'edit' && <EmptyHint />}
-      {mode === 'edit' && <MultiBar />}
+      {mode === 'edit' && !floorPlanWorkspace && <EmptyHint />}
+      {mode === 'edit' && !floorPlanWorkspace && <MultiBar />}
       <AlarmBanner />
       <SearchPalette />
       <SyncPrompt />
