@@ -1868,6 +1868,8 @@
  "{room} deleted. ⌘Z undoes it.": "{room} silindi. Geri almak için ⌘Z.",
  "{value}%": "%{value}",
  "⌥ or ⇧ + left drag": "⌥ ya da ⇧ + sol sürükle",
+ "Does not fit on the wall": "Duvara sığmıyor",
+ "Invalid door width": "Geçersiz kapı genişliği",
  "Enter a length such as {example}.": "{example} gibi bir uzunluk girin.",
  "Enter a length between {min} and {max}.": "{min} ile {max} arasında bir uzunluk girin.",
  "Meters": "Metre",

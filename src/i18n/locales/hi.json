@@ -1868,6 +1868,8 @@
  "{room} deleted. ⌘Z undoes it.": "{room} हटा दिया गया। पूर्ववत करने के लिए ⌘Z दबाएँ।",
  "{value}%": "{value}%",
  "⌥ or ⇧ + left drag": "⌥ या ⇧ + बायाँ ड्रैग",
+ "Does not fit on the wall": "दीवार पर नहीं समाता",
+ "Invalid door width": "दरवाज़े की चौड़ाई अमान्य है",
  "Enter a length such as {example}.": "लंबाई दर्ज करें, जैसे {example}।",
  "Enter a length between {min} and {max}.": "{min} और {max} के बीच की लंबाई दर्ज करें।",
  "Meters": "मीटर",

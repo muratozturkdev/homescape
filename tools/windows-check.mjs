@@ -1,6 +1,6 @@
 // Fixed windows regression test: the window card's Opens / Fixed switch, no hinge and direction controls and no flip
 // bubble on a fixed window, the "Fixed window" card in the item bar, back to an opening window. Also the sliding glass
-// door (width, the side that opens, no swing area), the double window (a sensor per sash) and the doorless wall opening
+// door (width, the side that opens, no swing area), the width of a hinged door, the double window (a sensor per sash) and the doorless wall opening
 // (width, door height or up to the ceiling, a passage for the walk). `npm run dev` must be
 // running first. Run: npm run check:windows   Screenshots: shots/windows-*.png
 import { chromium } from 'playwright'
@@ -158,6 +158,49 @@ await p.click('#door-hinged')
 await settle()
 const back = await item('d-slide')
 ok(!back.variant && back.len == null, 'Hinged makes it a 1 m hinged door again')
+
+// --- Hinged door width: 0.6 to 1.2 m in its card; a door without a width (older plans) stays 1 m ---
+const doorShape = (len) =>
+  p.evaluate(async (len) => {
+    const geo = await import('/src/model/geometry.ts')
+    const rules = await import('/src/model/rules.ts')
+    const lv = window.__homescape.getState().layout.layout.levels[0]
+    const it = { ...lv.items.find((i) => i.id === 'd-slide'), len }
+    const others = { ...lv, items: lv.items.filter((i) => i.id !== 'd-slide') }
+    return { half: geo.apertureOf(it)?.half, check: rules.checkItem(others, it, 'd-slide'), chair: rules.checkItem({ ...lv, items: [...others.items, it] }, { kind: 'chair', x: 2.5, z: 2.75, rot: 0 }).ok }
+  }, len)
+const legacy = await doorShape(undefined)
+const wideCard = await p.evaluate(() => {
+  const s = document.querySelector('#len-d-slide')
+  return s ? { min: Number(s.min), max: Number(s.max), value: Number(s.value) } : null
+})
+ok(Math.abs(legacy.half - 0.5) < 1e-6 && wideCard?.min === 0.6 && wideCard.max === 1.2 && wideCard.value === 1, `A hinged door is 1 m wide until its width is set, and its card offers 0.6 to 1.2 m (${JSON.stringify(wideCard)})`)
+await p.locator('#len-d-slide').fill('0.8')
+await settle()
+const narrow = await doorShape(0.8)
+ok((await item('d-slide')).len === 0.8 && Math.abs(narrow.half - 0.4) < 1e-6, `The slider makes it 0.8 m, and the wall opening follows (half ${narrow.half})`)
+ok(!legacy.chair && narrow.chair, 'A narrower door swings less far into the room: a chair fits closer to it')
+const tooWide = await doorShape(1.5), tooNarrow = await doorShape(0.4)
+ok(!tooWide.check.ok && !tooNarrow.check.ok && /door width/i.test(tooWide.check.reason), `Widths outside 0.6 to 1.2 m are refused (${tooWide.check.reason})`)
+// A 1.15 m door does not fit in a 1.2 m wall between two corners: its frame would reach into the side walls
+await p.evaluate(() => {
+  const L = window.__homescape.getState().layout
+  L.addRoom({ name: 'Closet', floor: 'wood', x: 0, z: 4, w: 1.2, d: 1.5 })
+})
+const closet = await p.evaluate(async () => {
+  const rules = await import('/src/model/rules.ts')
+  const lv = window.__homescape.getState().layout.layout.levels[0]
+  const door = (len) => rules.checkItem(lv, { id: 'd-closet', kind: 'door', x: 0.6, z: 4.21, rot: 0, len })
+  return [door(0.9).ok, door(1.15).ok, door(1.15).reason]
+})
+ok(closet[0] && !closet[1], `A wider door must still fit between the corners of its wall (${closet[2]})`)
+await p.evaluate(() => {
+  const L = window.__homescape.getState().layout
+  const lv = L.layout.levels[0]
+  L.deleteRoom(lv.rooms.find((r) => r.name === 'Closet').id)
+  L.updateItem('d-slide', { len: undefined })
+})
+await settle()
 
 // --- Double window (GitHub issue #7): two sashes from the middle, each following its own sensor ---
 // In the wall to a second room (an interior wall stays full height in View, so the window is not cut away)

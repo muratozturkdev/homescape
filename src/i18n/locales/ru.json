@@ -1868,6 +1868,8 @@
  "{room} deleted. ⌘Z undoes it.": "Комната {room} удалена. Отменить: ⌘Z.",
  "{value}%": "{value} %",
  "⌥ or ⇧ + left drag": "⌥ или ⇧ + перетаскивание левой кнопкой",
+ "Does not fit on the wall": "Не помещается на стене",
+ "Invalid door width": "Недопустимая ширина двери",
  "Enter a length such as {example}.": "Введите длину, например {example}.",
  "Enter a length between {min} and {max}.": "Введите длину от {min} до {max}.",
  "Meters": "Метры",

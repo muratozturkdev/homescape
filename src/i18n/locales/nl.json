@@ -1868,6 +1868,8 @@
  "{room} deleted. ⌘Z undoes it.": "{room} verwijderd. Ongedaan maken met ⌘Z.",
  "{value}%": "{value}%",
  "⌥ or ⇧ + left drag": "⌥ of ⇧ + met links slepen",
+ "Does not fit on the wall": "Past niet op de muur",
+ "Invalid door width": "Ongeldige deurbreedte",
  "Enter a length such as {example}.": "Voer een lengte in, bijvoorbeeld {example}.",
  "Enter a length between {min} and {max}.": "Voer een lengte in tussen {min} en {max}.",
  "Meters": "Meter",

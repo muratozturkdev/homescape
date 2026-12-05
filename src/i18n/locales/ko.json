@@ -1868,6 +1868,8 @@
  "{room} deleted. ⌘Z undoes it.": "{room} 삭제됨. ⌘Z로 되돌릴 수 있어요.",
  "{value}%": "{value}%",
  "⌥ or ⇧ + left drag": "⌥ 또는 ⇧ + 왼쪽 드래그",
+ "Does not fit on the wall": "벽에 맞지 않음",
+ "Invalid door width": "잘못된 문 폭",
  "Enter a length such as {example}.": "{example}처럼 길이를 입력하세요.",
  "Enter a length between {min} and {max}.": "{min}에서 {max} 사이의 길이를 입력하세요.",
  "Meters": "미터",

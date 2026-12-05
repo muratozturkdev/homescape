@@ -1868,6 +1868,8 @@
  "{room} deleted. ⌘Z undoes it.": "Excluído: {room}. ⌘Z desfaz.",
  "{value}%": "{value}%",
  "⌥ or ⇧ + left drag": "⌥ ou ⇧ + arrastar com o esquerdo",
+ "Does not fit on the wall": "Não cabe na parede",
+ "Invalid door width": "Largura de porta inválida",
  "Enter a length such as {example}.": "Digite um comprimento, por exemplo {example}.",
  "Enter a length between {min} and {max}.": "Digite um comprimento entre {min} e {max}.",
  "Meters": "Metros",

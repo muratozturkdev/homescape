@@ -1868,6 +1868,8 @@
  "{room} deleted. ⌘Z undoes it.": "{room}を削除しました。⌘Zで元に戻せます。",
  "{value}%": "{value}%",
  "⌥ or ⇧ + left drag": "⌥ または ⇧ + 左ドラッグ",
+ "Does not fit on the wall": "壁に収まりません",
+ "Invalid door width": "ドアの幅が無効です",
  "Enter a length such as {example}.": "{example} のように長さを入力してください。",
  "Enter a length between {min} and {max}.": "{min} から {max} までの長さを入力してください。",
  "Meters": "メートル",
