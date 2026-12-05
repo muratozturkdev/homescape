@@ -11,10 +11,23 @@ const report = (condition, name) => {
   if (!condition) failures += 1
 }
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+// A slow computer, such as a shared CI runner, needs more than Playwright's 30 s for some steps
+const SLOW = 120_000
+const newContext = browser.newContext.bind(browser)
+browser.newContext = async options => {
+  const context = await newContext(options)
+  context.setDefaultTimeout(SLOW)
+  return context
+}
 const page = await browser.newPage()
+page.setDefaultTimeout(SLOW)
 await page.goto(BASE)
+// Before the long checks in this page, which keep it too busy to start
+await page.waitForSelector('body[data-ready="1"]')
 
 const results = await page.evaluate(async ({ styles, drawSource, accuracySource, randomSource, scoreSource }) => {
+  // The labels of the drawn plans use the app's font, the same on every platform
+  await document.fonts.load('22px "Plus Jakarta Sans Variable"')
   const drawSample = new Function(`return ${drawSource}`)()
   const sampleAccuracy = new Function(`return ${accuracySource}`)()
   const m = await import('/src/model/floorPlanCoordinates.ts')
@@ -1775,7 +1788,7 @@ const webpOf = async (tab, png) => Buffer.from(await tab.evaluate(async data => 
   canvas.getContext('2d').drawImage(image, 0, 0)
   return canvas.toDataURL('image/webp', 1).split(',')[1]
 }, png.toString('base64')), 'base64')
-const samplePng = async (tab, style, layout = 0) => Buffer.from(await tab.evaluate(({ source, style, layout }) => new Function(`return ${source}`)()(style, layout).canvas.toDataURL('image/png').split(',')[1], { source: drawSample.toString(), style, layout }), 'base64')
+const samplePng = async (tab, style, layout = 0) => Buffer.from(await tab.evaluate(async ({ source, style, layout }) => (await document.fonts.load('22px "Plus Jakarta Sans Variable"'), new Function(`return ${source}`)()(style, layout).canvas.toDataURL('image/png').split(',')[1]), { source: drawSample.toString(), style, layout }), 'base64')
 const goToLab = async name => { await lab.locator(`[data-reference-plan] [data-guide-step="${name}"]`).click(); await lab.locator(`[data-reference-plan] [data-guide-step="${name}"][aria-current="step"]`).waitFor() }
 const studio = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-GB' })
 const lab = await studio.newPage()
