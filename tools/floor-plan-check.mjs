@@ -3,6 +3,7 @@ import { chromium } from 'playwright'
 import { drawSample, sampleAccuracy, SAMPLE_STYLES } from './floor-plan-samples.mjs'
 import { drawRandomPlan, scorePlan } from './floor-plan-set.mjs'
 import { avifImage, claiming, heicImage, heifBox, hostileSvg, svgFile, svgWalls } from './floor-plan-images.mjs'
+import { hostilePdf, hugePicturePdf, japanesePdf, lockedPdf, makePdf, planPage, scannedPdf } from './floor-plan-pdf.mjs'
 
 const BASE = process.env.HOMESCAPE_URL ?? 'http://localhost:5190/'
 let failures = 0
@@ -3175,6 +3176,156 @@ for (const granted of [false, true]) {
   report(onTop && once && await notice.count() === 0 && await planNow() === 'Sample floor plan', 'on a phone the question is shown once, above the open plan')
   report(!problems.length, `no errors with paste, drop, sample, mirror and redo ${problems.join('; ')}`)
   await easyContext.close()
+}
+
+// PDFs: pages become images, and nothing in a file can run, load anything or hang the page
+{
+  const pdfContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-GB' })
+  const tab = await pdfContext.newPage()
+  const problems = [], far = []
+  let dialogs = 0
+  tab.on('pageerror', error => problems.push(error.message))
+  tab.on('dialog', dialog => { dialogs++; void dialog.dismiss() })
+  pdfContext.on('request', request => { if (!/^(data|blob):/.test(request.url()) && new URL(request.url()).host !== new URL(BASE).host) far.push(request.url()) })
+  const loaded = []
+  pdfContext.on('request', request => { if (request.resourceType() === 'fetch' && /bcmap|[.]wasm/.test(request.url())) loaded.push(request.url().replace(/.*[/]|[?].*/g, '')) })
+  await tab.goto(BASE)
+  await tab.waitForSelector('body[data-ready="1"]')
+  const loadedEarly = await tab.evaluate(() => performance.getEntriesByType('resource').some(entry => /floorPlanPdf|pdfjs|pdf[.]worker/.test(entry.name)))
+  /** Opens a PDF in the model: the message, or the size of a page and its colors at some points (shares of the page) */
+  const open = (file, points = [], page = 1) => tab.evaluate(async ({ data, points, page }) => {
+    const pdf = await import('/src/model/floorPlanPdf.ts')
+    try {
+      const document = await pdf.openPdf(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))]))
+      try {
+        const file = await document.image(page, 'plan')
+        const bitmap = await createImageBitmap(file)
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height), context = canvas.getContext('2d')
+        context.drawImage(bitmap, 0, 0)
+        return { pages: document.pages, type: file.type, w: bitmap.width, h: bitmap.height, colors: points.map(([x, y]) => context.getImageData(Math.round(x * bitmap.width), Math.round(y * bitmap.height), 1, 1).data[0]).join() }
+      } finally {
+        document.close()
+      }
+    } catch (error) {
+      return { error: error.message }
+    }
+  }, { data: file.toString('base64'), points, page })
+
+  // PDF coordinates start at the bottom left: the left wall, the first room, outside, and the door between the rooms
+  const points = [[105 / 842, .5], [250 / 842, .5], [20 / 842, .5], [404 / 842, 1 - 270 / 595]]
+  const plain = await open(makePdf([{ draw: planPage() }]), points)
+  report(plain.type === 'image/png' && plain.colors === '0,255,255,255' && plain.w <= 4096 && plain.w * plain.h <= 8_000_000 && plain.w * plain.h > 7_900_000 && Math.abs(plain.w / plain.h - 842 / 595) < .002 && !loadedEarly, `a PDF page becomes a detailed image, and PDF.js is only loaded for it (${plain.w} × ${plain.h})`)
+  const turned = await open(makePdf([{ draw: planPage(), more: '/Rotate 90' }]))
+  const long = await open(makePdf([{ w: 5000, h: 200, draw: '0 0 0 rg 0 0 50 50 re f' }]))
+  const second = await open(makePdf([{ draw: planPage() }, { draw: planPage(100) }]), [[105 / 842, .5], [205 / 842, .5]], 2)
+  report(turned.w === plain.h && turned.h === plain.w && long.w === 4096 && long.h === 163 && second.pages === 2 && second.colors === '255,0', 'turned, long and later pages are drawn correctly')
+
+  const hostile = await open(hostilePdf(), points)
+  const hacked = await tab.evaluate(() => 'hacked' in globalThis)
+  report(hostile.colors === plain.colors && !hacked && !dialogs && !far.length, `scripts in a PDF do not run, and nothing is loaded from other servers ${hostile.error ?? ''} ${far.join()}`)
+  const messages = []
+  for (const [name, file, expected] of [
+    ['damaged', Buffer.from('%PDF-1.7\nnothing else'), /may be damaged/],
+    ['locked', lockedPdf(), /protected with a password/],
+    ['empty', makePdf([{}]), /is empty/],
+    ['huge picture', hugePicturePdf(), /picture is too large/],
+    ['tiny page', makePdf([{ w: 4, h: 4, draw: planPage() }]), /unusual size/],
+    ['strip', makePdf([{ w: 9000, h: 20, draw: planPage() }]), /unusual size/],
+    ['endless page', makePdf([{ w: 1000000, h: 1000000, draw: planPage() }]), /unusual size/],
+  ]) {
+    const { error = 'opened' } = await open(file)
+    if (!expected.test(error)) messages.push(`${name}: ${error}`)
+  }
+  const tooLarge = await tab.evaluate(async () => (await import('/src/model/floorPlanPdf.ts')).openPdf({ size: 51 * 1024 * 1024 }).then(() => '', error => error.message))
+  report(!messages.length && /under 50 MB/.test(tooLarge), `PDFs that cannot be used say why ${messages.join('; ')}`)
+  const scan = await open(scannedPdf(), [[.3, .5], [.9, .9]])
+  const japanese = await open(japanesePdf(), points)
+  report(scan.colors === '0,255' && japanese.colors === plain.colors && loaded.sort().join() === '90ms-RKSJ-H.bcmap,Adobe-Japan1-UCS2.bcmap,jbig2.wasm', `scanned pages and Japanese text use the decoders and character maps that come with Homescape (${scan.error ?? scan.colors}; ${japanese.error ?? ''}; ${loaded.join()})`)
+  await tab.waitForTimeout(1500)
+  const workers = tab.workers().filter(worker => /pdf[.]worker/.test(worker.url())).length
+  await tab.route(/pdf[.]worker/, route => route.abort())
+  const started = Date.now()
+  const noWorker = await open(makePdf([{ draw: planPage() }]))
+  await tab.unroute(/pdf[.]worker/)
+  report(workers === 0 && /may be damaged/.test(noWorker.error ?? '') && Date.now() - started < 10_000, `workers end with their PDF, and one that cannot start does not hang (${workers} left, ${noWorker.error ?? 'opened'}, ${Date.now() - started} ms)`)
+
+  // In the panel: several pages to choose from
+  const errorsBefore = problems.length
+  await tab.evaluate(() => {
+    window.__homescape.setMode('edit')
+    window.__homescape.getState().layout.addLevel({})
+  })
+  const field = tab.getByLabel('Upload reference image')
+  const planNow = () => tab.evaluate(() => {
+    const plan = Object.values(window.__homescape.floorPlan().plans)[0]
+    return plan && { name: plan.name, w: plan.source.width, image: Math.max(plan.image.width, plan.image.height) }
+  })
+  const book = { name: 'House plans.pdf', mimeType: 'application/pdf', buffer: makePdf(Array.from({ length: 14 }, (_, index) => ({ draw: index === 1 ? '' : planPage(index * 5) }))) }
+  const picker = tab.locator('[data-pdf-pages]')
+  const drawn = count => tab.waitForFunction(n => document.querySelectorAll('[data-pdf-page][data-drawn="yes"]').length === n, count, { timeout: 20_000 }).then(() => true, () => false)
+  await field.setInputFiles(book)
+  await picker.waitFor()
+  const firstBatch = await drawn(12)
+  await tab.screenshot({ path: 'shots/floor-plan-pdf.png' })
+  const range = await picker.locator('[role="status"]').textContent()
+  // No shortcut may reach the editor behind the dialog
+  const levels = () => tab.evaluate(() => [window.__homescape.getState().layout.layout.levels.length, window.__homescape.getState().layout.past.length].join())
+  const levelsBefore = await levels()
+  await tab.keyboard.press('Control+z')
+  const untouched = await levels() === levelsBefore
+  const inDialog = []
+  for (const key of [...Array(16).fill('Tab'), ...Array(17).fill('Shift+Tab')]) {
+    await tab.keyboard.press(key)
+    inDialog.push(await picker.evaluate(node => node.contains(document.activeElement) && document.activeElement !== node))
+  }
+  report(inDialog.every(Boolean), 'Tab stays in the page choice of a PDF')
+  await tab.locator('[data-pdf-next]').click()
+  const secondBatch = await drawn(2)
+  await tab.keyboard.press('Escape')
+  await picker.waitFor({ state: 'detached' })
+  report(firstBatch && secondBatch && range === 'Pages 1 to 12 of 14' && untouched && await planNow() === undefined && await field.isEnabled(), `a PDF with several pages shows them in parts, and Escape opens nothing (${range})`)
+
+  await field.setInputFiles(book)
+  await tab.locator('[data-pdf-next]').click()
+  await tab.locator('[data-pdf-page="13"]').click()
+  const chosen = await tab.waitForFunction(() => Object.values(window.__homescape.floorPlan().plans)[0]).then(planNow)
+  report(chosen.name === 'House plans, page 13' && chosen.w > 3000 && chosen.image === 2048 && await picker.count() === 0, `the chosen page opens like an image (${JSON.stringify(chosen)})`)
+
+  // Known by its content, without a type or an ending; an empty page replaces nothing
+  await tab.locator('[data-reference-plan] [data-guide-step="image"]').click()
+  await field.setInputFiles({ name: 'empty', mimeType: '', buffer: makePdf([{}]) })
+  await tab.locator('[data-replace-confirm]').click()
+  const emptyError = await tab.locator('[data-upload-error]').waitFor({ timeout: 10_000 }).then(() => tab.locator('[data-upload-error]').textContent(), () => '')
+  const kept = (await planNow()).name === 'House plans, page 13'
+  await field.setInputFiles({ name: 'single', mimeType: '', buffer: makePdf([{ draw: planPage() }]) })
+  await tab.locator('[data-replace-confirm]').click()
+  const replaced = await tab.waitForFunction(() => Object.values(window.__homescape.floorPlan().plans)[0]?.name === 'single', null, { timeout: 10_000 }).then(() => true, () => false)
+  report(/is empty/.test(emptyError) && kept && replaced, 'PDFs are known by their content, a single page opens at once, and an empty one replaces nothing')
+
+  // Another floor while choosing: nothing opens anywhere
+  await field.setInputFiles(book)
+  await tab.locator('[data-replace-confirm]').click()
+  await picker.waitFor()
+  await tab.evaluate(() => window.__homescape.getState().layout.addLevel({}))
+  await picker.waitFor({ state: 'detached' })
+  await tab.waitForTimeout(1500)
+  const after = await tab.evaluate(() => Object.values(window.__homescape.floorPlan().plans).map(plan => plan.name).join())
+  report(after === 'single' && tab.workers().every(worker => !/pdf[.]worker/.test(worker.url())), `changing the floor while choosing opens nothing and ends the PDF (${after})`)
+
+  await tab.setViewportSize({ width: 390, height: 844 })
+  const sheet = tab.locator('#panel-open-sheet')
+  if (await sheet.isVisible().catch(() => false)) await sheet.click()
+  await field.setInputFiles(book)
+  await picker.waitFor()
+  await drawn(12)
+  const fits = await tab.evaluate(() => {
+    const box = document.querySelector('[data-pdf-pages]').getBoundingClientRect()
+    return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth
+  })
+  await tab.screenshot({ path: 'shots/floor-plan-pdf-phone.png' })
+  await picker.getByRole('button', { name: 'Cancel' }).click()
+  report(fits && problems.length === errorsBefore && !far.length, `the page choice fits on a phone, without errors ${problems.slice(errorsBefore).join('; ')}`)
+  await pdfContext.close()
 }
 
 // AVIF, HEIC and SVG: checked before they are opened, and an SVG can neither run nor load anything

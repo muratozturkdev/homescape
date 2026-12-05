@@ -15,7 +15,7 @@ export function PlanUpload({ upload }: { upload: PlanUploadState }) {
       {/* No HEIC: without it, Safari on iPhones and iPads turns photos into JPEG by itself. A HEIC file can still be dropped or pasted. */}
       <input
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/avif,image/svg+xml,.png,.jpg,.jpeg,.webp,.avif,.svg,.json,application/json"
+        accept="image/png,image/jpeg,image/webp,image/avif,image/svg+xml,application/pdf,.png,.jpg,.jpeg,.webp,.avif,.svg,.pdf,.json,application/json"
         disabled={upload.busy}
         aria-label={t('Upload reference image')}
         className="w-full cursor-pointer rounded-lg border border-line p-2 text-xs file:mr-3 file:min-h-9 file:cursor-pointer file:rounded-lg file:border-0 file:bg-brand file:px-4 file:font-medium file:text-white"
@@ -26,7 +26,7 @@ export function PlanUpload({ upload }: { upload: PlanUploadState }) {
         }}
       />
       <p className="text-[11px] text-ink-3">
-        {upload.busy ? <span role="status" data-upload-busy>{t('Opening the file…')}</span> : t('PNG, JPEG, WebP, AVIF or SVG image, or a saved project file')}
+        {upload.busy ? <span role="status" data-upload-busy>{t('Opening the file…')}</span> : t('PNG, JPEG, WebP, AVIF or SVG image, PDF, or a saved project file')}
         <span className="block pointer-coarse:hidden">{t('You can also paste an image or drop a file anywhere in this window.')}</span>
       </p>
     </div>

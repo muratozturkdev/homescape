@@ -6,15 +6,21 @@ import { isSvg, svgImage } from '@/model/floorPlanSvg'
 import { activeHomeId, activeLevel, useLayout } from '@/model/layoutStore'
 import { referenceKey, useReferencePlan } from '@/model/referencePlan'
 import { errorText, UserError } from '@/model/userError'
+import type { PdfChoice } from './PdfPagePicker'
 import { useView } from '@/scene/camera'
 import { usePanel } from './panelState'
 import { isField } from './useFloorPlanViewport'
+
+/** A PDF starts with this, sometimes after some other bytes; the type of a file can be missing or wrong */
+const isPdf = async (file: File) => new TextDecoder('latin1').decode(await file.slice(0, 1024).arrayBuffer()).includes('%PDF-')
 
 export interface PlanUploadState {
   busy: boolean
   failed: string
   /** A file that would replace the current floor plan, until the user decides */
   waiting: File | null
+  /** A PDF with several pages, until one of them is chosen */
+  pdf: PdfChoice | null
   /** A file is being dragged over the window */
   dragging: boolean
   choose: (file: File) => void
@@ -34,8 +40,38 @@ export function usePlanUpload(planKey: string): PlanUploadState {
   const [failed, setFailed] = useState('')
   const [waiting, setWaiting] = useState<File | null>(null)
   const [dragging, setDragging] = useState(false)
+  const [pdf, setPdf] = useState<PdfChoice | null>(null)
   // A second file can arrive before the first one shows up in the state
   const running = useRef(false)
+  const choosing = useRef<PdfChoice | null>(null)
+  // Leaving the floor or the panel opens nothing, and closes the PDF
+  const gone = useRef(false)
+  useEffect(() => {
+    gone.current = false
+    return () => {
+      gone.current = true
+      choosing.current?.choose(null)
+    }
+  }, [])
+
+  /** The chosen page of a PDF as an image; null when none was chosen */
+  const pageOf = useCallback(async (file: File): Promise<File | null> => {
+    const { openPdf } = await import('@/model/floorPlanPdf')
+    const document = await openPdf(file)
+    try {
+      const page = document.pages === 1 ? 1 : gone.current ? null : await new Promise<number | null>(resolve => {
+        choosing.current = { name: file.name, document, choose: resolve }
+        setPdf(choosing.current)
+      })
+      choosing.current = null
+      setPdf(null)
+      if (page === null || gone.current) return null
+      const name = file.name.replace(/\.pdf$/i, '')
+      return await document.image(page, document.pages === 1 ? name : t('{name}, page {page}', { name, page }))
+    } finally {
+      document.close()
+    }
+  }, [])
 
   const open = useCallback(async (make: () => Promise<File>) => {
     if (running.current) return
@@ -54,7 +90,8 @@ export function usePlanUpload(planKey: string): PlanUploadState {
     }
     try {
       const given = await make()
-      const file = await isSvg(given) ? await svgImage(given) : given
+      const file = await isPdf(given) ? await pageOf(given) : await isSvg(given) ? await svgImage(given) : given
+      if (!file) return
       if (file.type === 'application/json' || /\.json$/i.test(file.name)) {
         const project = await readProjectFile(file)
         await keep()
@@ -71,7 +108,7 @@ export function usePlanUpload(planKey: string): PlanUploadState {
       running.current = false
       setBusy(false)
     }
-  }, [planKey])
+  }, [planKey, pageOf])
 
   const choose = useCallback((file: File) => {
     if (running.current) return
@@ -128,7 +165,7 @@ export function usePlanUpload(planKey: string): PlanUploadState {
   }, [planKey, choose])
 
   return {
-    busy, failed, waiting, dragging, choose,
+    busy, failed, waiting, pdf, dragging, choose,
     create: make => { if (!useReferencePlan.getState().plans[planKey]) void open(make) },
     replace: () => { if (waiting) void open(async () => waiting) },
     cancel: () => {

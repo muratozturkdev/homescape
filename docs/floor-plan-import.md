@@ -20,7 +20,8 @@ result before you generate it.
 | --- | --- |
 | PNG, JPEG, WebP | Up to 30 MB and 64 megapixels. Animated WebP files do not open. |
 | AVIF | The same limits. Needs a current browser. Animations do not open. |
-| SVG | Up to 10 MB. Drawn on white, so white lines without a background do not show. Filters, linked pictures and text in embedded web pages (`foreignObject`) are left out: if something is missing, save the file as PNG. |
+| PDF | Up to 50 MB. With several pages, you choose one. Remove a password first. |
+| SVG | Up to 10 MB. Drawn on white, so white lines without a background do not show. Filters, linked pictures and text in embedded web pages (`foreignObject`) are left out: if something is missing, save the file as PNG or PDF. |
 | HEIC (iPhone photos) | See below. |
 | `.homescape.json` | A floor plan project that you saved before. |
 
@@ -133,7 +134,7 @@ reload, but undo steps are not.
 
 ## Files from other people
 
-Homescape checks every file before it opens it. Scripts in SVG files do not run, and nothing in a file is loaded
+Homescape checks every file before it opens it. Scripts in PDF and SVG files do not run, and nothing in a file is loaded
 from another server. Very large or unusual files are refused with a reason, but no check can catch everything. If the
 page ever stops responding, close the tab. A file that did not open has replaced nothing.
 

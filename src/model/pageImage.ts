@@ -1,7 +1,7 @@
 import { MAX_SOURCE_PIXELS, MAX_SOURCE_SIDE } from './referencePlan'
 import { UserError } from './userError'
 
-/* SVG files have no pixels of their own: they are drawn as an ordinary PNG, as large as a source may be. */
+/* PDF pages and SVG files have no pixels of their own: they are drawn as an ordinary PNG, as large as a source may be. */
 
 /** Longest side compared with the shortest one */
 export const MAX_PAGE_ASPECT = 50

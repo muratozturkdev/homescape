@@ -12,6 +12,7 @@ import { useNight } from '@/scene/useNight'
 import { FloorPlanDetection } from './FloorPlanDetection'
 import { DraftStatusLine, DraftStorageNote, OtherDrafts, SaveProject } from './FloorPlanDraft'
 import { FloorCheck, GuideSteps } from './FloorPlanGuide'
+import { PdfPagePicker } from './PdfPagePicker'
 import { PlanDropZone, PlanIntro, PlanUpload, PlanUploadMessages } from './PlanUpload'
 import { openStep } from './useFloorPlanGuide'
 import { usePlanUpload } from './usePlanUpload'
@@ -149,6 +150,7 @@ function FloorPlanControls({ planKey }: { planKey: string }) {
         <div data-night={night} data-upload-notice className="fixed inset-x-3 top-20 z-[60] grid gap-2 rounded-xl border border-line bg-card p-3 text-ink shadow-xl"><PlanUploadMessages upload={upload} /></div>,
         document.body,
       )}
+      {upload.pdf && <PdfPagePicker choice={upload.pdf} />}
       {upload.dragging && <PlanDropZone hasPlan={Boolean(plan)} />}
 
       {plan && <>

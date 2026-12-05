@@ -38,8 +38,8 @@ const ELEMENTS = new Set([
 const UNITS: Record<string, number> = { '': 1, px: 1, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, pt: 96 / 72, pc: 16 }
 
 const damaged = () => new UserError(t('This SVG file could not be opened. It may be damaged.'))
-const tooComplex = () => new UserError(t('This SVG file is too complex to open safely. Save it as PNG and use that instead.'))
-const noSize = () => new UserError(t('This SVG file has no usable size. Save it as PNG and use that instead.'))
+const tooComplex = () => new UserError(t('This SVG file is too complex to open safely. Save it as PNG or PDF and use that instead.'))
+const noSize = () => new UserError(t('This SVG file has no usable size. Save it as PNG or PDF and use that instead.'))
 
 /** Known by its content, like every other file: some systems give files no type */
 export async function isSvg(file: Blob): Promise<boolean> {
@@ -206,7 +206,7 @@ export async function svgImage(file: File): Promise<File> {
     context.fillStyle = '#ffffff'
     context.fillRect(0, 0, width, height)
     context.drawImage(image, 0, 0, width, height)
-    return await pageFile(canvas, file.name.replace(/\.svg$/i, ''), t('This SVG file is empty, or its content cannot be shown. Save it as PNG and use that instead.'))
+    return await pageFile(canvas, file.name.replace(/\.svg$/i, ''), t('This SVG file is empty, or its content cannot be shown. Save it as PNG or PDF and use that instead.'))
   } catch (error) {
     if (error instanceof UserError) throw error
     console.warn(error)

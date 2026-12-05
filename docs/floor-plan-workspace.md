@@ -15,7 +15,7 @@ The 2D workspace is a presentation layer over the existing reference-image detec
 
 ### Opening a file
 
-`ui/usePlanUpload.ts` opens images, SVGs and project files that are chosen, pasted or dropped, and the sample plan. All of them take the same way: the file is checked, replacing a plan asks first, and a copy of it is kept. Paste and drop work anywhere in the window while the floor plan panel is there.
+`ui/usePlanUpload.ts` opens images, PDFs, SVGs and project files that are chosen, pasted or dropped, and the sample plan. All of them take the same way: the file is checked, replacing a plan asks first, and a copy of it is kept. Paste and drop work anywhere in the window while the floor plan panel is there.
 
 - Only files are taken, one at a time. Pasted or dropped links and text are ignored, so nothing is ever fetched from another site.
 - Dragging a file is always handled, also when it cannot be opened right now: the browser would otherwise leave Homescape to show the file.
@@ -24,9 +24,25 @@ The 2D workspace is a presentation layer over the existing reference-image detec
 
 An empty floor explains the four steps and offers a sample plan (`floorPlanSample.ts`), drawn in code with one labeled length in the user's units. A check makes sure that automatic detection finds all of its rooms, doors and windows.
 
+### PDF files
+
+`floorPlanPdf.ts` turns a page into a PNG with PDF.js (`pdfjs-dist`, pinned to one exact version). From then on it is an ordinary uploaded image, so drafts and project files know nothing about PDFs. With several pages, `ui/PdfPagePicker.tsx` asks which one to use. It draws 12 pages at a time, so the number of pages does not matter. A page is drawn as large as a source may be. A PDF is known by its content (`%PDF-` in the first 1024 bytes).
+
+PDF.js is only loaded when a PDF is opened: always import `floorPlanPdf.ts` dynamically, and never from code that runs at startup. It uses the `legacy` build, which also works in the browsers of older tablets. Vite bundles its worker as a `.js` file (`?worker`), since some servers do not serve `.mjs` files as JavaScript.
+
+A PDF can come from anyone:
+
+- It is read in a worker of its own, which ends with the document. Opening and drawing have time limits, and errors of the worker are caught. Closing never waits longer than a second for a worker that hangs. Leaving the floor while choosing closes the PDF and opens nothing.
+- Scripts never run: only the viewer of PDF.js runs them, and Homescape does not use it. Links are never opened. Never add the viewer, its scripting sandbox (`pdf.sandbox`, `quickjs`) or XFA forms.
+- PDF.js can only load the files listed in `FILES`, all served by Homescape itself: two decoders for scanned pages and the character maps for Chinese, Japanese and Korean text. `useWorkerFetch` stays off, so every request goes through that list. Nothing in a file is ever loaded from another server.
+- File size, page size and the pixels of a single picture are limited. PDF.js leaves a picture out that is too large. A page that stays empty is therefore refused with a reason (`isBlank`).
+- PDFs with a password are refused. Homescape never asks for the password.
+
+`@napi-rs/canvas`, an optional part of `pdfjs-dist` for drawing outside the browser, is in `package-lock.json` because `npm ci` fails without it. Homescape never uses it, and it is not part of any build.
+
 ### SVG files
 
-`floorPlanSvg.ts` turns an SVG into a PNG (`pageImage.ts` has the size and the check for an empty page). It is drawn on white. An SVG is known by its content. It is a document that can hold scripts, links and references, and it can come from anyone:
+`floorPlanSvg.ts` turns an SVG into a PNG, like a PDF page (`pageImage.ts` has what they share: the size and the check for an empty page). It is drawn on white. An SVG is known by its content. It is a document that can hold scripts, links and references, and it can come from anyone:
 
 - The file itself is never shown. `DOMParser` reads it into a document that runs and loads nothing. `safeCopy` then builds a new drawing from a list of known elements. Scripts, `foreignObject`, filters and animations are not on it, and event handlers are dropped. **Add to the list, never turn it into a list of what to leave out.**
 - References must stay inside the file. Embedded pictures must be PNG, JPEG or WebP, and each one and all of them together must stay under the limits for images. `cleanStyle` removes everything that can name another file from styles, also when escapes or comments hide it.
