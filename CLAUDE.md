@@ -25,7 +25,7 @@ Writing rule (everywhere: code, UI text, docs, commits): no em dash or en dash c
 | Topic | Decision |
 | --- | --- |
 | Distribution | A plain web app that also runs inside Home Assistant: as an app (add-ons were renamed Apps in Home Assistant 2026.2) with an ingress panel, or as built files in `/config/www` behind a Webpage dashboard (section 4). |
-| Editing | Directly in 3D (no 2D plan editor). Precision comes from the top-down plan view and 0.25 m / 0.05 m snapping. |
+| Editing | Native rooms and items are edited directly in 3D. Reference-image detection has a dedicated central 2D correction workspace; its normalized image coordinates feed the same native generation pipeline. Precision in 3D comes from the top-down plan view and 0.25 m / 0.05 m snapping. |
 | Test data | A real HA may be read read-only (for example through an MCP server). Never call services, never change settings. |
 | Name | Homescape (package `homescape`). |
 | Visual language | A pastel isometric dollhouse plus its night version. |
@@ -53,7 +53,7 @@ npm run promo:x         # short promo for X and the README (tools/promo-x.mjs: s
 npm run media           # README screenshots: docs/screenshots/overview.png (the Home Assistant app page) and dashboard.png
 npm run perf            # performance: fps idle and while rotating, main thread time, draw calls, triangles (Retina emulation, PERF_DPR)
 npm run check           # all regression suites below (dev server must be running)
-npm run check:controls  # camera (rotate by default, right drag and Space pan, hand mode), editing, placement, item search (types, English names), the sectional sofa card: 64 checks
+npm run check:controls  # camera (rotate by default, right drag and Space pan, hand mode), editing, placement, item search (types, English names), the sectional sofa card, the floor plan tools: 65 checks
 npm run check:world     # homes, floors, outdoor walls, View clickability, quick pill (position, touch, one thing at a time), Dashboard (layout, animation), search, walk (walls, stairs, sun without leaks), garage door, home flight, tablet panel, fullscreen guide, home screen app, room names on and off: 51 checks
 npm run check:interior  # cabinet interiors and doors, the tall kitchen cabinet's types, screens and the TV film, people moving, pressing devices, watching TV, the counter sink, routes, pets roaming: 26 checks
 npm run check:outdoor   # ground surfaces and road markings, rotating roads, street furniture rules, street lamp light: 34 checks
@@ -67,8 +67,10 @@ npm run check:data      # data safety: lost browser plan, unreadable or newer da
 npm run check:weather   # HA weather: rain, snow, storm, fog, wind, clouds, preview, entity choice, lite mode: 30 checks
 npm run check:dashboard # Dashboard customization: moving and dragging cards, hiding cards, tiles and rows, favorites, saving, new rooms, sync to HA, reset, phone: 15 checks
 npm run check:apartment # apartment mode: House / Apartment and the building floor, floor names, no roof or roof controls, the street below with the facade, nobody waiting outside, arrivals and the walk inside the entrance, reload, undo; gardens, roads and their items down on the street (labels, lights, railing, walk, dragging, the placing ghost, street life) while the balcony stays up: 34 checks
-npm run check:windows   # fixed windows: the Opens / Fixed switch, no hinge or flip on a fixed window, the preset card, undo; sliding doors, double windows, wall openings, garage door width: 38 checks
-npm run check:home      # editing and items: doors, bindings, shaped rooms, resizing, deletion, item settings and models, the L sectional sofa, lights, migrations, people cues, groups, storage protection: 201 checks
+npm run check:windows   # fixed windows: the Opens / Fixed switch, no hinge or flip on a fixed window, the preset card, undo; sliding doors, hinged door width, double windows, wall openings, garage door width: 43 checks
+npm run check:floor-plan # reference floor plan guide (beta): image changes, photos taken at an angle, scale from several lines, light walls, automatic plan type on drawn samples (tools/floor-plan-samples.mjs), detection in the background, detecting again without losing corrections, review list, generation, drafts (reloads, two tabs, unreadable and newer data), project files, meters and feet, themes, phone, why a place is no room, exact wall positions, room types, Home Assistant areas, paste and drop, redo, use without a mouse, mirroring, the sample plan, door symbols, hinge and swing, suggested stairs, walls drawn as two lines, the picked wall color, AVIF, HEIC and SVG files (tools/floor-plan-images.mjs; docs/floor-plan-workspace.md): 385 checks
+npm run bench:floor-plan # how well floor plans are detected, on random drawn plans with known answers or a folder of your own (tools/floor-plan-bench.mjs, tools/floor-plan-set.mjs); a measurement, not a check
+npm run check:home      # editing and items: doors, bindings, shaped rooms, resizing, deletion, item settings and models, the L sectional sofa, lights, migrations, people cues, groups, meters and feet, storage protection: 217 checks
 ```
 
 `.env.local` (not in git; template `.env.example`): `HA_URL=http://homeassistant.local:8123`. It is not a secret; never put a token there.
@@ -136,6 +138,8 @@ src/
 │  ├─ people.ts         people at home: who is where, activities, routes
 │  ├─ pets.ts           pets: walking grid, A*, needs, goals
 │  ├─ migrate.ts        stored plan migrations
+│  ├─ units.ts          meters or feet: choice (useUnits), display (formatLength...) and reading (parseLength); data is always in metres
+│  ├─ referencePlan.ts, floorPlan*.ts, heifHeader.ts, pageImage.ts   reference floor plan: image and file formats, scale, detection, corrections, import, review, drafts and project files (docs/floor-plan-workspace.md)
 │  ├─ ids.ts            uid
 │  ├─ generate.ts       auto plan from HA areas + entities
 │  └─ layoutStore.ts    plan, selection, mode, tool, undo/redo, localStorage, JSON export/import
@@ -212,7 +216,7 @@ All HA access goes through the `HaSource` interface: `subscribe`, `callService`,
 ### State and persistence
 
 - `useLayout` (`homescape-layout-v1`): plan, active floor, theme, unplaced entities. While dragging, not every frame goes into history: `checkpoint()` at the start, then `record: false`. The persist version is `STORE_VERSION` (8). Migrations (`migrate`, helpers in `model/migrate.ts` and the files named below): version 0 plans get interior doors once via `connectRooms`; version 1 folds TV backlight strips into the TV (`foldTvBacklights`); version 3 `settleWallItems`; version 4 `splitTvUnits`; version 5 `primaryFirst`; version 6 adds `Room.open`, version 7 `Room.half` and version 8 `Layout.apartment` (nothing to convert; the bumps keep older versions from writing over plans that have them).
-- **Storage protection (RULE):** a half-written migration in `layoutStore.ts` was once saved while the app was open; Vite HMR re-ran the module and re-read the stored plan, `migrate` threw, zustand did not load the plan, `useAutoLayout` built the demo home and overwrote the saved plan. Now: (1) `guardedStorage` copies the raw stored value to `homescape-layout-v1-backup-s<version>` before an old version is migrated; (2) every migration step runs inside `step()` and never throws (the plan then loads unmigrated); (3) if loading still fails (`onRehydrateStorage` error, broken JSON), the raw value is copied to `homescape-layout-v1-rescue`. Tests check all three. Older builds used other names for these keys; `renameBackupKeys` moves them over once at startup. **Always save `layoutStore.ts` (migrations above all) in one go, in a compiling state**; a multi-step edit can wipe real data in an open page. To recover, write the raw JSON from those keys back to `homescape-layout-v1`. The plan schema (`Layout.version`) is still 1; optional fields such as `Item.extras` let old plans and JSON files open as they are.
+- **Storage protection (RULE):** a half-written migration in `layoutStore.ts` was once saved while the app was open; Vite HMR re-ran the module and re-read the stored plan, `migrate` threw, zustand did not load the plan, `useAutoLayout` built the demo home and overwrote the saved plan. Now: (1) `guardedStorage` copies the raw stored value to `homescape-layout-v1-backup-s<version>` before an old version is migrated; (2) every migration step runs inside `step()` and never throws (the plan then loads unmigrated); (3) if loading still fails (`onRehydrateStorage` error, broken JSON), the raw value is copied to `homescape-layout-v1-rescue`. Tests check all three. Older builds used other names for these keys; `renameBackupKeys` moves them over once at startup. Widths of hinged doors (`Item.len`, `catalog.ts > hingedDoorWidth`) did not raise `STORE_VERSION`: versions without them show such doors 1 m wide and keep the width when the plan is edited and saved there, and a higher number would stop them from syncing. **Always save `layoutStore.ts` (migrations above all) in one go, in a compiling state**; a multi-step edit can wipe real data in an open page. To recover, write the raw JSON from those keys back to `homescape-layout-v1`. The plan schema (`Layout.version`) is still 1; optional fields such as `Item.extras` let old plans and JSON files open as they are.
 - `clearAll()` builds an empty plan (`emptyLayout()`: one floor, no rooms; the layout is NOT null, otherwise the auto plan rebuilds it), moves the previous plan into `backup` if it had content, and switches to Edit. `restoreBackup()` brings the backup back (the current plan goes into undo history) and deletes it. Undo history (`past`) is not persistent, so the persistent `backup` is the safety net for clearing.
 - The "devices not bound to any item" list is recomputed on the fly (`Inspector > useUnboundDevices`): entities that `kindFor` can place, not in `registry.skip`, and not bound (main or extra) to any item. The stored `unplaced` field remains only for backward compatibility.
 - Binding operations live in the store: `bind` (main if empty, else extra; removes the entity from unplaced), `unbind` (if the main entity goes, the first extra becomes main), `makeMain`. Pure helpers in `model/bindings.ts` (`bindingsOf`, `boundAnywhere`, `withBinding`...).
@@ -542,6 +546,7 @@ Rules:
 - Counted phrases use `tn(count, one, other, vars?)`: `tn(n, '{count} light', '{count} lights')`; the `other` form is the key, and translations give one form per plural category of their language.
 - Texts kept in tables or constants are marked with `msg()` (returns the text unchanged, so the checker sees it) and translated with `t()` where they are shown: `const LABEL = { a: msg('Clear') }`, then `t(LABEL[k])`.
 - Data from Home Assistant (entity, area and user names) and names from the user's plan are never translated. Demo data is the exception: its English names are translated at load time (`src/demo/snapshot.ts > SAMPLE_TEXTS`, keep it in sync with `sample-snapshot.json`; `american.ts`).
+- Lengths, sizes and areas go through `model/units.ts` (`formatLength`, `formatSize`, `formatThickness`, `formatArea`; typed lengths through `ui/LengthField.tsx`). Never write a unit into a text: pass the formatted value as a placeholder.
 - Numbers for display go through `formatNumber(n, maxDigits?, minDigits?)` (null or NaN shows "-"); `currentLang()` is a valid locale for other `Intl` and `toLocaleString` calls. Case-insensitive search and matching use `lower()`. For upper case use CSS `uppercase` (`<html lang>` is set, so language rules apply) rather than `toUpperCase()`.
 - Expect longer text than English: buttons, segmented controls and rows truncate instead of overflowing (see `DESIGN.md`).
 
@@ -579,4 +584,4 @@ Rules:
 
 - Visual inspiration: WareTrack by Dilum Sanjaya.
 - License: GPL-3.0-or-later (`LICENSE`, `package.json > license`). Licenses of the libraries, fonts and generated sounds: `THIRD_PARTY_NOTICES.md` (home-assistant-js-websocket Apache-2.0, Lucide ISC, Stable Audio 3 sounds under the Stability AI Community License).
-- Running inside Home Assistant (user guide): `docs/home-assistant.md`. Contributing: `CONTRIBUTING.md`.
+- User guides: running inside Home Assistant `docs/home-assistant.md`, importing a floor plan `docs/floor-plan-import.md`. Contributing: `CONTRIBUTING.md`.
