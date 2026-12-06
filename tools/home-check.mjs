@@ -461,8 +461,10 @@ await p.evaluate(() => window.__homescape.select(null))
   const g2 = L.rooms.find((r) => r.id === entrance.id)
   const outside = L.items.filter((i) => i.x > g2.x && i.x < g2.x + g2.w && i.z > g2.z + g2.d)
   ok(outside.length === 0, 'When the room shrinks no item stays outside, they are pushed in')
-  await p.keyboard.press('Meta+z')
-  await p.keyboard.press('Meta+z')
+  // Out of the field: shortcuts skip text fields, and only a Mac undoes inside one
+  await p.locator(`#d-${entrance.id}`).blur()
+  await p.keyboard.press('ControlOrMeta+z')
+  await p.keyboard.press('ControlOrMeta+z')
   await p.waitForTimeout(300)
   ok((await level()).rooms.find((r) => r.id === entrance.id).d === entrance.d, '⌘Z undoes the size and the items')
   await p.evaluate(() => window.__homescape.select(null))
@@ -1138,7 +1140,9 @@ await p.evaluate(() => window.__homescape.select(null))
   await p.waitForTimeout(200)
   const rF = (await placement()).result
   let rD = null
-  for (const [dx, dz] of [[0.55, -0.15], [-0.55, -0.15], [0.55, 0.1], [-0.55, 0.1]]) {
+  // 10 cm from the ends of this desk: the outer 5 cm do not count as its top
+  const end = (deskP.len ?? 1.4) / 2 - 0.1
+  for (const [dx, dz] of [[end, -0.15], [-end, -0.15], [end, 0.1], [-end, 0.1]]) {
     const t = await project(deskP.x + dx * Math.cos(deskP.rot) + dz * Math.sin(deskP.rot), deskP.z - dx * Math.sin(deskP.rot) + dz * Math.cos(deskP.rot))
     await p.mouse.move(t.x, t.y, { steps: 6 })
     await p.waitForTimeout(160)
