@@ -23,7 +23,7 @@
     "url": "git+https://github.com/muratozturkdev/homescape.git"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   },
   "type": "module",
   "scripts": {
@@ -42,7 +42,7 @@
     "check:apartment": "node tools/apartment-check.mjs",
     "check:home": "node tools/home-check.mjs",
     "perf": "node tools/perf-check.mjs",
-    "check": "node tools/controls-check.mjs && node tools/home-check.mjs && node tools/windows-check.mjs && node tools/apartment-check.mjs && node tools/world-check.mjs && node tools/interior-check.mjs && node tools/outdoor-check.mjs && node tools/pets-check.mjs && node tools/sound-check.mjs && node tools/demo-check.mjs && node tools/street-check.mjs && node tools/building-check.mjs && node tools/sync-check.mjs && node tools/data-safety-check.mjs && node tools/weather-check.mjs && node tools/dashboard-check.mjs",
+    "check": "node tools/controls-check.mjs && node tools/home-check.mjs && node tools/windows-check.mjs && node tools/apartment-check.mjs && node tools/world-check.mjs && node tools/interior-check.mjs && node tools/outdoor-check.mjs && node tools/pets-check.mjs && node tools/sound-check.mjs && node tools/demo-check.mjs && node tools/street-check.mjs && node tools/building-check.mjs && node tools/sync-check.mjs && node tools/data-safety-check.mjs && node tools/weather-check.mjs && node tools/dashboard-check.mjs && node tools/floor-plan-check.mjs",
     "check:world": "node tools/world-check.mjs",
     "check:interior": "node tools/interior-check.mjs",
     "check:outdoor": "node tools/outdoor-check.mjs",
@@ -55,6 +55,8 @@
     "check:data": "node tools/data-safety-check.mjs",
     "check:weather": "node tools/weather-check.mjs",
     "check:dashboard": "node tools/dashboard-check.mjs",
+    "check:floor-plan": "node tools/floor-plan-check.mjs",
+    "bench:floor-plan": "node tools/floor-plan-bench.mjs",
     "media": "node tools/readme-media.mjs",
     "promo": "node tools/promo-video.mjs",
     "promo:x": "node tools/promo-x.mjs"
@@ -66,6 +68,7 @@
     "@react-three/fiber": "^9.8.1",
     "home-assistant-js-websocket": "^9.7.1",
     "lucide-react": "^1.53.0",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "three": "^0.186.1",
