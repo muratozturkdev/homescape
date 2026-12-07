@@ -86,7 +86,7 @@ export function findRooms(
     }
 
     // Everything outside was left out above, so only the enclosed side of an outdoor boundary becomes an outdoor area
-    const outdoor = manual !== null && cells.some(index => beside(manual, STROKE_KIND.outdoor, index, 1))
+    const outdoor = manual !== null && cells.some((index) => beside(manual, STROKE_KIND.outdoor, index, 1))
     found.rooms.push({
       id: found.rooms.length + 1,
       x: x0 / width,

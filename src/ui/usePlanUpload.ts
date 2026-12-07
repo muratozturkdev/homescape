@@ -57,19 +57,19 @@ export function usePlanUpload(planKey: string): PlanUploadState {
   /** The chosen page of a PDF as an image; null when none was chosen */
   const pageOf = useCallback(async (file: File): Promise<File | null> => {
     const { openPdf } = await import('@/model/floorPlanPdf')
-    const document = await openPdf(file)
+    const opened = await openPdf(file)
     try {
-      const page = document.pages === 1 ? 1 : gone.current ? null : await new Promise<number | null>(resolve => {
-        choosing.current = { name: file.name, document, choose: resolve }
+      const page = opened.pages === 1 ? 1 : gone.current ? null : await new Promise<number | null>((resolve) => {
+        choosing.current = { name: file.name, document: opened, choose: resolve }
         setPdf(choosing.current)
       })
       choosing.current = null
       setPdf(null)
       if (page === null || gone.current) return null
       const name = file.name.replace(/\.pdf$/i, '')
-      return await document.image(page, document.pages === 1 ? name : t('{name}, page {page}', { name, page }))
+      return await opened.image(page, opened.pages === 1 ? name : t('{name}, page {page}', { name, page }))
     } finally {
-      document.close()
+      opened.close()
     }
   }, [])
 
@@ -166,7 +166,7 @@ export function usePlanUpload(planKey: string): PlanUploadState {
 
   return {
     busy, failed, waiting, pdf, dragging, choose,
-    create: make => { if (!useReferencePlan.getState().plans[planKey]) void open(make) },
+    create: (make) => { if (!useReferencePlan.getState().plans[planKey]) void open(make) },
     replace: () => { if (waiting) void open(async () => waiting) },
     cancel: () => {
       setWaiting(null)

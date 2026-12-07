@@ -32,13 +32,13 @@ const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w - .01 && a.x + a.w > b.x 
  * preview remains immutable, so a rejected edit cannot partly change the plan.
  */
 export function updateGeneratedDoor(preview: FloorPlanImport, id: string, patch: GeneratedDoorPatch): GeneratedDoorUpdate {
-  const current = preview.items.find(item => item.id === id)
+  const current = preview.items.find((item) => item.id === id)
   if (!current || current.kind !== 'door') return { ok: false, reason: t('The selected generated door no longer exists.') }
   const next: Item = { ...current, ...patch }
   const level = { id: 'import-preview', name: '', rooms: preview.rooms, items: preview.items }
   const check = checkItem(level, next, current.id)
   if (!check.ok) return { ok: false, reason: check.reason ?? t('This door setting does not fit.') }
-  return { ok: true, preview: { ...preview, items: preview.items.map(item => item.id === id ? next : item) } }
+  return { ok: true, preview: { ...preview, items: preview.items.map((item) => item.id === id ? next : item) } }
 }
 
 /** Produces a stable, grouped readiness report for the pre-generation UI. */
@@ -49,13 +49,13 @@ export function validateFloorPlanImport(preview: FloorPlanImport): FloorPlanVali
   let overlapsCount = 0
   for (let i = 0; i < preview.rooms.length; i++) {
     for (let j = i + 1; j < preview.rooms.length; j++) {
-      if (rectsOf(preview.rooms[i]).some(a => rectsOf(preview.rooms[j]).some(b => overlaps(a, b)))) overlapsCount++
+      if (rectsOf(preview.rooms[i]).some((a) => rectsOf(preview.rooms[j]).some((b) => overlaps(a, b)))) overlapsCount++
     }
   }
   if (overlapsCount) issues.push({ code: 'room-overlap', severity: 'error', count: overlapsCount })
 
   const level = { id: 'import-preview', name: '', rooms: preview.rooms, items: preview.items }
-  const invalidDoors = preview.items.filter(item => item.kind === 'door' && !checkItem(level, item, item.id).ok).length
+  const invalidDoors = preview.items.filter((item) => item.kind === 'door' && !checkItem(level, item, item.id).ok).length
   if (invalidDoors) issues.push({ code: 'invalid-door-placement', severity: 'error', count: invalidDoors })
   const shortSharedWalls = new Set<string>()
   for (const room of preview.rooms) {
@@ -70,7 +70,7 @@ export function validateFloorPlanImport(preview: FloorPlanImport): FloorPlanVali
 
   const diagnostics = preview.openingDiagnostics ?? []
   for (const code of ['invalid-shape', 'strict-filter', 'no-wall', 'overlap', 'blocked'] as const) {
-    const count = diagnostics.filter(entry => entry.reason === code).length
+    const count = diagnostics.filter((entry) => entry.reason === code).length
     if (count) issues.push({ code, severity: 'warning', count })
   }
   return issues

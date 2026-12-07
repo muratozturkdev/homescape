@@ -1,5 +1,5 @@
 import { ArrowLeftRight, Building, Check, ChevronDown, ChevronUp, PanelBottomOpen, Compass, Copy, PersonStanding, Power, Fish, Group, History, House, Lightbulb, Link, Minus, Pencil, Plus, RotateCcw, RotateCw, Search, SquarePlus, Trash2, TriangleAlert, WandSparkles, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { canToggle, toggle, turnOffAll } from '@/ha/actions'
 import { friendlyName, isActive, relativeTime, stateLabel } from '@/ha/derive'
 import { useHa } from '@/ha/store'
@@ -30,10 +30,12 @@ import { regenerateFromHa } from './regenerate'
 import { KIND_ICON } from './kindIcons'
 import { fmt, type RoomStats } from './useHome'
 import { CAMERA_BASE_HEIGHT, CAMERA_SUPPORTS, defaultCameraHeight, type CameraMountSurface } from '@/model/cameraMount'
-import { ReferencePlanControls } from './ReferencePlanControls'
 import { LengthField } from './LengthField'
-import { useFloorPlanEditor } from '@/model/floorPlanEditor'
+import { useFloorPlanActive } from '@/model/floorPlanActive'
 import { currentUnits, formatArea, formatLength, formatThickness, useUnits } from '@/model/units'
+
+// The floor plan import is loaded only when its controls show (edit mode, nothing selected)
+const ReferencePlanControls = lazy(() => import('./ReferencePlanControls').then((m) => ({ default: m.ReferencePlanControls })))
 
 /** Longest side of a room that can be typed (m) */
 const MAX_ROOM_SIDE = 100
@@ -1995,7 +1997,7 @@ function EditHelp() {
   const list = useUnboundDevices()
   const [more, setMore] = useState(false)
   // A large floor plan surface is open: show its step only
-  const guide = useFloorPlanEditor((s) => s.activeWorkspace !== null)
+  const guide = useFloorPlanActive((s) => s.workspace !== null)
   const shown = more ? list : list.slice(0, 8)
   return (
     <div className={panel}>
@@ -2012,7 +2014,9 @@ function EditHelp() {
           ))}
         </ol>}
         {!guide && !empty && <HomeType />}
-        <ReferencePlanControls />
+        <Suspense fallback={null}>
+          <ReferencePlanControls />
+        </Suspense>
         {!guide && empty && hasRegistry && (
           <button type="button" onClick={regenerateFromHa} className="flex items-center justify-center gap-2 rounded-xl border border-line py-2 text-[12.5px] font-semibold text-ink-2 hover:border-brand hover:text-brand">
             <WandSparkles size={15} />
@@ -2079,7 +2083,7 @@ export default function Inspector({ stats }: { stats: Record<string, RoomStats> 
   // Redraws every card when the units change; the cards read them with currentUnits()
   useUnits()
   // The build bar is hidden under a large floor plan surface: the panel can use its space
-  const guide = useFloorPlanEditor((s) => s.activeWorkspace !== null)
+  const guide = useFloorPlanActive((s) => s.workspace !== null)
   const fps = useView((s) => s.fps)
   // Whether the panel is open (ui/panelState.ts): when closed it slides out to the right (down on narrow screens) and hides
   const open = usePanel((s) => s.open)

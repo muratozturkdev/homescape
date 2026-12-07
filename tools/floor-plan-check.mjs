@@ -15,12 +15,13 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsa
 // A slow computer, such as a shared CI runner, needs more than Playwright's 30 s for some steps
 const SLOW = 120_000
 const newContext = browser.newContext.bind(browser)
-browser.newContext = async options => {
+browser.newContext = async (options) => {
   const context = await newContext(options)
   context.setDefaultTimeout(SLOW)
   return context
 }
-const page = await browser.newPage()
+// English texts: the checks read messages, and the browser would follow this computer's language
+const page = await browser.newPage({ locale: 'en-US' })
 page.setDefaultTimeout(SLOW)
 await page.goto(BASE)
 // Before the long checks in this page, which keep it too busy to start
@@ -95,19 +96,19 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
     { id: 'south-door', kind: 'door', x: 1, z: 1.79, rot: Math.PI, swing: 'in' },
   ]
   const fittedDoors = importer.fitDoorSwingCombination(rooms, [], clusteredDoors)
-  check(Boolean(fittedDoors?.length === 2 && fittedDoors.some(door => door.swing === 'out')), 'clustered doors search in/out swing combinations instead of rejecting the later door')
+  check(Boolean(fittedDoors?.length === 2 && fittedDoors.some((door) => door.swing === 'out')), 'clustered doors search in/out swing combinations instead of rejecting the later door')
   if (fittedDoors) {
     const preview = { rooms, items: fittedDoors, skippedOpenings: 0 }
     const edited = review.updateGeneratedDoor(preview, fittedDoors[0].id, { hinge: 'right' })
-    check(edited.ok && edited.preview.items.find(item => item.id === fittedDoors[0].id)?.hinge === 'right', 'generated door properties update immutably through native validation')
+    check(edited.ok && edited.preview.items.find((item) => item.id === fittedDoors[0].id)?.hinge === 'right', 'generated door properties update immutably through native validation')
     const invalid = review.updateGeneratedDoor(preview, fittedDoors[0].id, { len: 9 })
     check(!invalid.ok && preview.items[0].len == null, 'invalid generated door width is rejected without mutating the preview')
-    check(!review.validateFloorPlanImport(preview).some(issue => issue.severity === 'error'), 'valid generated doors pass the readiness validator')
+    check(!review.validateFloorPlanImport(preview).some((issue) => issue.severity === 'error'), 'valid generated doors pass the readiness validator')
   }
   const overlapPreview = { rooms: [...rooms, { ...rooms[0], id: 'overlap' }], items: [], skippedOpenings: 0 }
-  check(review.validateFloorPlanImport(overlapPreview).some(issue => issue.code === 'room-overlap' && issue.severity === 'error'), 'readiness validator blocks overlapping generated rooms')
+  check(review.validateFloorPlanImport(overlapPreview).some((issue) => issue.code === 'room-overlap' && issue.severity === 'error'), 'readiness validator blocks overlapping generated rooms')
   const shortWallPreview = { rooms: [{ id: 'small-a', name: 'A', x: 0, z: 0, w: 1, d: 1, floor: 'wood' }, { id: 'small-b', name: 'B', x: 1, z: 0, w: 1, d: 1, floor: 'wood' }], items: [], skippedOpenings: 0 }
-  check(review.validateFloorPlanImport(shortWallPreview).some(issue => issue.code === 'short-shared-wall'), 'readiness warns when a shared wall is shorter than a standard indoor door wall')
+  check(review.validateFloorPlanImport(shortWallPreview).some((issue) => issue.code === 'short-shared-wall'), 'readiness warns when a shared wall is shorter than a standard indoor door wall')
   const outdoorCanvas = document.createElement('canvas')
   outdoorCanvas.width = 800
   outdoorCanvas.height = 600
@@ -122,7 +123,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
     { tool: 'outdoor', from: { x: .2, y: .6 }, to: { x: .2, y: .2 }, thicknessM: .15 },
   ]
   const outdoorDetection = detection.detectFloorPlan(outdoorPlan, detection.DETECTION_PRESETS.simple, outdoorEdits)
-  check(outdoorDetection.rooms.some(room => room.spaceType === 'patio'), 'closed outdoor boundaries create a roofless patio-classified region')
+  check(outdoorDetection.rooms.some((room) => room.spaceType === 'patio'), 'closed outdoor boundaries create a roofless patio-classified region')
 
   // Guards: a zero or broken size never produces Infinity or NaN
   check(Number.isFinite(m.referenceDepth({ width: 10, aspect: 0 })) && Number.isFinite(m.fitFloorPlan({ width: 800, height: 600 }, { width: 0, height: 0 }).scale), 'zero aspect and zero image sizes stay finite')
@@ -132,30 +133,30 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
   const headerCanvas = document.createElement('canvas')
   headerCanvas.width = 321
   headerCanvas.height = 123
-  const bytesOf = async type => new Uint8Array(await (await new Promise(resolve => headerCanvas.toBlob(resolve, type, .8))).arrayBuffer())
+  const bytesOf = async (type) => new Uint8Array(await (await new Promise((resolve) => headerCanvas.toBlob(resolve, type, .8))).arrayBuffer())
   const png = referencePlan.imageHeaderSize(await bytesOf('image/png')), jpeg = referencePlan.imageHeaderSize(await bytesOf('image/jpeg'))
   check(png?.width === 321 && png?.height === 123 && jpeg?.width === 321 && jpeg?.height === 123, 'PNG and JPEG pixel sizes are read from the file header')
   check(referencePlan.imageHeaderSize(new Uint8Array([1, 2, 3, 4])) === null, 'unknown files have no header size')
   // WebP: lossy, lossless, and with a separate header for the whole image (built by hand, since browsers rarely write one)
-  const webpOf = async quality => new Uint8Array(await (await new Promise(resolve => headerCanvas.toBlob(resolve, 'image/webp', quality))).arrayBuffer())
+  const webpOf = async (quality) => new Uint8Array(await (await new Promise((resolve) => headerCanvas.toBlob(resolve, 'image/webp', quality))).arrayBuffer())
   const lossyContext = headerCanvas.getContext('2d')
   lossyContext.fillStyle = '#fff'
   lossyContext.fillRect(0, 0, 321, 123)
   const lossy = await webpOf(.8), lossless = await webpOf(1)
-  const is321 = size => size?.width === 321 && size?.height === 123
+  const is321 = (size) => size?.width === 321 && size?.height === 123
   check(is321(referencePlan.imageHeaderSize(lossy)) && is321(referencePlan.imageHeaderSize(lossless)), 'WebP pixel sizes are read from the file header')
   /** A WebP with a VP8X chunk that claims a size, before the chunks of `image` */
   const extended = (image, flags, w, h) => {
-    const chunk = [86, 80, 56, 88, 10, 0, 0, 0, flags, 0, 0, 0, ...[w - 1, h - 1].flatMap(n => [n & 255, (n >> 8) & 255, n >> 16])]
+    const chunk = [86, 80, 56, 88, 10, 0, 0, 0, flags, 0, 0, 0, ...[w - 1, h - 1].flatMap((n) => [n & 255, (n >> 8) & 255, n >> 16])]
     const start = [...image].findIndex((_, i) => i >= 12 && ['VP8 ', 'VP8L'].includes(String.fromCharCode(...image.slice(i, i + 4))))
     return new Uint8Array([...image.slice(0, 12), ...chunk, ...image.slice(start)])
   }
   const hidden = referencePlan.imageHeaderSize(extended(lossless, 0, 10, 10)), claimed = referencePlan.imageHeaderSize(extended(lossy, 0, 16000, 9000))
   check(is321(hidden) && claimed?.width === 16000 && claimed?.height === 9000, 'the larger of the two sizes in a WebP file counts')
   const cut = Array.from({ length: 40 }, (_, n) => referencePlan.imageHeaderSize(lossy.slice(0, n)))
-  check(referencePlan.imageHeaderSize(extended(lossy, 2, 321, 123)) === null && cut.slice(0, 30).every(size => size === null), 'animated and cut off WebP files are refused')
+  check(referencePlan.imageHeaderSize(extended(lossy, 2, 321, 123)) === null && cut.slice(0, 30).every((size) => size === null), 'animated and cut off WebP files are refused')
   const webpPlan = await referencePlan.decodeReference(new Blob([lossy], { type: 'image/webp' }))
-  const tooLarge = await referencePlan.decodeReference(new Blob([extended(lossy, 0, 16000, 9000)], { type: 'image/webp' })).then(() => '', error => error.message)
+  const tooLarge = await referencePlan.decodeReference(new Blob([extended(lossy, 0, 16000, 9000)], { type: 'image/webp' })).then(() => '', (error) => error.message)
   check(webpPlan.canvas.width === 321 && webpPlan.canvas.height === 123 && tooLarge.includes("too large"), 'WebP images open, and oversized ones are refused before they are decoded')
 
   // Outdoor names in several languages; ASCII word edges would miss accented words
@@ -199,7 +200,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
   check(Math.max(tall.width, tall.height) <= referencePlan.MAX_TEXTURE_SIZE, 'a corrected image stays within the texture limit')
   const unlikely = solve(line(0, .2, .8, .2, 8), line(.5, 0, .5, 1, 9))
   check(unlikely.ok && !unlikely.fit.stretch && unlikely.fit.quality === 'bad', 'an extreme difference is a wrong length, not a stretched image')
-  const problems = [solve(), solve(line(.5, .5, .502, .5, 1)), solve(line(0, 0, 1, 0, null)), solve(line(0, 0, 1, 0, 8), line(0, 0, 1, 0, NaN)), solve(line(0, 0, .01, 0, 50)), solve(line(0, 0, 1, 0, .1))].map(entry => entry.ok ? 'ok' : entry.problem.code)
+  const problems = [solve(), solve(line(.5, .5, .502, .5, 1)), solve(line(0, 0, 1, 0, null)), solve(line(0, 0, 1, 0, 8), line(0, 0, 1, 0, NaN)), solve(line(0, 0, .01, 0, 50)), solve(line(0, 0, 1, 0, .1))].map((entry) => entry.ok ? 'ok' : entry.problem.code)
   check(problems.join() === 'no-lines,too-short,no-distance,no-distance,out-of-range,out-of-range', `every reason for not applying a scale is reported ${problems}`)
   const from = { x: .2, y: .2 }
   const soft = calibration.straighten(scalePlan, from, { x: .8, y: .22 }, false), free = calibration.straighten(scalePlan, from, { x: .8, y: .5 }, false), forced = calibration.straighten(scalePlan, from, { x: .8, y: .5 }, true)
@@ -233,7 +234,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
     sheet.width = 6000; sheet.height = 2000
     const context = sheet.getContext('2d')
     context.fillStyle = '#fff'; context.fillRect(0, 0, 6000, 2000)
-    const loaded = await referencePlan.decodeReference(await new Promise(resolve => sheet.toBlob(resolve, 'image/png')))
+    const loaded = await referencePlan.decodeReference(await new Promise((resolve) => sheet.toBlob(resolve, 'image/png')))
     const working = referencePlan.workingImage(loaded.canvas)
     const again = await referencePlan.decodeReference(await projects.sourceBlob(loaded.canvas))
     const small = document.createElement('canvas')
@@ -270,7 +271,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
     })
     const { result } = auto.rankDetections(results)[0]
     const made = importer.buildFloorPlanImport(plan, result.rooms, new ImageData(result.mask, result.width, result.height), { doors: true, windows: true, adaptiveDoorWidths: true })
-    const count = kind => made.items.filter(item => item.kind === kind).length
+    const count = (kind) => made.items.filter((item) => item.kind === kind).length
     check(file.type === 'image/png' && made.rooms.length === 6 && count('door') === 6 && count('window') === 4, `the sample plan is detected completely in ${units} units (${made.rooms.length} rooms, ${count('door')} doors, ${count('window')} windows)`)
   }
 
@@ -278,8 +279,8 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
   const box = (id, x, y, w, h, more = {}) => ({ id, x: x / 1000, y: y / 1000, width: w / 1000, height: h / 1000, widthM: w / 100, depthM: h / 100, area: w * h / 10000, confidence: 1, labelX: (x + w / 2) / 1000, labelY: (y + h / 2) / 1000, regionPath: `M${x} ${y}h${w}v${h}h${-w}Z`, ...more })
   const earlier = [box(5, 0, 0, 400, 400, { name: 'Kitchen' }), box(7, 400, 0, 400, 400, { name: 'Terrace', spaceType: 'patio', typeSet: true }), box(8, 0, 400, 400, 400)]
   const shifted = regions.carryRoomEdits(earlier, [box(1, 400, 400, 400, 400)], [box(1, 10, 0, 390, 400), box(2, 400, 10, 400, 390), box(3, 0, 400, 400, 390), box(4, 410, 400, 390, 400)])
-  const named = name => shifted.rooms.find(entry => entry.name === name)
-  check(shifted.rooms.length === 3 && named('Kitchen')?.id === 5 && named('Terrace')?.spaceType === 'patio' && shifted.rooms.some(entry => entry.id === 8) && shifted.excluded.length === 1 && !shifted.lost.length && !shifted.rooms.some(entry => entry.unclear), 'names, types, numbers and exclusions are carried to a slightly different detection')
+  const named = (name) => shifted.rooms.find((entry) => entry.name === name)
+  check(shifted.rooms.length === 3 && named('Kitchen')?.id === 5 && named('Terrace')?.spaceType === 'patio' && shifted.rooms.some((entry) => entry.id === 8) && shifted.excluded.length === 1 && !shifted.lost.length && !shifted.rooms.some((entry) => entry.unclear), 'names, types, numbers and exclusions are carried to a slightly different detection')
   const split = regions.carryRoomEdits([box(1, 0, 0, 800, 400, { name: 'Living' })], [], [box(1, 0, 0, 500, 400), box(2, 510, 0, 290, 400)])
   check(split.rooms.length === 2 && split.rooms[0].name === 'Living' && split.rooms[0].id === 1 && !split.rooms[1].name && split.rooms[1].id === 2, 'a wall through a room leaves the name on its larger part')
   const joined = regions.carryRoomEdits([box(1, 0, 0, 500, 400, { name: 'Hall' }), box(2, 500, 0, 300, 400, { name: 'Office' })], [], [box(1, 0, 0, 800, 400)])
@@ -289,7 +290,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
   const keptMerge = regions.carryRoomEdits([merged], [], [box(1, 0, 0, 395, 400), box(2, 405, 0, 395, 400)])
   check(keptMerge.rooms.length === 1 && keptMerge.rooms[0].name === 'Suite' && !keptMerge.rooms[0].unclear, 'merged rooms stay merged')
   const splitMerge = regions.carryRoomEdits([merged], [], [box(1, 0, 0, 250, 400), box(2, 255, 0, 145, 400), box(3, 400, 0, 400, 400)])
-  check(splitMerge.rooms.length === 2 && splitMerge.rooms.filter(entry => entry.name === 'Suite').length === 1, 'a wall drawn inside a merged room still splits it')
+  check(splitMerge.rooms.length === 2 && splitMerge.rooms.filter((entry) => entry.name === 'Suite').length === 1, 'a wall drawn inside a merged room still splits it')
   const gone = regions.carryRoomEdits([box(1, 0, 0, 200, 200, { name: 'Closet' })], [], [box(1, 600, 600, 300, 300)])
   check(gone.lost.join() === 'Closet' && gone.rooms.length === 1 && !gone.rooms[0].name && gone.rooms[0].id === 2, 'a name never jumps to an unrelated region')
   const guessed = regions.carryRoomEdits([box(1, 0, 0, 200, 400, { name: 'Bath' })], [], [box(1, 0, 0, 600, 400)])
@@ -298,7 +299,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
   // Types that come from names, and chosen areas
   {
     const typed = regions.carryRoomEdits([box(1, 0, 0, 800, 400, { name: 'Garden', areaId: null })], [], [box(1, 0, 0, 500, 400), box(2, 510, 0, 290, 400)])
-    check(typed.rooms[0].areaId === null && typed.rooms.every(entry => detection.spaceOf(entry) === 'garden'), 'a wall through a garden leaves two gardens, and the chosen area stays with the name')
+    check(typed.rooms[0].areaId === null && typed.rooms.every((entry) => detection.spaceOf(entry) === 'garden'), 'a wall through a garden leaves two gardens, and the chosen area stays with the name')
     check(detection.mergeDetectedRooms(box(1, 0, 0, 9, 9), box(2, 9, 0, 9, 9, { areaId: 'den' })).areaId === 'den' && detection.mergeDetectedRooms(box(1, 0, 0, 9, 9, { areaId: null }), box(2, 9, 0, 9, 9, { areaId: 'den' })).areaId === null, 'a merged room keeps the area that was chosen')
     const areas = [['living_room', 'Living Room'], ['kueche', 'Küche'], ['bed_1', 'Bedroom 1'], ['bath', 'Bathroom'], ['attic', 'Attic']].map(([area_id, name]) => ({ area_id, name }))
     const link = (rooms, taken = [], suggest = true) => [...planAreas.linkAreas(rooms.map(([name, areaId], index) => box(index + 1, 0, 0, 9, 9, { name, areaId })), areas, new Set(taken), suggest)].map(([id, entry]) => `${id}:${entry.areaId}:${entry.suggested}`).sort().join()
@@ -352,7 +353,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
   const read = guide.tuningOf('simple', guide.tuneFurniture(tuned, true))
   check(read.walls === 2 && read.gaps === -1 && read.furniture && tuned.threshold === detection.DETECTION_PRESETS.simple.threshold + 30, 'simple adjustments read back the steps they set')
   const tasks = guide.reviewTasks({ ...first, skipped: [{ x: .5, y: .5 }], rooms: [box(1, 0, 0, 10, 10), box(2, 0, 0, 10, 10, { name: 'A', unclear: true }), box(3, 0, 0, 10, 10, { name: 'B' })] }, { openingDiagnostics: [{ kind: 'door', reason: 'accepted' }, { kind: 'door', reason: 'blocked', imageX: .2, imageY: .3 }] })
-  check(tasks.map(task => task.code).join() === 'unclear,opening,skipped,unnamed', 'the review lists what needs checking, the most important first')
+  check(tasks.map((task) => task.code).join() === 'unclear,opening,skipped,unnamed', 'the review lists what needs checking, the most important first')
 
   // Projects: written data opens again, anything else is refused
   const photo = document.createElement('canvas')
@@ -371,43 +372,43 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
   const reopened = await projects.readProjectFile(file)
   check(reopened.plan.name === 'Plan.png' && reopened.plan.source.width === 300 && reopened.plan.measurements[0].distance === 9 && !reopened.plan.open && reopened.plan.rotation === 90 && reopened.session.rooms[0].name === 'Suite' && reopened.session.rooms[0].pieceRuns.join() === '1,1' && reopened.session.excluded.length === 1 && reopened.session.wallMask === projectSession.wallMask && reopened.session.history.length === 0, 'a project file restores the image, scale and corrections')
   const raw = JSON.parse(await file.text())
-  const refusal = async change => {
+  const refusal = async (change) => {
     const copy = structuredClone(raw)
     change(copy)
-    return projects.readProjectFile(new Blob([JSON.stringify(copy)])).then(() => 'opened', error => error.code ?? `threw ${error.message}`)
+    return projects.readProjectFile(new Blob([JSON.stringify(copy)])).then(() => 'opened', (error) => error.code ?? `threw ${error.message}`)
   }
   const bad = {
-    'another app': c => { c.app = 'other' },
-    'remote image': c => { c.source = 'https://example.com/a.png' },
-    'broken image': c => { c.source = 'data:image/png;base64,AAAA' },
-    'svg image': c => { c.source = 'data:image/svg+xml;base64,PHN2Zy8+' },
-    'remote mask': c => { c.session.wallMask = 'https://example.com/track.png' },
-    'huge mask': c => { const big = document.createElement('canvas'); big.width = 1100; big.height = 10; c.session.wallMask = big.toDataURL('image/png') },
-    'injected path': c => { c.session.rooms[0].regionPath += ' M0 0L10 10' },
-    'path outside': c => { c.session.rooms[0].regionPath = 'M900 0h900v10h-900Z' },
-    'path bomb': c => { c.session.rooms[0].regionPath = 'M0 0h1000v1000h-1000Z '.repeat(5) },
-    'missing number': c => { c.plan.width = null },
-    'zero width': c => { c.plan.width = 0 },
-    'flat transform': c => { c.plan.toSource = [0, 0, 0, 0, 0, 0, 0, 0, 1] },
-    'view behind the horizon': c => { c.plan.toSource = [1, 0, 0, 0, 1, 0, -2, 0, 1] },
-    'three corners': c => { c.plan.cornerDraft.pop() },
-    'outlined walls that are no switch': c => { c.session.options.outlinedWalls = 'yes' },
-    'picked color that is none': c => { c.session.options.wallHex = 'url(x)' },
-    'unknown wall color': c => { c.session.options.wallColor = 'red' },
-    'short transform': c => { c.plan.toSource = [1, 0] },
-    'mirror that is no switch': c => { c.plan.imageDraft = { mirror: 'yes', turns: 0, angle: 0, crop: { x: 0, y: 0, w: 1, h: 1 } } },
-    'unknown room type': c => { c.session.rooms[0].spaceType = 'attic' },
-    'area that is no text': c => { c.session.rooms[0].areaId = { id: 1 } },
-    'unknown tool': c => { c.session.edits[0].tool = 'script' },
-    'unknown preset': c => { c.session.preset = '__proto__' },
-    'duplicate ids': c => { c.session.rooms.push(c.session.rooms[0]) },
-    'huge canvas': c => { c.plan.imageWidth = 1e9 },
-    'rooms not a list': c => { c.session.rooms = { length: 5 } },
+    'another app': (c) => { c.app = 'other' },
+    'remote image': (c) => { c.source = 'https://example.com/a.png' },
+    'broken image': (c) => { c.source = 'data:image/png;base64,AAAA' },
+    'svg image': (c) => { c.source = 'data:image/svg+xml;base64,PHN2Zy8+' },
+    'remote mask': (c) => { c.session.wallMask = 'https://example.com/track.png' },
+    'huge mask': (c) => { const big = document.createElement('canvas'); big.width = 1100; big.height = 10; c.session.wallMask = big.toDataURL('image/png') },
+    'injected path': (c) => { c.session.rooms[0].regionPath += ' M0 0L10 10' },
+    'path outside': (c) => { c.session.rooms[0].regionPath = 'M900 0h900v10h-900Z' },
+    'path bomb': (c) => { c.session.rooms[0].regionPath = 'M0 0h1000v1000h-1000Z '.repeat(5) },
+    'missing number': (c) => { c.plan.width = null },
+    'zero width': (c) => { c.plan.width = 0 },
+    'flat transform': (c) => { c.plan.toSource = [0, 0, 0, 0, 0, 0, 0, 0, 1] },
+    'view behind the horizon': (c) => { c.plan.toSource = [1, 0, 0, 0, 1, 0, -2, 0, 1] },
+    'three corners': (c) => { c.plan.cornerDraft.pop() },
+    'outlined walls that are no switch': (c) => { c.session.options.outlinedWalls = 'yes' },
+    'picked color that is none': (c) => { c.session.options.wallHex = 'url(x)' },
+    'unknown wall color': (c) => { c.session.options.wallColor = 'red' },
+    'short transform': (c) => { c.plan.toSource = [1, 0] },
+    'mirror that is no switch': (c) => { c.plan.imageDraft = { mirror: 'yes', turns: 0, angle: 0, crop: { x: 0, y: 0, w: 1, h: 1 } } },
+    'unknown room type': (c) => { c.session.rooms[0].spaceType = 'attic' },
+    'area that is no text': (c) => { c.session.rooms[0].areaId = { id: 1 } },
+    'unknown tool': (c) => { c.session.edits[0].tool = 'script' },
+    'unknown preset': (c) => { c.session.preset = '__proto__' },
+    'duplicate ids': (c) => { c.session.rooms.push(c.session.rooms[0]) },
+    'huge canvas': (c) => { c.plan.imageWidth = 1e9 },
+    'rooms not a list': (c) => { c.session.rooms = { length: 5 } },
   }
   const accepted = []
   for (const [name, change] of Object.entries(bad)) if (await refusal(change) !== 'unreadable') accepted.push(`${name}: ${await refusal(change)}`)
   check(!accepted.length, `damaged or hostile project files are refused ${accepted.join('; ')}`)
-  check(await refusal(c => { c.v = 4 }) === 'newer' && await projects.readProjectFile(new Blob(['{oops'])).catch(error => error.code) === 'unreadable', 'files from a newer version are told apart from broken ones')
+  check(await refusal((c) => { c.v = 4 }) === 'newer' && await projects.readProjectFile(new Blob(['{oops'])).catch((error) => error.code) === 'unreadable', 'files from a newer version are told apart from broken ones')
 
   const older = structuredClone(raw)
   older.v = 1
@@ -429,8 +430,8 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
   // Depth falls to zero at x = 0.5: the far half has no place in the new image
   const horizon = [1, 0, 0, 0, 1, 0, -2, 0, 1]
   const cutLine = projection.projectLine(horizon, { x: 0, y: .5 }, { x: 1, y: .5 })
-  check(cutLine && cutLine.every(point => Number.isFinite(point.x) && Math.abs(point.x) <= 1000 && point.x >= 0) && projection.projectLine(horizon, { x: 0, y: .5 }, { x: 1, y: .5 }, true) === null && projection.projectLine(horizon, { x: .8, y: 0 }, { x: .9, y: 1 }) === null, 'strokes are cut at the horizon, and measured lines that would be cut are dropped')
-  check(regions.remapRooms([box(1, 0, 0, 1000, 1000)], horizon, { width: 5, aspect: 1 }).every(entry => entry.x + entry.width <= .51), 'rooms never come back from behind the horizon')
+  check(cutLine && cutLine.every((point) => Number.isFinite(point.x) && Math.abs(point.x) <= 1000 && point.x >= 0) && projection.projectLine(horizon, { x: 0, y: .5 }, { x: 1, y: .5 }, true) === null && projection.projectLine(horizon, { x: .8, y: 0 }, { x: .9, y: 1 }) === null, 'strokes are cut at the horizon, and measured lines that would be cut are dropped')
+  check(regions.remapRooms([box(1, 0, 0, 1000, 1000)], horizon, { width: 5, aspect: 1 }).every((entry) => entry.x + entry.width <= .51), 'rooms never come back from behind the horizon')
 
   /** Corners of a sheet (width to height `ratio`) as a camera sees them, in long sides of a 4:3 photo */
   const photograph = (ratio, pitch, yaw, focal) => {
@@ -438,7 +439,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
       const x1 = x * Math.cos(yaw), z1 = -x * Math.sin(yaw)
       return { x: x1, y: y * Math.cos(pitch) - z1 * Math.sin(pitch), z: y * Math.sin(pitch) + z1 * Math.cos(pitch) + 2.6 * Math.max(1, ratio) * Math.max(1, focal / .8) }
     })
-    return points.map(point => ({ x: focal * point.x / point.z, y: focal * point.y / point.z }))
+    return points.map((point) => ({ x: focal * point.x / point.z, y: focal * point.y / point.z }))
   }
   const estimates = []
   for (const ratio of [.7, 1, 1.4, 2]) {
@@ -450,7 +451,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
   const zoomed2 = projection.rectangleAspect(photograph(1.4, .5, .45, 1.3))
   const zoomedOneWay = projection.rectangleAspect(photograph(1.4, .5, 0, 1.3))
   check(Math.abs(zoomed2 / 1.4 - 1) < .02 && Math.abs(zoomedOneWay / 1.4 - 1) < .2, `another lens is recognized, and where it cannot be the estimate stays close enough to correct in the Scale step (${(Math.abs(zoomedOneWay / 1.4 - 1) * 100).toFixed(0)}% off)`)
-  check([[unit[0], unit[0], unit[0], unit[0]], quad.map(p => ({ x: p.x * 1e-9, y: p.y }))].every(corners => { const value = projection.rectangleAspect(corners); return Number.isNaN(value) || value >= 0 }) && Number.isFinite(projection.rectangleAspect(unit)), 'impossible corners do not break the estimate')
+  check([[unit[0], unit[0], unit[0], unit[0]], quad.map((p) => ({ x: p.x * 1e-9, y: p.y }))].every((corners) => { const value = projection.rectangleAspect(corners); return Number.isNaN(value) || value >= 0 }) && Number.isFinite(projection.rectangleAspect(unit)), 'impossible corners do not break the estimate')
 
   // Drawn through a projection and straightened again, a picture comes back in place
   const card = document.createElement('canvas')
@@ -479,8 +480,8 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
         return { preset, result, measures: auto.measureDetection(result), accuracy: sampleAccuracy(sample.rooms, result.rooms) }
       })
       if (performance.now() - began > 15000) slow.push(style)
-      const best = Math.max(...tried.map(entry => entry.accuracy))
-      const choices = auto.rankDetections(tried).map(choice => tried.find(entry => entry.preset === choice.preset).accuracy)
+      const best = Math.max(...tried.map((entry) => entry.accuracy))
+      const choices = auto.rankDetections(tried).map((choice) => tried.find((entry) => entry.preset === choice.preset).accuracy)
       compared++
       if (choices[0] < best - 1e-9) notBest.push(`${style}/${layout} ${choices[0].toFixed(2)} of ${best.toFixed(2)}`)
       if (Math.max(0, ...choices) < best - 1e-9) notOffered.push(`${style}/${layout}`)
@@ -493,7 +494,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
   check(notBest.length <= 1, `the automatic plan type puts the best result first (${compared - notBest.length} of ${compared}) ${notBest.join(', ')}`)
   const blue = drawSample('whiteOnBlue', 0)
   const blueInput = detection.readDetectionInput({ image: blue.canvas, width: blue.widthM })
-  const withColor = color => sampleAccuracy(blue.rooms, detection.detectPixels(blueInput, { ...detection.DETECTION_PRESETS.detailed, wallColor: color }).rooms)
+  const withColor = (color) => sampleAccuracy(blue.rooms, detection.detectPixels(blueInput, { ...detection.DETECTION_PRESETS.detailed, wallColor: color }).rooms)
   check(withColor('light') === 1 && withColor('dark') < .5, 'the wall color can be set by hand')
 
   // Door symbols. 8 x 5 m at 80 px/m: two rooms with a gap in the wall between them (x 4 m), drawn in different ways.
@@ -528,27 +529,27 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
     // Only 25 cm of wall between the corner and the door
     const corner = { from: .45, to: 1.35 }
     check(count({ ...corner, arc: 'down' }) === 2 && count({ ...corner, arc: 'up' }) === 2 && count(corner) === 1, 'a short piece of wall beside a corner belongs to its door')
-    const boards = g => { g.strokeStyle = '#777'; g.lineWidth = .015; for (let y = .25; y < 4.8; y += .06) { g.beginPath(); g.moveTo(.2, y); g.lineTo(7.8, y); g.stroke() } for (let x = .3; x < 7.8; x += .06) { g.beginPath(); g.moveTo(x, .2); g.lineTo(x, 4.8); g.stroke() } }
+    const boards = (g) => { g.strokeStyle = '#777'; g.lineWidth = .015; for (let y = .25; y < 4.8; y += .06) { g.beginPath(); g.moveTo(.2, y); g.lineTo(7.8, y); g.stroke() } for (let x = .3; x < 7.8; x += .06) { g.beginPath(); g.moveTo(x, .2); g.lineTo(x, 4.8); g.stroke() } }
     // The door finder alone: parallel lines in a gap can also look like a window to the scanner
-    const symbols = options => {
+    const symbols = (options) => {
       const { pixels, width, height } = detection.readDetectionInput({ image: draw(options), width: 9 })
       const total = width * height, empty = () => new Uint8Array(total)
-      const gray = Float32Array.from({ length: total }, (_, i) => pixels[i * 4]), body = Uint8Array.from(gray, value => (value < 60 ? 1 : 0))
+      const gray = Float32Array.from({ length: total }, (_, i) => pixels[i * 4]), body = Uint8Array.from(gray, (value) => (value < 60 ? 1 : 0))
       return planDoors.closeDoors({ width, height, metersPerPixel: 9 / width, barrier: body.slice(), structural: body.slice(), windows: empty(), doorways: empty(), repairs: empty(), manual: null, radius: 2 }, { gray, body }).reduce((sum, value) => sum + value, 0)
     }
     check(symbols({ arc: 'down' }) > 500 && symbols({ floor: boards }) === 0 && symbols({}) === 0, `lines everywhere are no door symbol (${symbols({ arc: 'down' })}, ${symbols({ floor: boards })})`)
     // A gap between a free standing cabinet and a wall, with a round table in it, must not split the room
-    const furniture = g => { g.fillRect(1.2, 2, .6, .5); g.lineWidth = .02; g.strokeStyle = '#222'; g.beginPath(); g.moveTo(1.2, 2.5); g.lineTo(1.2, 3.5); g.arc(1.2, 2.5, 1, Math.PI / 2, Math.PI); g.stroke() }
+    const furniture = (g) => { g.fillRect(1.2, 2, .6, .5); g.lineWidth = .02; g.strokeStyle = '#222'; g.beginPath(); g.moveTo(1.2, 2.5); g.lineTo(1.2, 3.5); g.arc(1.2, 2.5, 1, Math.PI / 2, Math.PI); g.stroke() }
     check(count({ arc: 'down', extra: furniture }) === 2, 'furniture beside a wall is no door, whatever is drawn next to it')
     const erase = [{ tool: 'erase', from: { x: 4.5 / 9, y: 2.6 / 6 }, to: { x: 4.5 / 9, y: 3.6 / 6 }, thicknessM: .3 }]
     check(count({ arc: 'down' }, erase) === 1, 'an erased door stays open')
     const door = found({ arc: 'down' })
-    const orange = [...Array(door.width * door.height).keys()].filter(i => door.mask[i * 4] === 249 && door.mask[i * 4 + 1] === 115)
-    const ys = orange.map(i => Math.floor(i / door.width) * 6 / door.height - .5)
+    const orange = [...Array(door.width * door.height).keys()].filter((i) => door.mask[i * 4] === 249 && door.mask[i * 4 + 1] === 115)
+    const ys = orange.map((i) => Math.floor(i / door.width) * 6 / door.height - .5)
     check(orange.length > 0 && near(Math.min(...ys), 2, .06) && near(Math.max(...ys), 3.2, .06), `the door fills exactly its gap (${Math.min(...ys).toFixed(2)} to ${Math.max(...ys).toFixed(2)} m)`)
 
     // Ranking: a closet with a door is no mistake, and blocks thicker than walls are furniture
-    const closet = withDoor => found({ arc: 'down', extra: g => {
+    const closet = (withDoor) => found({ arc: 'down', extra: (g) => {
       g.fillRect(.2, 3.6, 1.3, .1); g.fillRect(1.4, 3.6, .1, .15); g.fillRect(1.4, 4.65, .1, .15)
       if (!withDoor) return g.fillRect(1.4, 3.7, .1, 1)
       g.strokeStyle = '#222'; g.lineWidth = .02
@@ -556,7 +557,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
     } })
     const open = closet(true), shut = closet(false)
     check(open.skippedAt.length === 1 && open.closets === 1 && auto.measureDetection(open).noise === 0 && shut.skippedAt.length === 1 && shut.closets === 0 && auto.measureDetection(shut).noise > 0, `a small space with a door is a closet, not noise (${open.closets}, ${shut.closets})`)
-    const clean = auto.measureDetection(found({ arc: 'down' })), blocky = auto.measureDetection(found({ arc: 'down', extra: g => g.fillRect(.2, 1, 1, 1.6) }))
+    const clean = auto.measureDetection(found({ arc: 'down' })), blocky = auto.measureDetection(found({ arc: 'down', extra: (g) => g.fillRect(.2, 1, 1, 1.6) }))
     check(clean.blocks === 0 && blocky.blocks > .02 && auto.scoreDetection(clean, clean.enclosed) > auto.scoreDetection({ ...clean, blocks: blocky.blocks }, clean.enclosed), `walls are never as thick as furniture (${clean.blocks}, ${blocky.blocks.toFixed(2)})`)
   }
 
@@ -586,8 +587,8 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
     }
     const found = (preset, extra, filled) => detection.detectPixels(detection.readDetectionInput({ image: draw(extra, filled), width: 9 }), detection.DETECTION_PRESETS[preset])
     const plain = found('outlined'), others = presets.filter(([preset]) => preset !== 'outlined').map(([preset]) => found(preset).rooms.length)
-    const sizes = plain.rooms.map(room => `${room.widthM.toFixed(1)}x${room.depthM.toFixed(1)}`)
-    check(plain.rooms.length === 2 && near(plain.rooms[0].widthM, 3.7, .12) && near(plain.rooms[0].depthM, 4.5, .12) && others.every(count => count < 2) && found('outlined', null, true).rooms.length === 2, `walls drawn as two lines are found, and filled ones too (${sizes}; other types ${others})`)
+    const sizes = plain.rooms.map((room) => `${room.widthM.toFixed(1)}x${room.depthM.toFixed(1)}`)
+    check(plain.rooms.length === 2 && near(plain.rooms[0].widthM, 3.7, .12) && near(plain.rooms[0].depthM, 4.5, .12) && others.every((count) => count < 2) && found('outlined', null, true).rooms.length === 2, `walls drawn as two lines are found, and filled ones too (${sizes}; other types ${others})`)
     const ranked = auto.rankDetections(presets.map(([preset, options]) => {
       const result = detection.detectPixels(detection.readDetectionInput({ image: draw(), width: 9 }), options)
       return { preset, result, measures: auto.measureDetection(result) }
@@ -603,18 +604,18 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
       for (let row = Math.round((y + .5) * px); row < (y + h + .5) * px; row++) for (let column = Math.round((x + .5) * px); column < (x + w + .5) * px; column++) { total++; count += walls[row * width + column] }
       return count / total
     }
-    const stairs = g => { for (let step = 0; step < 8; step++) g.strokeRect(.24 + step * .26, 3.76, .26, 1) }
-    const glass = g => { g.fillStyle = '#fff'; g.fillRect(1, .01, 1.5, .22); g.strokeRect(1, 0, 1.5, .24); for (const y of [.08, .16]) { g.beginPath(); g.moveTo(1, y); g.lineTo(2.5, y); g.stroke() } }
-    const table = g => g.strokeRect(1.5, 2, 1.2, .8)
-    const letters = g => { g.font = '.3px sans-serif'; g.fillText('BOARD 808', 1.2, 3) }
+    const stairs = (g) => { for (let step = 0; step < 8; step++) g.strokeRect(.24 + step * .26, 3.76, .26, 1) }
+    const glass = (g) => { g.fillStyle = '#fff'; g.fillRect(1, .01, 1.5, .22); g.strokeRect(1, 0, 1.5, .24); for (const y of [.08, .16]) { g.beginPath(); g.moveTo(1, y); g.lineTo(2.5, y); g.stroke() } }
+    const table = (g) => g.strokeRect(1.5, 2, 1.2, .8)
+    const letters = (g) => { g.font = '.3px sans-serif'; g.fillText('BOARD 808', 1.2, 3) }
     const left = { stairs: filledShare(stairs, [.5, 4, 1.5, .5]), glass: filledShare(glass, [1.2, .1, 1.1, .04]), table: filledShare(table, [1.6, 2.1, 1, .6]), letters: filledShare(letters, [1.2, 2.7, 1.6, .3]), room: filledShare(null, [.6, .6, 2.8, 3.8]) }
     const wall = filledShare(null, [1, .02, 5, .2])
     check(wall > .97 && left.stairs < .12 && left.glass < .4 && left.table < .02 && left.letters < .1 && left.room === 0, `only walls are filled: not stairs, windows, tables or letters (${wall.toFixed(2)}; ${Object.entries(left).map(([name, share]) => `${name} ${share.toFixed(2)}`).join(', ')})`)
-    const shelf = g => g.strokeRect(1.2, 2.2, 1.4, .3)
+    const shelf = (g) => g.strokeRect(1.2, 2.2, 1.4, .3)
     const withShelf = found('outlined', shelf)
     check(withShelf.rooms.length === 2 && near(withShelf.rooms[0].area, plain.rooms[0].area, .3) && near(withShelf.rooms[1].area, plain.rooms[1].area, .3), 'a narrow shelf in a room is no wall')
     const lengthOnly = new Uint8Array(40 * 30)
-    check(planOutlines.fillOutlinedWalls(lengthOnly, 40, 30, .05).every(value => value === 0) && planOutlines.fillOutlinedWalls(lengthOnly.fill(1), 40, 30, .05).some(value => value === 1) && planOutlines.fillOutlinedWalls(new Uint8Array(1), 1, 1, 5).length === 1, 'empty, full and tiny images are no problem')
+    check(planOutlines.fillOutlinedWalls(lengthOnly, 40, 30, .05).every((value) => value === 0) && planOutlines.fillOutlinedWalls(lengthOnly.fill(1), 40, 30, .05).some((value) => value === 1) && planOutlines.fillOutlinedWalls(new Uint8Array(1), 1, 1, 5).length === 1, 'empty, full and tiny images are no problem')
   }
 
   // Walls by a picked color: gray walls, and black furniture that would join two of them
@@ -628,7 +629,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
     g.fillStyle = '#16181b'
     g.fillRect(70, 280, 320, 60)
     const input = detection.readDetectionInput({ image: gray, width: 10 })
-    const rooms = options => detection.detectPixels(input, { ...detection.DETECTION_PRESETS.blueprint, ...options }).rooms.length
+    const rooms = (options) => detection.detectPixels(input, { ...detection.DETECTION_PRESETS.blueprint, ...options }).rooms.length
     const picked = wallColors.pickWallColor(gray, { x: 60 / 800, y: .5 }), paper = wallColors.pickWallColor(gray, { x: .3, y: .3 })
     check(picked === '#9aa0a6' && paper === '#ffffff' && wallColors.pickWallColor(gray, { x: 1.2, y: .5 }) === null, `the color under the pointer is picked (${picked}, ${paper})`)
     check(rooms({ wallHex: picked }) === 2 && rooms({}) === 3, `with a picked wall color darker furniture is no wall (${rooms({ wallHex: picked })}, else ${rooms({})})`)
@@ -660,14 +661,14 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
       for (let y = 0; y < rows; y++) for (let x = 0; x < first.size; x++) { const label = first.labels[y * first.size + x]; if (label) runs[label - 1].push([x / first.size * 1000, y / rows * 1000, 1000 / first.size, 1000 / rows]) }
       const aspect = first.canvas.width / first.canvas.height
       const items = [...first.doors.map(([x, y]) => ({ kind: 'door', x, y })), ...first.windows.map(([x, y]) => ({ kind: 'window', x, y }))]
-      const full = score(first, runs, items, first.widthM, aspect), empty = score(first, [], [], first.widthM, aspect), swapped = score(first, runs, items.map(item => ({ ...item, kind: item.kind === 'door' ? 'window' : 'door' })), first.widthM, aspect)
+      const full = score(first, runs, items, first.widthM, aspect), empty = score(first, [], [], first.widthM, aspect), swapped = score(first, runs, items.map((item) => ({ ...item, kind: item.kind === 'door' ? 'window' : 'door' })), first.widthM, aspect)
       if (!(full.rooms.right === first.rooms && full.rooms.overlap > .999 && !full.rooms.extra && full.doors.right === first.doors.length && !full.doors.wrong && full.windows.right === first.windows.length && !full.windows.wrong
         && empty.rooms.right === 0 && empty.doors.right === 0 && swapped.doors.right < first.doors.length && first.rooms >= 4 && first.doors.length >= first.rooms - 1)) unfit++
     }
     check(!changed && !unfit && same.size === 8, `random test plans are always drawn the same, and their answers score in full (${changed} changed, ${unfit} do not fit, ${same.size} different)`)
   }
-  const tones = value => { const data = new Uint8ClampedArray(4000); for (let i = 0; i < 1000; i++) data.set(value(i), i * 4); return polarity.analyzeBackground(data) }
-  check(!tones(() => [0, 0, 0, 255]).dark && !tones(() => [255, 255, 255, 255]).dark && !tones(i => [i % 256, i % 256, i % 256, 255]).dark && tones(i => i % 20 ? [20, 60, 160, 255] : [240, 240, 255, 255]).dark && !polarity.analyzeBackground(new Uint8ClampedArray(0)).dark, 'plain, gray and empty images are not taken for light on dark')
+  const tones = (value) => { const data = new Uint8ClampedArray(4000); for (let i = 0; i < 1000; i++) data.set(value(i), i * 4); return polarity.analyzeBackground(data) }
+  check(!tones(() => [0, 0, 0, 255]).dark && !tones(() => [255, 255, 255, 255]).dark && !tones((i) => [i % 256, i % 256, i % 256, 255]).dark && tones((i) => i % 20 ? [20, 60, 160, 255] : [240, 240, 255, 255]).dark && !polarity.analyzeBackground(new Uint8ClampedArray(0)).dark, 'plain, gray and empty images are not taken for light on dark')
   const bluePaper = imageModel.renderImage(blue.canvas, imageModel.adjustmentMatrix(4 / 3, { turns: 0, angle: 20, crop: whole }), 800, 700)
   const whitePaper = imageModel.renderImage(drawSample('simple').canvas, imageModel.adjustmentMatrix(4 / 3, { turns: 0, angle: 20, crop: whole }), 800, 700)
   check(nearColor(bluePaper, 3, 3, [29, 78, 216]) && nearColor(whitePaper, 3, 3, [255, 255, 255]), 'the corners of a straightened image get the color of its background')
@@ -701,9 +702,9 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
   }
   const inner = 244 * 144 * .0004
   // A bathtub: its edge was taken for a closed gap (a window or a repair), 0.54 m from the outer wall
-  const tub = name => guessCase(({ fill }) => fill(name, 55, 28, 58, 171), ['absorbLeftovers'])
+  const tub = (name) => guessCase(({ fill }) => fill(name, 55, 28, 58, 171), ['absorbLeftovers'])
   const tubs = [tub('windows').areaAt(40, 100), tub('repairs').areaAt(40, 100)]
-  check(tubs.every(area => Math.abs(area / inner - 1) < .01), 'a piece cut off by a guessed edge (a bathtub, a shower) goes back to its room')
+  check(tubs.every((area) => Math.abs(area / inner - 1) < .01), 'a piece cut off by a guessed edge (a bathtub, a shower) goes back to its room')
   const behindWall = guessCase(({ wall }) => wall(63, 28, 66, 60), ['absorbLeftovers'])
   const drawnBox = guessCase(({ wall }) => { wall(28, 78, 66, 81); wall(63, 28, 66, 78) }, ['absorbLeftovers'])
   const userBox = guessCase(({ fill }) => { fill('manual', 28, 78, 66, 81, 1); fill('manual', 63, 28, 66, 78, 1) }, ['absorbLeftovers'])
@@ -714,7 +715,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
   check(smallRoom.areaAt(50, 50) < 1.5 && smallRoom.has('doorways', 80, 50) && cupboard.areaAt(40, 40) > 10, 'a small room keeps its door, and a cupboard joins the room it opens to')
 
   // Two rooms with a wall between them and a gap in it
-  const twoRooms = (name, from, to, more = () => {}, steps = ['dropDoorsAlongWalls', 'interiorWindowsToDoors']) => guessCase(tools => {
+  const twoRooms = (name, from, to, more = () => {}, steps = ['dropDoorsAlongWalls', 'interiorWindowsToDoors']) => guessCase((tools) => {
     tools.wall(148, 28, 155, 171)
     tools.fill('structural', 148, from, 155, to, 0)
     tools.fill(name, 148, from, 155, to)
@@ -732,7 +733,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
 
   // A gap in the outer wall lets the whole room leak outside. `gap` opens the top wall between two columns.
   const noEvidence = new Uint8Array(300 * 200)
-  const leak = (gap, evidence = noEvidence, more = () => {}, dark = noEvidence) => guessCase(tools => {
+  const leak = (gap, evidence = noEvidence, more = () => {}, dark = noEvidence) => guessCase((tools) => {
     for (const [from, to] of gap) tools.fill('structural', from, 20, to, 27, 0)
     for (const [from, to] of gap) for (let y = 20; y <= 27; y++) for (let x = from; x <= to; x++) tools.pixels.barrier[y * 300 + x] = 0
     more(tools)
@@ -741,7 +742,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
   const drawnLines = new Uint8Array(300 * 200)
   for (const y of [22, 25]) drawnLines.fill(1, y * 300 + 100, y * 300 + 150)
   const frontDoor = leak([[100, 144]]), terraceDoor = leak([[100, 190]]), drawnWindow = leak([[100, 144]], drawnLines), wideOpen = leak([[60, 250]])
-  check([frontDoor, terraceDoor, drawnWindow].every(entry => Math.abs(entry.areaAt(150, 100) / inner - 1) < .01) && wideOpen.areaAt(150, 100) > inner * 1.5, 'a gap in line with the outer wall is closed when it keeps a room inside; a very wide one stays open')
+  check([frontDoor, terraceDoor, drawnWindow].every((entry) => Math.abs(entry.areaAt(150, 100) / inner - 1) < .01) && wideOpen.areaAt(150, 100) > inner * 1.5, 'a gap in line with the outer wall is closed when it keeps a room inside; a very wide one stays open')
   check(frontDoor.has('doorways', 120, 23) && terraceDoor.has('windows', 150, 23) && drawnWindow.has('windows', 120, 23) && !drawnWindow.has('doorways', 120, 23), 'a closed gap is a door when it is as narrow as one and has no drawn lines, else a window')
   const erased = leak([[100, 144]], noEvidence, ({ pixels }) => { for (let y = 20; y <= 27; y++) pixels.manual[y * 300 + 120] = 4 })
   check(erased.areaAt(150, 100) > inner * 1.5, 'a gap that the user erased stays open')
@@ -751,7 +752,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
   const paintedDoor = ({ fill }) => fill('manual', 40, 20, 81, 27, 2)
   const jamb = leak([[28, 81]], noEvidence, paintedDoor, jambDark)
   const blankJamb = leak([[28, 81]], noEvidence, paintedDoor)
-  const erasedJamb = leak([[28, 81]], noEvidence, tools => { paintedDoor(tools); for (let y = 20; y <= 27; y++) tools.pixels.manual[y * 300 + 33] = 4 }, jambDark)
+  const erasedJamb = leak([[28, 81]], noEvidence, (tools) => { paintedDoor(tools); for (let y = 20; y <= 27; y++) tools.pixels.manual[y * 300 + 33] = 4 }, jambDark)
   check(Math.abs(jamb.areaAt(150, 100) / inner - 1) < .01 && jamb.has('structural', 33, 23) && !jamb.has('windows', 33, 23) && !jamb.has('doorways', 33, 23) && jamb.has('manual', 60, 23), 'a short drawn piece of wall between a corner and a painted door counts as wall')
   check(blankJamb.areaAt(150, 100) > inner * 1.5 && erasedJamb.areaAt(150, 100) > inner * 1.5, 'beside a corner, a gap without a drawn wall and one the user erased stay open')
   // Posts of a porch: more gap than wall, so it is no room
@@ -813,8 +814,8 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
       plan: { name: 'x', aspect: 1, width: 10, scaleSource: 'typed', measurements: [], scaleDraft: null, imageDraft: null, cornerDraft: null, step: 'review', x: 0, z: 0, rotation: 0, opacity: .6, toSource: projection.IDENTITY, imageWidth: 100, imageHeight: 100 },
       session: { ...session, rooms, excluded },
     })
-    const full = id => box(id, 0, 0, 1000, 1000)
-    const accepted = value => { try { projects.readProject(value); return true } catch { return false } }
+    const full = (id) => box(id, 0, 0, 1000, 1000)
+    const accepted = (value) => { try { projects.readProject(value); return true } catch { return false } }
     check(accepted(asProject([full(1)], [full(1), full(2)])) && !accepted(asProject([1, 2, 3, 4].map(full))) && !accepted(asProject([full(1)], [1, 2, 3].map(full))), 'rooms that cover the plan many times over are refused, with a wide margin for real ones')
     const tiny = Array.from({ length: 20_000 }, (_, i) => box(i + 1, (i % 200) * 5, Math.floor(i / 200) * 10, 4, 8))
     const began = performance.now()
@@ -829,8 +830,8 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
     const small = document.createElement('canvas')
     small.width = 40
     small.height = 30
-    const bytes = await new Promise(resolve => small.toBlob(resolve, 'image/png'))
-    const result = async work => { try { await work(); return 'opened' } catch (error) { return error instanceof userErrors.UserError ? error.message : `NOT FOR USERS: ${error.message}` } }
+    const bytes = await new Promise((resolve) => small.toBlob(resolve, 'image/png'))
+    const result = async (work) => { try { await work(); return 'opened' } catch (error) { return error instanceof userErrors.UserError ? error.message : `NOT FOR USERS: ${error.message}` } }
     const load = (type, parts = [bytes]) => result(() => store.getState().load('check:files', new File(parts, 'plan', { type })))
     const untyped = await load(''), wrongType = await load('application/octet-stream')
     const unreadable = await load('image/png', ['no image']), tooBig = await load('image/png', [new Uint8Array(31 * 1024 * 1024)])
@@ -868,22 +869,22 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
       return planGaps.explainArea({ data, width, height }, 6, { x: point[0] / width, y: point[1] / height }, rooms, excluded, 1.5)
     }
     const gapAt = (gap, x, y, reach = 6) => Math.hypot((gap.from.x + gap.to.x) / 2 * 300 - x, (gap.from.y + gap.to.y) / 2 * 200 - y) < reach
-    const corner = why(fill => fill(28, 20, 39, 27, 0), [150, 100])
-    check(corner.kind === 'open' && corner.gaps.length === 1 && gapAt(corner.gaps[0], 33.5, 23.5) && near(corner.gaps[0].widthM, .24, .03) && near(corner.area, inner, .5), `the gap beside a corner is found, with its size (${corner.gaps?.map(gap => gap.widthM.toFixed(2))})`)
-    const twoGaps = why(fill => { fill(100, 20, 144, 27, 0); fill(272, 80, 279, 99, 0) }, [60, 150])
-    check(twoGaps.kind === 'open' && twoGaps.gaps.length === 2 && twoGaps.gaps.some(gap => gapAt(gap, 122, 23.5)) && twoGaps.gaps.some(gap => gapAt(gap, 275.5, 89.5)), 'every gap of an area is found')
-    const pixelGap = why(fill => fill(150, 20, 150, 27, 0), [60, 150])
+    const corner = why((fill) => fill(28, 20, 39, 27, 0), [150, 100])
+    check(corner.kind === 'open' && corner.gaps.length === 1 && gapAt(corner.gaps[0], 33.5, 23.5) && near(corner.gaps[0].widthM, .24, .03) && near(corner.area, inner, .5), `the gap beside a corner is found, with its size (${corner.gaps?.map((gap) => gap.widthM.toFixed(2))})`)
+    const twoGaps = why((fill) => { fill(100, 20, 144, 27, 0); fill(272, 80, 279, 99, 0) }, [60, 150])
+    check(twoGaps.kind === 'open' && twoGaps.gaps.length === 2 && twoGaps.gaps.some((gap) => gapAt(gap, 122, 23.5)) && twoGaps.gaps.some((gap) => gapAt(gap, 275.5, 89.5)), 'every gap of an area is found')
+    const pixelGap = why((fill) => fill(150, 20, 150, 27, 0), [60, 150])
     check(pixelGap.kind === 'open' && pixelGap.gaps.length === 1 && gapAt(pixelGap.gaps[0], 150, 23.5) && near(pixelGap.gaps[0].widthM, .02, .01), 'a gap of a single pixel is found')
     // Behind a cupboard that nearly closes off a corner: its narrow side is not the gap
-    const nook = why(fill => { fill(28, 60, 50, 64); fill(56, 28, 60, 64); fill(200, 172, 239, 179, 0) }, [40, 44])
+    const nook = why((fill) => { fill(28, 60, 50, 64); fill(56, 28, 60, 64); fill(200, 172, 239, 179, 0) }, [40, 44])
     check(nook.kind === 'open' && nook.gaps.length === 1 && gapAt(nook.gaps[0], 219.5, 175.5), 'a nook behind furniture is part of the larger area around it')
     // Cut off by the edge of the image, with part of the wall still on it; without any of it, a whole side is missing
-    const cutOff = why(fill => { fill(0, 60, 120, 67); fill(0, 130, 120, 137); fill(113, 60, 120, 137); fill(0, 60, 5, 105) }, [60, 100], { outer: false })
-    const wholeSide = why(fill => { fill(0, 60, 120, 67); fill(0, 130, 120, 137); fill(113, 60, 120, 137) }, [60, 100], { outer: false })
+    const cutOff = why((fill) => { fill(0, 60, 120, 67); fill(0, 130, 120, 137); fill(113, 60, 120, 137); fill(0, 60, 5, 105) }, [60, 100], { outer: false })
+    const wholeSide = why((fill) => { fill(0, 60, 120, 67); fill(0, 130, 120, 137); fill(113, 60, 120, 137) }, [60, 100], { outer: false })
     check(cutOff.kind === 'open' && cutOff.gaps.length === 1 && gapAt(cutOff.gaps[0], 3, 117.5) && wholeSide.kind === 'outside', 'a room that is cut off by the edge of the image is open there')
-    const noWalls = [why(() => {}, [10, 10]), why(() => {}, [290, 190]), why(fill => fill(28, 20, 271, 27, 0), [150, 100]), why(() => {}, [150, 100], { outer: false }), why(fill => fill(0, 190, 299, 192), [150, 186])]
-    check(noWalls.every(answer => answer.kind === 'outside'), `places outside, and a room without one of its walls, get no gaps (${noWalls.map(answer => answer.kind)})`)
-    const smallArea = why(fill => { fill(28, 78, 78, 81); fill(78, 28, 81, 81) }, [50, 50]), narrowArea = why(fill => fill(56, 28, 59, 171), [38, 100])
+    const noWalls = [why(() => {}, [10, 10]), why(() => {}, [290, 190]), why((fill) => fill(28, 20, 271, 27, 0), [150, 100]), why(() => {}, [150, 100], { outer: false }), why((fill) => fill(0, 190, 299, 192), [150, 186])]
+    check(noWalls.every((answer) => answer.kind === 'outside'), `places outside, and a room without one of its walls, get no gaps (${noWalls.map((answer) => answer.kind)})`)
+    const smallArea = why((fill) => { fill(28, 78, 78, 81); fill(78, 28, 81, 81) }, [50, 50]), narrowArea = why((fill) => fill(56, 28, 59, 171), [38, 100])
     const closedRoom = why(() => {}, [150, 100])
     check(smallArea.kind === 'closed' && smallArea.problem === 'small' && near(smallArea.area, 1, .05) && narrowArea.kind === 'closed' && narrowArea.problem === 'narrow' && closedRoom.kind === 'outdated', 'a closed area that is no room says why')
     const onWall = why(() => {}, [24, 100]), asRoom = why(() => {}, [150, 100], { rooms: [box(7, 200, 200, 600, 600)] }), leftOut = why(() => {}, [150, 100], { excluded: [box(1, 0, 0, 50, 50), box(2, 200, 200, 600, 600)] })
@@ -914,7 +915,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
   check(withDoor.access === .5 && withSpeck.access === 0 && openMeasures.access === 0 && auto.scoreDetection(withDoor, withDoor.enclosed) > auto.scoreDetection(openMeasures, openMeasures.enclosed), `rooms that can be reached through a door make a result more plausible (${withDoor.access}, ${withSpeck.access})`)
   const asChoice = (preset, rooms, measures) => ({ preset, result: { rooms }, measures })
   const poorMeasures = { ...openMeasures, rooms: 1, enclosed: openMeasures.enclosed * .1, roomShare: .3, fill: .5, continuity: .5 }
-  check(auto.rankDetections([asChoice('simple', openPlan, openMeasures), asChoice('hatched', [openPlan[1]], poorMeasures)]).map(entry => entry.preset).join() === 'simple', 'a result far worse than the best one is not offered')
+  check(auto.rankDetections([asChoice('simple', openPlan, openMeasures), asChoice('hatched', [openPlan[1]], poorMeasures)]).map((entry) => entry.preset).join() === 'simple', 'a result far worse than the best one is not offered')
 
   // In the background: the same result, and it can be cancelled
   const jobPlan = { image: blue.canvas, width: blue.widthM }
@@ -922,11 +923,11 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
   const onPage = detection.detectPixels(blueInput, detection.DETECTION_PRESETS.simple, [edit])
   check(JSON.stringify(inBackground.result.rooms) === JSON.stringify(onPage.rooms) && inBackground.result.mask.every((value, i) => value === onPage.mask[i]) && JSON.stringify(inBackground.measures) === JSON.stringify(auto.measureDetection(onPage)), 'detection in the background gives exactly the same result as on the page')
   const stop = new AbortController()
-  const stopped = detector.detectRooms(jobPlan, presets.map(([, options]) => options), [], stop.signal).then(() => 'finished', error => detector.isAbort(error) ? 'cancelled' : 'failed')
+  const stopped = detector.detectRooms(jobPlan, presets.map(([, options]) => options), [], stop.signal).then(() => 'finished', (error) => detector.isAbort(error) ? 'cancelled' : 'failed')
   setTimeout(() => stop.abort(), 60)
   const already = new AbortController()
   already.abort()
-  check(await stopped === 'cancelled' && await detector.detectRooms(jobPlan, [{}], [], already.signal).then(() => 'finished', error => detector.isAbort(error) ? 'cancelled' : 'failed') === 'cancelled', 'a detection can be cancelled before and while it runs')
+  check(await stopped === 'cancelled' && await detector.detectRooms(jobPlan, [{}], [], already.signal).then(() => 'finished', (error) => detector.isAbort(error) ? 'cancelled' : 'failed') === 'cancelled', 'a detection can be cancelled before and while it runs')
 
   // A 2 m door candidate on a facade becomes a sliding glass door instead of being rejected
   const maskSize = 200
@@ -934,7 +935,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
   for (let y = 19; y < 23; y++) for (let x = 60; x < 100; x++) doorMask.data.set([249, 115, 22, 255], (y * maskSize + x) * 4)
   const oneRoom = [{ id: 1, name: 'Living', x: .1, y: .1, width: .8, height: .8, widthM: 8, depthM: 8, area: 64, confidence: 1, regionPath: 'M100 100h800v800h-800Z', labelX: .5, labelY: .5 }]
   const slidingImport = importer.buildFloorPlanImport({ width: 10, aspect: 1, x: 0, z: 0, rotation: 0 }, oneRoom, doorMask, { doors: true, windows: false })
-  const sliding = slidingImport.items.find(item => item.kind === 'door')
+  const sliding = slidingImport.items.find((item) => item.kind === 'door')
   check(sliding?.variant === 'sliding' && Math.abs((sliding.len ?? 0) - 2) < .11, 'wide exterior door candidates become sliding glass doors')
 
   // Where the hinge is and how a door opens: read from its symbol, then turned with the plan
@@ -960,7 +961,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
       g.stroke()
       return { pixels: g.getImageData(0, 0, 400, 400).data, width: 400, height: 400, widthM: 4 }
     }
-    const boxOf = turn => turn ? { x0: 190, y0: 155, x1: 209, y1: 244 } : { x0: 155, y0: 190, x1: 244, y1: 209 }
+    const boxOf = (turn) => turn ? { x0: 190, y0: 155, x1: 209, y1: 244 } : { x0: 155, y0: 190, x1: 244, y1: 209 }
     const read = (options, wallColor) => planDoors.doorSymbolReader(draw(options), wallColor).read(boxOf(options.turn))
     const wrong = []
     for (const style of ['open', 'ajar']) for (const turn of [false, true]) for (const hinge of [-1, 1]) for (const side of [-1, 1]) {
@@ -971,9 +972,9 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
     check(!wrong.length, `the hinge and the side are read from doors drawn open and half open ${wrong.slice(0, 3).join('; ')}`)
     const light = read({ light: true, hinge: 1, side: -1 })
     check(light?.hinge === 'high' && light.side === -1, 'door symbols are also read from light lines on a dark background')
-    const none = ['none', 'line', 'both'].map(style => read({ style }))
+    const none = ['none', 'line', 'both'].map((style) => read({ style }))
     const large = planDoors.doorSymbolReader(draw({})).read({ x0: 20, y0: 190, x1: 380, y1: 209 })
-    check(none.every(found => found === null) && large === null, `without a clear symbol no direction is read (${JSON.stringify(none)})`)
+    check(none.every((found) => found === null) && large === null, `without a clear symbol no direction is read (${JSON.stringify(none)})`)
     // Two leaves are wider than a single door can be
     const pair = draw({ style: 'double', side: -1 })
     const leaves = planDoors.doorSymbolReader({ ...pair, widthM: 8 }).read(boxOf(false))
@@ -988,7 +989,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
     const turned = []
     for (const rotation of [0, 90, 180, 270]) for (const hinge of ['low', 'high']) for (const side of [1, -1]) {
       const plan = { width: 8, aspect: 1, x: 3, z: -5, rotation }
-      const make = symbols => importer.buildFloorPlanImport(plan, halves, walls, { doors: true, windows: false, adaptiveDoorWidths: true, symbols }).items.filter(item => item.kind === 'door')
+      const make = (symbols) => importer.buildFloorPlanImport(plan, halves, walls, { doors: true, windows: false, adaptiveDoorWidths: true, symbols }).items.filter((item) => item.kind === 'door')
       const [door] = make({ width: size, height: size, read: () => ({ hinge, side }) })
       if (!door?.hinge || !door.swing) { turned.push(`${rotation}: no hinged door`); continue }
       const at = m.worldToImage(plan, door)
@@ -999,7 +1000,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
     }
     check(!turned.length, `doors keep their drawn hinge and side however the plan is turned ${turned.slice(0, 3).join('; ')}`)
     const plain = { width: 8, aspect: 1, x: 0, z: 0, rotation: 0 }
-    const direction = symbols => importer.buildFloorPlanImport(plain, halves, walls, { doors: true, windows: false, symbols }).items.map(item => `${item.hinge} ${item.swing}`).join()
+    const direction = (symbols) => importer.buildFloorPlanImport(plain, halves, walls, { doors: true, windows: false, symbols }).items.map((item) => `${item.hinge} ${item.swing}`).join()
     let asked = 0
     const other = { width: size - 1, height: size, read: () => { asked++; return { hinge: 'high', side: -1 } } }
     check(/^(left|right) (in|out)$/.test(direction(undefined)) && direction(undefined) === direction({ width: size, height: size, read: () => null }) && direction(other) === direction(undefined) && asked === 0, 'without a symbol, or with another image, the rules decide as before')
@@ -1025,37 +1026,37 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
       if (color) g.fillStyle = color
       for (let i = 0; i < count; i++) g.fillRect(x, y + Math.round(i * step), length, 1)
     }
-    const walls = g => { g.fillStyle = '#222'; g.fillRect(190, 140, 10, 180); g.fillRect(250, 140, 10, 180) }
+    const walls = (g) => { g.fillStyle = '#222'; g.fillRect(190, 140, 10, 180); g.fillRect(250, 140, 10, 180) }
     const flights = [
-      g => lines(g),
+      (g) => lines(g),
       // Pale treads between dark walls, with the arrow across them
-      g => { walls(g); lines(g, { color: '#c4c4c4' }); g.fillRect(224, 155, 1, 140) },
+      (g) => { walls(g); lines(g, { color: '#c4c4c4' }); g.fillRect(224, 155, 1, 140) },
     ]
-    const boxes = [false, true].flatMap(turn => flights.map(flight => {
+    const boxes = [false, true].flatMap((turn) => flights.map((flight) => {
       const found = find(draw(flight, { turn }))
       const { box, alongX, treads } = found[0] ?? {}
       const [a0, a1, b0, b1] = !box ? [] : turn ? [box.x0, box.x1, box.y0, box.y1] : [box.y0, box.y1, box.x0, box.x1]
       return found.length === 1 && treads === 12 && alongX === turn && Math.abs(a0 - 150) <= 2 && Math.abs(a1 - 293) <= 2 && Math.abs(b0 - 200) <= 3 && Math.abs(b1 - 249) <= 3
     }))
     // These few lines alone are not enough to recognize a dark background
-    const inverted = find(draw(g => lines(g), { light: true }), 'light')
+    const inverted = find(draw((g) => lines(g), { light: true }), 'light')
     check(boxes.every(Boolean) && inverted.length === 1 && inverted[0].treads === 12, `stairs are found in both directions, with pale treads between dark walls and light on dark (${boxes.join()})`)
     const others = {
-      boards: g => lines(g, { x: 50, length: 400, count: 20 }),
-      tiles: g => { lines(g, { x: 50, length: 300, step: 15, count: 20 }); for (let x = 50; x <= 350; x += 15) g.fillRect(x, 150, 1, 285) },
-      'small tiles': g => { lines(g, { length: 60, step: 15 }); for (let x = 200; x <= 260; x += 15) g.fillRect(x, 150, 1, 165) },
-      hangers: g => lines(g, { step: 3, count: 40 }),
-      shelves: g => lines(g, { count: 5 }),
-      uneven: g => [0, 11, 28, 39, 57, 69, 86, 97].forEach(y => g.fillRect(200, 150 + y, 50, 1)),
-      'shifting ends': g => { for (let i = 0; i < 12; i++) g.fillRect(200 + (i % 2) * 25, 150 + i * 13, 50, 1) },
-      hatching: g => { for (let i = 0; i < 60; i++) { g.beginPath(); g.moveTo(200, 150 + i * 5); g.lineTo(250, 100 + i * 5); g.stroke() } },
-      'thick bars': g => { for (let i = 0; i < 12; i++) g.fillRect(200, 150 + i * 13, 50, 6) },
+      boards: (g) => lines(g, { x: 50, length: 400, count: 20 }),
+      tiles: (g) => { lines(g, { x: 50, length: 300, step: 15, count: 20 }); for (let x = 50; x <= 350; x += 15) g.fillRect(x, 150, 1, 285) },
+      'small tiles': (g) => { lines(g, { length: 60, step: 15 }); for (let x = 200; x <= 260; x += 15) g.fillRect(x, 150, 1, 165) },
+      hangers: (g) => lines(g, { step: 3, count: 40 }),
+      shelves: (g) => lines(g, { count: 5 }),
+      uneven: (g) => [0, 11, 28, 39, 57, 69, 86, 97].forEach((y) => g.fillRect(200, 150 + y, 50, 1)),
+      'shifting ends': (g) => { for (let i = 0; i < 12; i++) g.fillRect(200 + (i % 2) * 25, 150 + i * 13, 50, 1) },
+      hatching: (g) => { for (let i = 0; i < 60; i++) { g.beginPath(); g.moveTo(200, 150 + i * 5); g.lineTo(250, 100 + i * 5); g.stroke() } },
+      'thick bars': (g) => { for (let i = 0; i < 12; i++) g.fillRect(200, 150 + i * 13, 50, 6) },
     }
-    const mistaken = Object.entries(others).filter(([, paint]) => [false, true].some(turn => find(draw(paint, { turn })).length)).map(([name]) => name)
+    const mistaken = Object.entries(others).filter(([, paint]) => [false, true].some((turn) => find(draw(paint, { turn })).length)).map(([name]) => name)
     check(!mistaken.length, `boards, tiles, hangers, shelves and hatching are no stairs ${mistaken.join()}`)
 
     // Suggested where they are drawn, however the plan is turned, and only added when asked
-    const input = draw(g => lines(g))
+    const input = draw((g) => lines(g))
     const halves = [box(1, 50, 50, 900, 890)], mask = new ImageData(size, size)
     for (let i = 0; i < size; i++) for (let w = 15; w < 25; w++) for (const [x, y] of [[i, w], [i, size - 1 - w], [w, i], [size - 1 - w, i]]) mask.data.set([239, 68, 68, 210], (y * size + x) * 4)
     const make = (rotation, room = halves) => {
@@ -1063,7 +1064,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
       const made = importer.buildFloorPlanImport(plan, room, mask, { doors: false, windows: false })
       return { plan, preview: { ...made, suggestions: planSuggestions.suggestItems(plan, input, undefined, made) } }
     }
-    const turned = [0, 90, 180, 270].map(rotation => {
+    const turned = [0, 90, 180, 270].map((rotation) => {
       const { plan, preview } = make(rotation), [suggestion] = preview.suggestions
       if (preview.suggestions.length !== 1 || !suggestion.fits || preview.items.length) return false
       const { item } = suggestion, at = m.worldToImage(plan, item)
@@ -1083,8 +1084,8 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
     const taken = { ...preview, items: [{ id: 'sofa', kind: 'sofa', x: preview.suggestions[0].item.x, z: preview.suggestions[0].item.z, rot: 0 }] }
     check(small.suggestions.length === 1 && !tight.fits && planSuggestions.toggleSuggestion(small, tight.item.id) === null && outside.suggestions.length === 0 && planSuggestions.toggleSuggestion(taken, id) === null, `stairs that do not fit cannot be added, and steps outside are not suggested (${small.suggestions.length}, ${tight?.fits}, ${outside.suggestions.length})`)
     // With a narrow gap their treads are too long for one flight
-    const room = make(0), pairs = [255, 262].map(x => draw(g => { lines(g); lines(g, { x }) }))
-    const suggested = pairs.map(pair => planSuggestions.suggestItems(room.plan, pair, undefined, room.preview).length)
+    const room = make(0), pairs = [255, 262].map((x) => draw((g) => { lines(g); lines(g, { x }) }))
+    const suggested = pairs.map((pair) => planSuggestions.suggestItems(room.plan, pair, undefined, room.preview).length)
     check(find(pairs[1]).length === 2 && suggested.join() === '0,0', 'two flights beside each other are one staircase with a landing, so neither is suggested')
   }
 
@@ -1098,7 +1099,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
     const build = (rooms, mask = wallMask, width = metres, rotation = 0) => importer.buildFloorPlanImport({ width, aspect: 1, x: 0, z: 0, rotation }, rooms, mask, { doors: false, windows: false, cleanGeometry: true })
     const rooms = faces.map(([x, y, w, h], index) => box(index + 1, x, y, w, h))
     const made = build(rooms).rooms
-    const edges = room => [room.x + 5, room.z + 5, room.x + room.w + 5, room.z + room.d + 5].map(value => Math.round(value * 1000))
+    const edges = (room) => [room.x + 5, room.z + 5, room.x + room.w + 5, room.z + room.d + 5].map((value) => Math.round(value * 1000))
     // Outer walls lie half a wall outside the inner face, the shared one in the middle
     check(edges(made[0]).join() === '980,1020,4460,5950' && edges(made[1]).join() === '4460,1020,8620,5950', `rooms are generated at their exact size (${edges(made[0])}; ${edges(made[1])})`)
     const turned = build(rooms, wallMask, metres, 90).rooms
@@ -1107,8 +1108,8 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
     check(edges(patio[0])[0] === 1030 && edges(patio[0])[2] === 4460, `an outdoor space ends where it was drawn (${edges(patio[0])})`)
 
     const apartment = { width: metres, aspect: 1, x: 0, z: 0, rotation: 0 }
-    const kinds = aboveStreet => ['patio', 'garden', 'lawn', 'balcony', 'indoor'].map(spaceType => importer.buildFloorPlanImport(apartment, [{ ...rooms[0], spaceType }], wallMask, { doors: false, windows: false, aboveStreet }).rooms[0])
-      .map(room => `${room.type ?? 'room'} ${room.floor}`).join()
+    const kinds = (aboveStreet) => ['patio', 'garden', 'lawn', 'balcony', 'indoor'].map((spaceType) => importer.buildFloorPlanImport(apartment, [{ ...rooms[0], spaceType }], wallMask, { doors: false, windows: false, aboveStreet }).rooms[0])
+      .map((room) => `${room.type ?? 'room'} ${room.floor}`).join()
     check(kinds(false) === 'garden paving,garden grass,garden grass,balcony deck,room wood' && kinds(true) === 'terrace paving,garden grass,garden grass,balcony deck,room wood', `in a flat above the street a patio becomes a terrace, so it stays on its floor (${kinds(true)})`)
 
     // Two walls 14 cm apart on one grid line, with a hall between them: each gets its own place
@@ -1116,8 +1117,8 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
     const apartMask = new ImageData(pixels, pixels)
     for (let y = 80; y < 840; y++) for (let x = 80; x < 820; x++) if (!apart.some(([fx, fy, w, h]) => x >= fx && x < fx + w && y >= fy && y < fy + h)) apartMask.data.set([239, 68, 68, 210], (y * pixels + x) * 4)
     const plan = build(apart.map(([x, y, w, h], index) => box(index + 1, x, y, w, h)), apartMask).rooms
-    const right = index => Math.round((plan[index].x + plan[index].w + 5) * 1000)
-    check(right(0) === 4050 && right(3) === 4190 && plan.every(room => !room.parts), `walls apart from each other get their own lines without steps (${right(0)}, ${right(3)})`)
+    const right = (index) => Math.round((plan[index].x + plan[index].w + 5) * 1000)
+    check(right(0) === 4050 && right(3) === 4190 && plan.every((room) => !room.parts), `walls apart from each other get their own lines without steps (${right(0)}, ${right(3)})`)
 
     // Random partitions, also with noise: nothing overlaps, no room is lost, lines stay apart
     let seed = 7
@@ -1136,12 +1137,12 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
         const room = cells[row * nx + column]
         if (room) found[room - 1].push([Math.max(0, column / nx * 1000 + shake()), Math.max(0, row / nz * 1000 + shake()), 1000 / nx, 1000 / nz])
       }
-      const result = planLines.exactPartition({ cells, nx, nz, xs: Float64Array.from({ length: nx + 1 }, (_, i) => i / 10), zs: Float64Array.from({ length: nz + 1 }, (_, i) => i / 10) }, { regions: found, open: Array(8).fill(false), width: size, height: size, barrier: index => index % 3 === 0 })
-      const ascending = list => list.every((value, index) => !index || value > list[index - 1] - 1e-9)
-      const walls = (across, count, other, at) => Array.from(across).filter((_, line) => Array.from({ length: other }, (_, q) => q).some(q => (line ? at(line - 1, q) : 0) !== (line < count ? at(line, q) : 0)))
+      const result = planLines.exactPartition({ cells, nx, nz, xs: Float64Array.from({ length: nx + 1 }, (_, i) => i / 10), zs: Float64Array.from({ length: nz + 1 }, (_, i) => i / 10) }, { regions: found, open: Array(8).fill(false), width: size, height: size, barrier: (index) => index % 3 === 0 })
+      const ascending = (list) => list.every((value, index) => !index || value > list[index - 1] - 1e-9)
+      const walls = (across, count, other, at) => Array.from(across).filter((_, line) => Array.from({ length: other }, (_, q) => q).some((q) => (line ? at(line - 1, q) : 0) !== (line < count ? at(line, q) : 0)))
       const wallXs = walls(result.xs, result.nx, result.nz, (x, z) => result.cells[z * result.nx + x]), wallZs = walls(result.zs, result.nz, result.nx, (z, x) => result.cells[z * result.nx + x])
       const same = [...new Set(cells)].sort().join() === [...new Set(result.cells)].sort().join()
-      const spaced = [wallXs, wallZs].every(list => list.every((value, index) => !index || value - list[index - 1] > .0799))
+      const spaced = [wallXs, wallZs].every((list) => list.every((value, index) => !index || value - list[index - 1] > .0799))
       // Going through the rows and columns, the order of rooms is the one of the grid
       if (!same || !ascending(Array.from(result.xs)) || !ascending(Array.from(result.zs)) || !spaced || result.cells.length !== result.nx * result.nz) wrong++
     }
@@ -1152,7 +1153,7 @@ const results = await page.evaluate(async ({ styles, drawSource, accuracySource,
     check(performance.now() - wide < 3000, `the largest allowed width stays fast (${Math.round(performance.now() - wide)} ms)`)
 
     // A window drawn inside the room is furniture; in or behind the wall it is a window
-    const windowAt = top => {
+    const windowAt = (top) => {
       const mask = new ImageData(new Uint8ClampedArray(wallMask.data), pixels, pixels)
       for (let y = top; y < top + 14; y++) for (let x = 200; x < 320; x++) mask.data.set([59, 130, 246, 210], (y * pixels + x) * 4)
       return importer.buildFloorPlanImport({ width: metres, aspect: 1, x: 0, z: 0, rotation: 0 }, rooms, mask, { doors: false, windows: true }).items.length
@@ -1181,9 +1182,9 @@ for (const result of results) {
 
 // A text that is the same as in English in every language was never translated; the i18n check counts it as present
 const { readFileSync: readLocale, readdirSync } = await import('node:fs')
-const locales = readdirSync('src/i18n/locales').map(name => JSON.parse(readLocale(`src/i18n/locales/${name}`, 'utf8')))
+const locales = readdirSync('src/i18n/locales').map((name) => JSON.parse(readLocale(`src/i18n/locales/${name}`, 'utf8')))
 const NAMES = new Set(['Home Assistant', 'SUV'])
-const untranslated = Object.keys(locales[0]).filter(key => !NAMES.has(key) && locales.every(locale => locale[key] === key))
+const untranslated = Object.keys(locales[0]).filter((key) => !NAMES.has(key) && locales.every((locale) => locale[key] === key))
 report(!untranslated.length, `every text is translated ${untranslated.slice(0, 5).join(' | ')}`)
 
 await page.waitForSelector('body[data-ready="1"]')
@@ -1210,8 +1211,8 @@ const floorPlanPng = await page.evaluate(() => {
   return canvas.toDataURL('image/png').split(',')[1]
 })
 await upload.setInputFiles({ name: 'synthetic-floor-plan.png', mimeType: 'image/png', buffer: Buffer.from(floorPlanPng, 'base64') })
-const step = name => page.locator(`[data-reference-plan] [data-guide-step="${name}"]`)
-const goTo = async name => { await step(name).click(); await page.locator(`[data-reference-plan] [data-guide-step="${name}"][aria-current="step"]`).waitFor() }
+const step = (name) => page.locator(`[data-reference-plan] [data-guide-step="${name}"]`)
+const goTo = async (name) => { await step(name).click(); await page.locator(`[data-reference-plan] [data-guide-step="${name}"][aria-current="step"]`).waitFor() }
 const levelId = () => page.evaluate(() => window.__homescape.getState().layout.levelId)
 
 // Step 1: the image. A floor with rooms is reported here, not at the end
@@ -1220,7 +1221,7 @@ await imageEditor.waitFor()
 const firstFloor = await levelId()
 report(await step('image').getAttribute('data-state') === 'attention' && await step('detect').isDisabled() && await step('review').isDisabled(), 'the guide starts with the image, and later steps wait for the earlier ones')
 await imageEditor.locator('[data-add-floor]').click()
-await page.waitForFunction(id => window.__homescape.getState().layout.levelId !== id, firstFloor)
+await page.waitForFunction((id) => window.__homescape.getState().layout.levelId !== id, firstFloor)
 await imageEditor.waitFor()
 report(await page.locator('[data-floor-check]').count() === 0 && await step('image').getAttribute('data-state') === 'done', 'a floor that is not empty is reported first, and the plan moves to a new floor')
 const frameShape = async () => { const b = await page.locator('[data-image-overlay]').boundingBox(); return b.width / b.height }
@@ -1304,7 +1305,7 @@ await page.mouse.move(...await calibrationPoint(.3, .4))
 const themes = await page.evaluate(async () => {
   const surface = document.querySelector('[data-calibration]'), aside = surface.querySelector('aside')
   const read = () => [getComputedStyle(surface).backgroundColor, getComputedStyle(surface).color, getComputedStyle(aside).backgroundColor]
-  const wait = () => new Promise(resolve => setTimeout(resolve, 400))
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 400))
   window.__homescape.setTheme('day'); await wait()
   const day = read()
   window.__homescape.setTheme('night'); await wait()
@@ -1314,7 +1315,7 @@ const themes = await page.evaluate(async () => {
 })
 report(themes.day.every((color, i) => color !== themes.night[i]) && !themes.day[2].includes('rgba(0, 0, 0, 0)'), 'the large surface follows the day and night themes and its cards have a background')
 report(await page.locator('[data-plan-loupe]').isVisible(), 'a magnifier shows the point under the pointer')
-const pageZoom = await page.evaluate(() => new Promise(resolve => {
+const pageZoom = await page.evaluate(() => new Promise((resolve) => {
   const node = document.querySelector('[data-calibration-viewport]')
   const event = new WheelEvent('wheel', { deltaY: -40, ctrlKey: true, bubbles: true, cancelable: true, clientX: 300, clientY: 300 })
   node.dispatchEvent(event)
@@ -1332,7 +1333,7 @@ await page.mouse.click(...await calibrationPoint(.9, .2))
 const firstLength = page.locator('[data-calibration-row="1"] input')
 await firstLength.waitFor()
 await page.waitForTimeout(80)
-report(await firstLength.evaluate(node => node === document.activeElement) && await statusCode() === 'no-distance', 'two clicks draw a line and move on to its length')
+report(await firstLength.evaluate((node) => node === document.activeElement) && await statusCode() === 'no-distance', 'two clicks draw a line and move on to its length')
 await page.keyboard.type(`26' 3"`)
 const typedHint = await page.locator('[data-calibration-row="1"]').textContent()
 report(await statusCode() === 'single' && typedHint.includes(`26' 3"`) && await applyScale.isEnabled(), 'feet and inches can be typed while meters are shown')
@@ -1495,8 +1496,8 @@ report(await outdated.count() === 0, 'going back to the detected scale clears th
 
 // Room edits: on the plan itself, kept through new settings and painted walls, with undo
 const roomsNow = () => page.evaluate(() => {
-  const session = Object.values(window.__homescape.floorPlan().sessions).find(entry => entry.rooms)
-  return session && { names: session.rooms.map(room => room.name ?? ''), count: session.rooms.length, excluded: session.excluded.length, edits: session.edits.length, history: session.history.length }
+  const session = Object.values(window.__homescape.floorPlan().sessions).find((entry) => entry.rooms)
+  return session && { names: session.rooms.map((room) => room.name ?? ''), count: session.rooms.length, excluded: session.excluded.length, edits: session.edits.length, history: session.history.length }
 })
 const clickRoom = async (x, y) => {
   const rect = await overlay.boundingBox()
@@ -1572,7 +1573,7 @@ await page.waitForTimeout(200)
 const released = await workspace.count() === 0 && await page.getByRole('navigation', { name: 'Build bar' }).isVisible()
 console.log(`${released ? 'PASS' : 'FAIL'} switching floors releases the workspace and restores the 3D toolbars`)
 if (!released) failures += 1
-await page.evaluate(id => {
+await page.evaluate((id) => {
   const state = window.__homescape.getState().layout
   const added = state.levelId
   state.setLevel(id)
@@ -1586,7 +1587,7 @@ const transformBefore = await board.getAttribute('style')
 await unnamed.first().click()
 await page.locator('[data-focus-marker]').waitFor()
 // The marker is drawn one update before the view moves
-const zoomedIn = await page.waitForFunction(before => document.querySelector('[data-floor-plan-overlay]').parentElement.getAttribute('style') !== before, transformBefore, { timeout: 5000 }).then(() => true, () => false)
+const zoomedIn = await page.waitForFunction((before) => document.querySelector('[data-floor-plan-overlay]').parentElement.getAttribute('style') !== before, transformBefore, { timeout: 5000 }).then(() => true, () => false)
 report(unnamedBefore > 0 && zoomedIn && await reviewPanel.locator('[data-room-actions]').count() === 1, 'an entry of the review list zooms to its place and selects the room')
 await reviewPanel.getByLabel('Room name').fill('Study')
 await reviewPanel.getByLabel('Room name').press('Enter')
@@ -1614,8 +1615,8 @@ await page.evaluate(() => {
   // Always mutate through the app's test hook. Importing a store after HMR can
   // create a second zustand instance that the rendered application never sees.
   const state = window.__homescape.getState().layout
-  const level = state.layout.levels.find(item => item.id === state.levelId) ?? state.layout.levels[0]
-  state.setLayout({ ...state.layout, levels: state.layout.levels.map(item => item.id === level.id ? { ...item, rooms: [], items: [] } : item) }, state.unplaced)
+  const level = state.layout.levels.find((item) => item.id === state.levelId) ?? state.layout.levels[0]
+  state.setLayout({ ...state.layout, levels: state.layout.levels.map((item) => item.id === level.id ? { ...item, rooms: [], items: [] } : item) }, state.unplaced)
   state.setLevel(level.id)
 })
 await page.getByRole('button', { name: 'Preview 3D floor plan' }).first().click()
@@ -1630,14 +1631,14 @@ const compareLayerSelected = await previewDialog.getByRole('button', { name: 'Co
 console.log(`${correctedLayerSelected && compareLayerSelected ? 'PASS' : 'FAIL'} preview switches between corrected detection and aligned comparison layers`)
 if (!correctedLayerSelected || !compareLayerSelected) failures += 1
 /** Corners of the plan on the screen: where the image has them, and where the generated geometry is drawn */
-const previewCorners = tab => tab.evaluate(() => {
+const previewCorners = (tab) => tab.evaluate(() => {
   const view = document.querySelector('[data-generated-preview-viewport]'), image = view.querySelector('img').getBoundingClientRect(), svg = view.querySelector('svg')
   const at = (x, y) => new DOMPoint(x, y).matrixTransform(svg.getScreenCTM())
   const first = at(0, 0), last = at(1000, svg.viewBox.baseVal.height)
   return { off: Math.max(Math.abs(first.x - image.left), Math.abs(first.y - image.top), Math.abs(last.x - image.right), Math.abs(last.y - image.bottom)), aspect: image.width / image.height }
 })
 report((await previewCorners(page)).off < 1, 'the comparison lines up with the image')
-const previewContainsGeometry = await previewDialog.locator('[data-generated-geometry]').evaluate(svg => {
+const previewContainsGeometry = await previewDialog.locator('[data-generated-geometry]').evaluate((svg) => {
   const box = svg.getBBox(), view = svg.viewBox.baseVal
   return box.x >= view.x - 10 && box.y >= view.y - 10 && box.x + box.width <= view.x + view.width + 10 && box.y + box.height <= view.y + view.height + 10
 })
@@ -1662,7 +1663,7 @@ console.log(`${previewZoomsOut ? 'PASS' : 'FAIL'} generated geometry preview can
 if (!previewZoomsOut) failures += 1
 // SVG groups are not consistently considered "visible" by Playwright even
 // when their stroked child is on screen. Exercise the keyboard selection path.
-await previewDialog.locator('[data-generated-door]').first().evaluate(element => element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+await previewDialog.locator('[data-generated-door]').first().evaluate((element) => element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
 const doorEditor = page.locator('[data-generated-door-editor]')
 await doorEditor.waitFor()
 const doorSelectable = await doorEditor.locator('[data-generated-door-width]').isVisible()
@@ -1679,13 +1680,13 @@ report(await previewDialog.count() === 0 && await page.locator('[data-floor-plan
 await page.getByRole('button', { name: 'Generate 3D floor plan' }).click()
 const generated = await page.evaluate(async () => {
   const state = window.__homescape.getState().layout
-  const level = state.layout.levels.find(item => item.id === state.levelId)
+  const level = state.layout.levels.find((item) => item.id === state.levelId)
   return {
     rooms: level.rooms.length,
     items: level.items.length,
-    openings: level.items.filter(item => item.kind === 'door' && item.variant === 'opening').length,
-    outdoor: level.rooms.filter(room => room.type === 'garden' && room.floor === 'grass').length,
-    referenceVisible: Object.values(window.__homescape.floorPlan().plans).some(plan => plan.visible),
+    openings: level.items.filter((item) => item.kind === 'door' && item.variant === 'opening').length,
+    outdoor: level.rooms.filter((room) => room.type === 'garden' && room.floor === 'grass').length,
+    referenceVisible: Object.values(window.__homescape.floorPlan().plans).some((plan) => plan.visible),
     planView: window.__homescape.floorPlan().planView,
   }
 })
@@ -1695,7 +1696,7 @@ if (!generatedRooms) failures += 1
 await page.waitForTimeout(100)
 const generatedMeshVisible = await page.evaluate(async () => {
   const state = window.__homescape.getState().layout
-  const level = state.layout.levels.find(item => item.id === state.levelId)
+  const level = state.layout.levels.find((item) => item.id === state.levelId)
   const room = level.rooms[0]
   if (!room) return false
   const hit = await window.__homescape.pick(room.x + room.w / 2, 8, room.z + room.d / 2, 0, -1, 0)
@@ -1751,10 +1752,10 @@ await tap(.1, .3)
 await tap(.9, .3)
 const phoneLength = phone.locator('[data-calibration-row="1"] input')
 await phoneLength.waitFor()
-report(!await phoneLength.evaluate(node => node === document.activeElement), 'on touch two taps draw a line without opening the keyboard')
+report(!await phoneLength.evaluate((node) => node === document.activeElement), 'on touch two taps draw a line without opening the keyboard')
 await phoneLength.fill('8 m')
 const phoneApply = phone.getByRole('button', { name: 'Apply scale' })
-const reachable = await phoneApply.evaluate(node => {
+const reachable = await phoneApply.evaluate((node) => {
   const rect = node.getBoundingClientRect()
   const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
   return rect.bottom <= innerHeight && rect.height >= 40 && (hit === node || node.contains(hit))
@@ -1765,11 +1766,11 @@ await phoneApply.tap()
 await phone.locator('[data-reference-plan] [data-guide-step="scale"][data-state="done"]').waitFor()
 report(true, 'a scale can be set entirely by touch')
 const phoneErrors = []
-phone.on('pageerror', error => phoneErrors.push(error.message))
+phone.on('pageerror', (error) => phoneErrors.push(error.message))
 await phone.locator('[data-detect]').tap()
 await phone.locator('[data-type-choice]').first().waitFor()
 await phone.waitForTimeout(300)
-const question = await phone.locator('[data-type-choices] p').first().evaluate(node => {
+const question = await phone.locator('[data-type-choices] p').first().evaluate((node) => {
   const rect = node.getBoundingClientRect()
   const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
   return hit === node
@@ -1779,7 +1780,7 @@ await phone.locator('[data-detect-result]').waitFor()
 report(question && !phoneErrors.length, `on a phone the results start with the question and can be chosen ${phoneErrors.join('; ')}`)
 
 // Automatic plan type, running detections and photos, in a browser where the background file can be slowed or blocked
-const webpOf = async (tab, png) => Buffer.from(await tab.evaluate(async data => {
+const webpOf = async (tab, png) => Buffer.from(await tab.evaluate(async (data) => {
   const image = new Image()
   image.src = `data:image/png;base64,${data}`
   await image.decode()
@@ -1790,18 +1791,18 @@ const webpOf = async (tab, png) => Buffer.from(await tab.evaluate(async data => 
   return canvas.toDataURL('image/webp', 1).split(',')[1]
 }, png.toString('base64')), 'base64')
 const samplePng = async (tab, style, layout = 0) => Buffer.from(await tab.evaluate(async ({ source, style, layout }) => (await document.fonts.load('22px "Plus Jakarta Sans Variable"'), new Function(`return ${source}`)()(style, layout).canvas.toDataURL('image/png').split(',')[1]), { source: drawSample.toString(), style, layout }), 'base64')
-const goToLab = async name => { await lab.locator(`[data-reference-plan] [data-guide-step="${name}"]`).click(); await lab.locator(`[data-reference-plan] [data-guide-step="${name}"][aria-current="step"]`).waitFor() }
+const goToLab = async (name) => { await lab.locator(`[data-reference-plan] [data-guide-step="${name}"]`).click(); await lab.locator(`[data-reference-plan] [data-guide-step="${name}"][aria-current="step"]`).waitFor() }
 const studio = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-GB' })
 const lab = await studio.newPage()
 const labErrors = []
-lab.on('pageerror', error => labErrors.push(error.message))
+lab.on('pageerror', (error) => labErrors.push(error.message))
 let workerMode = 'normal'
 let workerStarts = 0
 // The worker's own request; the page imports the same file under its plain name
-await lab.route(/floorPlanWorker\.ts\?.*worker_file/, async route => {
+await lab.route(/floorPlanWorker\.ts\?.*worker_file/, async (route) => {
   workerStarts++
   if (workerMode === 'blocked') return route.abort()
-  if (workerMode === 'slow') await new Promise(resolve => setTimeout(resolve, 2500))
+  if (workerMode === 'slow') await new Promise((resolve) => setTimeout(resolve, 2500))
   return route.continue().catch(() => {})
 })
 await lab.goto(BASE)
@@ -1818,7 +1819,7 @@ await lab.locator('[data-type-choices]').waitFor()
 const offered = await lab.locator('[data-type-choice]').count()
 const labSession = () => lab.evaluate(() => {
   const session = Object.values(window.__homescape.floorPlan().sessions)[0]
-  return session && { rooms: session.rooms?.map(({ x, y, width, height }) => ({ x, y, width, height })) ?? null, auto: session.autoType, preset: session.preset, history: session.history.length, names: session.rooms?.map(room => room.name ?? ''), edits: session.edits.length, options: session.options }
+  return session && { rooms: session.rooms?.map(({ x, y, width, height }) => ({ x, y, width, height })) ?? null, auto: session.autoType, preset: session.preset, history: session.history.length, names: session.rooms?.map((room) => room.name ?? ''), edits: session.edits.length, options: session.options }
 })
 const beforeChoice = await labSession()
 report(offered >= 1 && offered <= 3 && !beforeChoice?.rooms && workerStarts === 1, `the automatic plan type offers ${offered} results and changes nothing before one is chosen`)
@@ -1845,13 +1846,13 @@ if (offered > 1) {
   maskChanges = await shownMask() !== firstMask && await lab.locator('[data-type-choice]').nth(1).getAttribute('data-shown') === 'true'
   await lab.locator('[data-type-choice]').nth(0).focus()
 }
-const inView = await lab.locator('[data-type-choice]').first().evaluate(node => { const rect = node.getBoundingClientRect(); return rect.top > 0 && rect.bottom < innerHeight })
+const inView = await lab.locator('[data-type-choice]').first().evaluate((node) => { const rect = node.getBoundingClientRect(); return rect.top > 0 && rect.bottom < innerHeight })
 report(readOnlyTools && maskChanges && inView && await lab.locator('[data-plan-type]').count() === 0, 'the results come first, and each one can be looked at in full size but not edited')
 await lab.screenshot({ path: 'shots/floor-plan-choices.png' })
 const bestPreset = await lab.locator('[data-type-choice]').first().getAttribute('data-type-choice')
 await lab.locator('[data-type-choice]').first().click()
 const afterChoice = await labSession()
-const blueRooms = await lab.evaluate(source => new Function(`return ${source}`)()('whiteOnBlue', 0).rooms, drawSample.toString())
+const blueRooms = await lab.evaluate((source) => new Function(`return ${source}`)()('whiteOnBlue', 0).rooms, drawSample.toString())
 report(afterChoice.preset === bestPreset && !afterChoice.auto && sampleAccuracy(blueRooms, afterChoice.rooms) === 1 && await lab.locator('[data-outdated]').count() === 0 && await lab.locator('[data-type-choices]').count() === 0, 'choosing a result takes over exactly what was shown, with its settings')
 await lab.locator('[data-plan-auto]').click()
 await lab.locator('[data-detect]').click()
@@ -1869,10 +1870,10 @@ workerMode = 'slow'
 const beforeCancel = await labSession()
 await lab.locator('[data-detect]').click()
 await lab.locator('[data-workspace-cancel]').waitFor()
-const ticks = await lab.evaluate(() => new Promise(resolve => {
+const ticks = await lab.evaluate(() => new Promise((resolve) => {
   let last = performance.now(), gap = 0
   const began = last
-  const tick = now => {
+  const tick = (now) => {
     gap = Math.max(gap, now - last)
     last = now
     if (now - began < 700) requestAnimationFrame(tick)
@@ -1916,7 +1917,7 @@ workerMode = 'normal'
 
 // A photo taken at an angle: a known plan seen by a simulated camera
 await goToLab('image')
-const photo = await lab.evaluate(async source => {
+const photo = await lab.evaluate(async (source) => {
   const sample = new Function(`return ${source}`)()('detailed', 0)
   const image = await import('/src/model/floorPlanImage.ts')
   const projection = await import('/src/model/floorPlanProjection.ts')
@@ -1992,7 +1993,7 @@ await lab.locator('[data-type-choices]').waitFor()
 await lab.locator('[data-type-choice]').first().click()
 const photoRooms = (await labSession()).rooms
 const expected = [[120, 140, 560, 480], [560, 140, 1080, 440], [120, 480, 400, 780], [400, 480, 560, 780], [560, 440, 820, 780], [820, 440, 1080, 780]].map(([x0, y0, x1, y1]) => {
-  const px = x => ((x - 112) / 976 + .15) / 1.3, py = y => ((y - 132) / 656 + .15) / 1.3
+  const px = (x) => ((x - 112) / 976 + .15) / 1.3, py = (y) => ((y - 132) / 656 + .15) / 1.3
   return { x: px((x0 + x1) / 2), y: py((y0 + y1) / 2), width: px(x1 - 6) - px(x0 + 6), height: py(y1 - 6) - py(y0 + 6) }
 })
 report(sampleAccuracy(expected, photoRooms) === 1, `rooms are detected in their places on the straightened photo (${photoRooms.length} rooms)`)
@@ -2010,7 +2011,7 @@ await lab.locator('[data-image-reset]').click()
 await lab.locator('[data-image-reset]').waitFor({ state: 'detached' })
 const resetPlan = await lab.evaluate(() => {
   const plan = Object.values(window.__homescape.floorPlan().plans)[0]
-  return { same: plan.image === plan.source, source: plan.scaleSource, lines: plan.measurements.length, finite: plan.measurements.every(line => [line.a.x, line.a.y, line.b.x, line.b.y].every(value => value > -1 && value < 2)) }
+  return { same: plan.image === plan.source, source: plan.scaleSource, lines: plan.measurements.length, finite: plan.measurements.every((line) => [line.a.x, line.a.y, line.b.x, line.b.y].every((value) => value > -1 && value < 2)) }
 })
 report(resetPlan.same && resetPlan.source === 'none' && resetPlan.lines === 1 && resetPlan.finite, 'going back to the photo keeps the measured line in place and asks for the scale again')
 await lab.locator('[data-image-next]').click()
@@ -2024,8 +2025,8 @@ await studio.close()
   const asking = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-GB' })
   const asker = await asking.newPage()
   const askErrors = []
-  asker.on('pageerror', error => askErrors.push(error.message))
-  asker.on('console', message => { if (message.type() === 'error') askErrors.push(message.text()) })
+  asker.on('pageerror', (error) => askErrors.push(error.message))
+  asker.on('console', (message) => { if (message.type() === 'error') askErrors.push(message.text()) })
   await asker.goto(BASE)
   await asker.waitForSelector('body[data-ready="1"]')
   await asker.evaluate(() => { window.__homescape.setMode('edit'); window.__homescape.getState().layout.addLevel({}) })
@@ -2060,11 +2061,11 @@ await studio.close()
   const askAt = async (x, y) => { const rect = await askOverlay.boundingBox(); return [rect.x + rect.width * x / 1200, rect.y + rect.height * y / 900] }
   const askClick = async (x, y) => asker.mouse.click(...await askAt(x, y))
   const card = asker.locator('[data-area-place="plan"]')
-  const answered = kind => asker.locator(`[data-area-place="plan"][data-area-answer="${kind}"]`).waitFor({ timeout: 5000 }).then(() => true, () => false)
+  const answered = (kind) => asker.locator(`[data-area-place="plan"][data-area-answer="${kind}"]`).waitFor({ timeout: 5000 }).then(() => true, () => false)
   const atFirst = await askSession()
   await askClick(350, 450)
   const openAnswer = await answered('open')
-  const markerBox = await asker.locator('[data-gap-marker] line').first().evaluate(node => { const rect = node.getBoundingClientRect(); return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 } })
+  const markerBox = await asker.locator('[data-gap-marker] line').first().evaluate((node) => { const rect = node.getBoundingClientRect(); return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 } })
   const [gapX, gapY] = await askAt(132, 110)
   report(atFirst.rooms === 1 && openAnswer && await asker.locator('[data-gap-marker]').count() === 1 && Math.hypot(markerBox.x - gapX, markerBox.y - gapY) < 12 && await card.locator('[data-area-gap]').count() === 1, 'a click on a missing room marks the gap where it is open')
   report(await card.locator('[data-area-fix="wall"]').count() === 1 && await card.locator('[data-area-fix="door"]').count() === 0 && /0\.2\d m|2\d cm/.test(await card.locator('[data-area-gap]').innerText()) && JSON.stringify(await askSession()) === JSON.stringify(atFirst), 'a narrow gap can only become wall, and asking changes nothing')
@@ -2073,8 +2074,8 @@ await studio.close()
   report(cardBox.x >= 0 && cardBox.y + cardBox.height <= 900 && !(gapX > cardBox.x && gapX < cardBox.x + cardBox.width && gapY > cardBox.y && gapY < cardBox.y + cardBox.height), 'the explanation is on the screen and does not cover the gap')
   const boardBefore = await askOverlay.locator('..').getAttribute('style')
   await card.locator('[data-area-gap="1"]').click()
-  const zoomedToGap = await asker.waitForFunction(before => document.querySelector('[data-floor-plan-overlay]').parentElement.getAttribute('style') !== before, boardBefore, { timeout: 5000 }).then(() => true, () => false)
-  const shownGap = await asker.locator('[data-gap-marker] line').first().evaluate(node => { const rect = node.getBoundingClientRect(); return rect.x > 0 && rect.x < innerWidth && rect.y > 60 && rect.y < innerHeight })
+  const zoomedToGap = await asker.waitForFunction((before) => document.querySelector('[data-floor-plan-overlay]').parentElement.getAttribute('style') !== before, boardBefore, { timeout: 5000 }).then(() => true, () => false)
+  const shownGap = await asker.locator('[data-gap-marker] line').first().evaluate((node) => { const rect = node.getBoundingClientRect(); return rect.x > 0 && rect.x < innerWidth && rect.y > 60 && rect.y < innerHeight })
   report(zoomedToGap && shownGap && await asker.locator('[data-focus-marker]').count() === 0, 'a gap in the list can be shown up close')
   await asker.getByLabel('Fit to view').click()
   await asker.keyboard.press('Escape')
@@ -2136,15 +2137,15 @@ await studio.close()
   const panelCard = asker.locator('[data-area-place="panel"][data-area-answer="outside"]')
   await panelCard.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {})
   await asker.waitForTimeout(200)
-  const titleSeen = await panelCard.locator('strong').evaluate(node => { const rect = node.getBoundingClientRect(); const top = document.elementFromPoint(rect.x + 5, rect.y + rect.height / 2); return node === top || node.contains(top) }).catch(() => false)
+  const titleSeen = await panelCard.locator('strong').evaluate((node) => { const rect = node.getBoundingClientRect(); const top = document.elementFromPoint(rect.x + 5, rect.y + rect.height / 2); return node === top || node.contains(top) }).catch(() => false)
   const panelBox = await panelCard.boundingBox()
-  report(titleSeen && Boolean(panelBox) && panelBox.x >= 0 && panelBox.x + panelBox.width <= 390 && !await card.isVisible() && await panelCard.evaluate(node => node.scrollWidth <= node.clientWidth), 'on a phone the explanation is in the side panel, scrolled into view')
+  report(titleSeen && Boolean(panelBox) && panelBox.x >= 0 && panelBox.x + panelBox.width <= 390 && !await card.isVisible() && await panelCard.evaluate((node) => node.scrollWidth <= node.clientWidth), 'on a phone the explanation is in the side panel, scrolled into view')
   await asker.screenshot({ path: 'shots/floor-plan-gap-phone.png' })
   await askClick(190, 165)
   const phoneGap = asker.locator('[data-area-place="panel"] [data-area-gap="1"]')
   await phoneGap.click()
   await asker.waitForTimeout(300)
-  const phoneSeen = await asker.locator('[data-gap-marker] line').first().evaluate(node => { const rect = node.getBoundingClientRect(); return Boolean(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.closest('[data-floor-plan-workspace]')) })
+  const phoneSeen = await asker.locator('[data-gap-marker] line').first().evaluate((node) => { const rect = node.getBoundingClientRect(); return Boolean(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.closest('[data-floor-plan-workspace]')) })
   report(phoneSeen, 'on a phone a gap is shown above the side panel')
   await asker.setViewportSize({ width: 1440, height: 900 })
   // Another image: the place that was asked about means another place there
@@ -2166,8 +2167,8 @@ await studio.close()
   const keyContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-GB' })
   const keys = await keyContext.newPage()
   const keyErrors = []
-  keys.on('pageerror', error => keyErrors.push(error.message))
-  keys.on('console', message => { if (message.type() === 'error') keyErrors.push(message.text()) })
+  keys.on('pageerror', (error) => keyErrors.push(error.message))
+  keys.on('console', (message) => { if (message.type() === 'error') keyErrors.push(message.text()) })
   await keys.goto(BASE)
   await keys.waitForSelector('body[data-ready="1"]')
   await keys.evaluate(() => { window.__homescape.setMode('edit'); window.__homescape.getState().layout.addLevel({}) })
@@ -2201,7 +2202,7 @@ await studio.close()
   await keys.getByTitle('Fit to view').click()
   await keys.waitForTimeout(200)
   const boardNow = () => keys.evaluate(() => {
-    const rect = query => { const box = document.querySelector(query).getBoundingClientRect(); return { left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width } }
+    const rect = (query) => { const box = document.querySelector(query).getBoundingClientRect(); return { left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width } }
     const board = rect('[data-floor-plan-overlay]')
     return { board, below: rect('[data-floor-plan-toolbar]').bottom, corners: [[board.left + 3, board.top + 3], [board.right - 3, board.top + 3], [board.left + 3, board.bottom - 3], [board.right - 3, board.bottom - 3]].every(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('[data-floor-plan-workspace]'))) }
   })
@@ -2228,7 +2229,7 @@ await studio.close()
       }
     }
   }
-  const focused = selector => keys.waitForFunction(query => document.activeElement?.matches(query), selector, { timeout: 3000 }).then(() => true, () => false)
+  const focused = (selector) => keys.waitForFunction((query) => document.activeElement?.matches(query), selector, { timeout: 3000 }).then(() => true, () => false)
 
   await keys.getByRole('button', { name: 'Return to 3D' }).focus()
   await keys.keyboard.press('Tab')
@@ -2280,8 +2281,8 @@ await studio.close()
   const drawnLine = await keySession(), line = drawnLine.edits[0]
   report(dot === 0 && drawnLine.rooms === 2 && drawnLine.edits.length === 1 && line.tool === 'wall' && line.from.y === line.to.y && Math.abs(line.to.x * 1200 - 170) < 20 && await focused('[data-floor-plan-overlay]'), `a wall drawn with the keyboard closes a room, snaps like the mouse and keeps the focus (${drawnLine.rooms} rooms)`)
 
-  for (let i = 0; i < 6; i++) await keys.getByTitle('Zoom in', { exact: true }).evaluate(node => node.click())
-  const clear = () => mark.evaluate(node => {
+  for (let i = 0; i < 6; i++) await keys.getByTitle('Zoom in', { exact: true }).evaluate((node) => node.click())
+  const clear = () => mark.evaluate((node) => {
     const box = node.getBoundingClientRect(), x = box.x + box.width / 2, y = box.y + box.height / 2
     return Boolean(document.elementFromPoint(x, y)?.closest('[data-floor-plan-workspace]'))
   })
@@ -2291,7 +2292,7 @@ await studio.close()
     seen.push(await clear())
   }
   report(seen.every(Boolean), `the view follows the cursor and nothing covers it (${seen.join()})`)
-  await keys.getByTitle('Fit to view').evaluate(node => node.click())
+  await keys.getByTitle('Fit to view').evaluate((node) => node.click())
 
   await keys.getByTitle('Select room').click()
   const box = await plan.boundingBox()
@@ -2334,7 +2335,7 @@ await studio.close()
   await keys.setViewportSize({ width: 390, height: 844 })
   await keys.waitForTimeout(600)
   const layout = () => keys.evaluate(() => {
-    const rect = query => document.querySelector(query).getBoundingClientRect()
+    const rect = (query) => document.querySelector(query).getBoundingClientRect()
     const bar = rect('[data-floor-plan-toolbar]'), view = rect('[data-floor-plan-workspace]'), board = rect('[data-floor-plan-overlay]'), leave = [...document.querySelectorAll('[data-floor-plan-toolbar] > button')].at(-1)
     const tools = document.querySelector('[data-wheel-row="floor-plan-tools"]'), out = leave.getBoundingClientRect()
     const shown = (x, y) => Boolean(document.elementFromPoint(x, y)?.closest('[data-floor-plan-workspace]'))
@@ -2347,7 +2348,7 @@ await studio.close()
       uncovered: shown(board.left + 4, board.top + 4) && shown(board.right - 4, board.bottom - 4) && helpClear, view: Math.round(view.height),
     }
   })
-  await keys.getByTitle('Fit to view').evaluate(node => node.click())
+  await keys.getByTitle('Fit to view').evaluate((node) => node.click())
   await keys.waitForTimeout(300)
   const small = await layout()
   await keys.screenshot({ path: 'shots/floor-plan-editor-phone.png' })
@@ -2358,7 +2359,7 @@ await studio.close()
   const closed = await layout()
   await keys.locator('#panel-open-sheet').click()
   await keys.locator('[data-floor-plan-legend]').click()
-  const legend = await keys.getByText('Repaired wall gaps', { exact: true }).evaluate(node => {
+  const legend = await keys.getByText('Repaired wall gaps', { exact: true }).evaluate((node) => {
     const rect = node.getBoundingClientRect()
     return rect.left >= 0 && rect.right <= innerWidth && node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
   })
@@ -2371,8 +2372,8 @@ await studio.close()
   const stairsContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-GB' })
   const tab = await stairsContext.newPage()
   const stairsErrors = []
-  tab.on('pageerror', error => stairsErrors.push(error.message))
-  tab.on('console', message => { if (message.type() === 'error') stairsErrors.push(message.text()) })
+  tab.on('pageerror', (error) => stairsErrors.push(error.message))
+  tab.on('console', (message) => { if (message.type() === 'error') stairsErrors.push(message.text()) })
   await tab.goto(BASE)
   await tab.waitForSelector('body[data-ready="1"]')
   await tab.evaluate(() => { window.__homescape.setMode('edit'); window.__homescape.getState().layout.addLevel({}) })
@@ -2402,7 +2403,7 @@ await studio.close()
   const list = tab.locator('[data-plan-suggestions="1"]'), toggle = list.locator('[data-suggestion-toggle]')
   await list.waitFor()
   const large = tab.locator('section[aria-label="Generated room geometry preview"]')
-  const drawnAs = async () => (await large.locator('[data-generated-stairs]').evaluateAll(nodes => nodes.map(node => node.dataset.generatedStairs))).join()
+  const drawnAs = async () => (await large.locator('[data-generated-stairs]').evaluateAll((nodes) => nodes.map((node) => node.dataset.generatedStairs))).join()
   const before = await drawnAs(), off = await toggle.getAttribute('aria-pressed')
   await tab.screenshot({ path: 'shots/floor-plan-stairs.png' })
   const arrow = () => large.locator('[data-stairs-arrow]').getAttribute('d')
@@ -2422,8 +2423,8 @@ await studio.close()
   await tab.keyboard.press('Escape')
   await list.scrollIntoViewIfNeeded()
   await tab.waitForTimeout(500)
-  const phone = await list.evaluate(node => {
-    const inside = [...node.querySelectorAll('button')].every(button => {
+  const phone = await list.evaluate((node) => {
+    const inside = [...node.querySelectorAll('button')].every((button) => {
       const box = button.getBoundingClientRect()
       return box.left >= 0 && box.right <= innerWidth && box.height >= 40
     })
@@ -2435,11 +2436,11 @@ await studio.close()
   await tab.getByRole('button', { name: 'Generate 3D floor plan' }).click()
   const built = () => tab.evaluate(() => {
     const { layout, levelId } = window.__homescape.getState().layout
-    return layout.levels.find(level => level.id === levelId).items.filter(item => item.kind === 'stairs').length
+    return layout.levels.find((level) => level.id === levelId).items.filter((item) => item.kind === 'stairs').length
   })
   const generatedStairs = await tab.waitForFunction(() => {
     const { layout, levelId } = window.__homescape.getState().layout
-    return layout.levels.find(level => level.id === levelId).rooms.length === 2
+    return layout.levels.find((level) => level.id === levelId).rooms.length === 2
   }, null, { timeout: 10_000 }).then(built, () => -1)
   report(generatedStairs === 1 && !stairsErrors.length, `added stairs are generated with the floor, without errors (${generatedStairs}) ${stairsErrors.slice(0, 2).join('; ')}`)
   await stairsContext.close()
@@ -2485,8 +2486,8 @@ await studio.close()
   await tall.setViewportSize({ width: 390, height: 844 })
   await tall.waitForTimeout(400)
   const onPhone = await previewCorners(tall)
-  const phoneControls = await tall.getByTitle('Cancel preview').evaluate(node => { const rect = node.getBoundingClientRect(); return rect.left >= 0 && rect.right <= innerWidth })
-  report([whole, zoomed, onPhone].every(entry => entry.off < 1 && Math.abs(entry.aspect - .75) < .01), `a tall plan keeps its proportions in the comparison, zoomed and on a phone (off by ${[whole, zoomed, onPhone].map(entry => entry.off.toFixed(1)).join(', ')} px)`)
+  const phoneControls = await tall.getByTitle('Cancel preview').evaluate((node) => { const rect = node.getBoundingClientRect(); return rect.left >= 0 && rect.right <= innerWidth })
+  report([whole, zoomed, onPhone].every((entry) => entry.off < 1 && Math.abs(entry.aspect - .75) < .01), `a tall plan keeps its proportions in the comparison, zoomed and on a phone (off by ${[whole, zoomed, onPhone].map((entry) => entry.off.toFixed(1)).join(', ')} px)`)
   report(phoneControls, 'on a phone the preview can be closed')
   await tallContext.close()
 }
@@ -2503,7 +2504,7 @@ const openTab = async () => {
 }
 const draftState = (tab, status) => tab.locator(`[data-draft-status="${status}"]`).waitFor({ timeout: 8000 }).then(() => true, () => false)
 /** Reads or changes the stored records directly, like another version of the app would */
-const records = (tab, change) => tab.evaluate(source => new Promise((resolve, reject) => {
+const records = (tab, change) => tab.evaluate((source) => new Promise((resolve, reject) => {
   const request = indexedDB.open('homescape-floor-plans')
   request.onerror = () => reject(request.error)
   request.onsuccess = () => {
@@ -2553,12 +2554,12 @@ report(conflict && (await records(tabA))[0].width === 20, 'a change from another
 await tabA.locator('[data-draft-keep]').click()
 await draftState(tabA, 'saved')
 const afterKeep = await records(tabA)
-report(afterKeep.length === 2 && afterKeep.some(record => record.width === 30 && !record.key.startsWith('kept:')) && afterKeep.some(record => record.width === 20 && record.key.startsWith('kept:')), 'choosing one version keeps the other as a copy')
+report(afterKeep.length === 2 && afterKeep.some((record) => record.width === 30 && !record.key.startsWith('kept:')) && afterKeep.some((record) => record.width === 20 && record.key.startsWith('kept:')), 'choosing one version keeps the other as a copy')
 await setWidth(tabB, '21')
 await draftState(tabB, 'conflict')
 await tabB.locator('[data-draft-stored]').click()
 await draftState(tabB, 'saved')
-report(await tabB.locator('#reference-width').inputValue() === '30.00 m' && (await records(tabB)).some(record => record.width === 21 && record.key.startsWith('kept:')), 'opening the saved version keeps this one as a copy')
+report(await tabB.locator('#reference-width').inputValue() === '30.00 m' && (await records(tabB)).some((record) => record.width === 21 && record.key.startsWith('kept:')), 'opening the saved version keeps this one as a copy')
 await tabB.close()
 
 // A project file holds everything, also for another browser
@@ -2570,7 +2571,7 @@ await tabC.goto(BASE)
 await tabC.waitForSelector('body[data-ready="1"]')
 await tabC.evaluate(() => window.__homescape.setMode('edit'))
 const requests = []
-tabC.on('request', request => { if (!request.url().startsWith(BASE) && !/^(data|blob):/.test(request.url())) requests.push(request.url()) })
+tabC.on('request', (request) => { if (!request.url().startsWith(BASE) && !/^(data|blob):/.test(request.url())) requests.push(request.url()) })
 const { readFileSync } = await import('node:fs')
 await tabC.getByLabel('Upload reference image').setInputFiles({ name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"x"}') })
 await tabC.locator('[data-upload-error]').waitFor()
@@ -2584,7 +2585,7 @@ await other.close()
 await tabA.close()
 const tabD = await openTab()
 await draftState(tabD, 'saved')
-const draftKey = (await records(tabD)).find(record => !record.key.startsWith('kept:')).key
+const draftKey = (await records(tabD)).find((record) => !record.key.startsWith('kept:')).key
 await records(tabD, `if (record.key === ${JSON.stringify(draftKey)}) { record.data.v = 99; record.rev = 'newer-version' }`)
 await tabD.close()
 const tabE = await openTab()
@@ -2592,12 +2593,12 @@ const newer = await draftState(tabE, 'newer')
 await tabE.getByLabel('Upload reference image').setInputFiles(png)
 await tabE.locator('[data-image-next]').click()
 await tabE.waitForTimeout(1500)
-const untouched = (await records(tabE)).find(record => record.key === draftKey)
+const untouched = (await records(tabE)).find((record) => record.key === draftKey)
 report(newer && untouched.rev === 'newer-version' && untouched.v === 99, 'a draft from a newer version is never overwritten, even by a new floor plan')
 await tabE.locator('[data-draft-keep]').click()
 await draftState(tabE, 'saved')
 const replaced = await records(tabE)
-report(replaced.find(record => record.key === draftKey).v === 3 && replaced.some(record => record.key.startsWith('kept:') && record.v === 99), 'replacing it is a choice, and it stays as a copy')
+report(replaced.find((record) => record.key === draftKey).v === 3 && replaced.some((record) => record.key.startsWith('kept:') && record.v === 99), 'replacing it is a choice, and it stays as a copy')
 await tabE.close()
 const tabF = await context.newPage()
 await tabF.addInitScript(() => { indexedDB.open = () => { throw new Error('storage is off') } })
@@ -2619,8 +2620,8 @@ const stillThere = await tabG.locator('[data-reference-plan] [data-guide-step]')
 await removeButton.click()
 await tabG.waitForTimeout(1300)
 const afterRemove = await records(tabG)
-report(stillThere && !afterRemove.some(record => record.key === draftKey) && afterRemove.some(record => record.key.startsWith('kept:')), 'removing a floor plan takes two clicks and leaves the kept copies alone')
-report(afterRemove.filter(record => record.key.startsWith('removed:')).length === 1, 'a removed floor plan stays as a copy')
+report(stillThere && !afterRemove.some((record) => record.key === draftKey) && afterRemove.some((record) => record.key.startsWith('kept:')), 'removing a floor plan takes two clicks and leaves the kept copies alone')
+report(afterRemove.filter((record) => record.key.startsWith('removed:')).length === 1, 'a removed floor plan stays as a copy')
 const copies = afterRemove.length
 await tabG.locator('[data-other-drafts] summary').click()
 await tabG.locator('[data-other-drafts] [data-draft-open]').first().click()
@@ -2630,12 +2631,12 @@ if (!await opened.count()) await tabG.locator('[data-other-drafts] [data-draft-o
 await opened.first().waitFor()
 await tabG.waitForTimeout(1300)
 const afterOpen = await records(tabG)
-report(afterOpen.length === copies && afterOpen.some(record => record.key === draftKey), 'a kept copy can be opened on this floor and becomes its draft')
+report(afterOpen.length === copies && afterOpen.some((record) => record.key === draftKey), 'a kept copy can be opened on this floor and becomes its draft')
 
 // Replacing: the old plan stays as a copy, unless the new file cannot be opened
 {
-  const counts = async tab => { const all = await records(tab); return { removed: all.filter(record => record.key.startsWith('removed:')).length, kept: all.filter(record => record.key.startsWith('kept:')).length } }
-  const planName = tab => tab.evaluate(() => Object.values(window.__homescape.floorPlan().plans)[0]?.name)
+  const counts = async (tab) => { const all = await records(tab); return { removed: all.filter((record) => record.key.startsWith('removed:')).length, kept: all.filter((record) => record.key.startsWith('kept:')).length } }
+  const planName = (tab) => tab.evaluate(() => Object.values(window.__homescape.floorPlan().plans)[0]?.name)
   const replaceWith = async (tab, file) => {
     await tab.locator('[data-reference-plan] [data-guide-step="image"]').click()
     if (await tab.locator('[data-image-editor]').count()) await tab.keyboard.press('Escape')
@@ -2649,11 +2650,11 @@ report(afterOpen.length === copies && afterOpen.some(record => record.key === dr
   report(afterBroken.removed === start.removed && await planName(tabG) === startName, 'a file that cannot be opened replaces nothing and makes no copy')
   for (let i = 1; i <= 6; i++) {
     await replaceWith(tabG, { ...png, name: `plan-${i}.png` })
-    await tabG.waitForFunction(name => Object.values(window.__homescape.floorPlan().plans)[0]?.name === name, `plan-${i}.png`)
+    await tabG.waitForFunction((name) => Object.values(window.__homescape.floorPlan().plans)[0]?.name === name, `plan-${i}.png`)
     await tabG.waitForTimeout(150)
   }
-  const afterMany = await counts(tabG), names = (await records(tabG)).filter(record => record.key.startsWith('removed:')).map(record => record.name).sort()
-  report(afterMany.removed === 5 && afterMany.kept === start.kept && names.join() === [1, 2, 3, 4, 5].map(n => `plan-${n}.png`).join(), `replaced floor plans stay as copies: the newest five, and conflict copies are never removed (${names})`)
+  const afterMany = await counts(tabG), names = (await records(tabG)).filter((record) => record.key.startsWith('removed:')).map((record) => record.name).sort()
+  report(afterMany.removed === 5 && afterMany.kept === start.kept && names.join() === [1, 2, 3, 4, 5].map((n) => `plan-${n}.png`).join(), `replaced floor plans stay as copies: the newest five, and conflict copies are never removed (${names})`)
   const canOpenHere = await tabG.locator('[data-other-drafts] [data-draft-open]').count()
   report(canOpenHere === 0 && /remove the current floor plan first/.test(await tabG.locator('[data-other-drafts]').textContent()), 'the list says how to open a copy while another floor plan is open')
 
@@ -2674,7 +2675,7 @@ report(afterOpen.length === copies && afterOpen.some(record => record.key === dr
   const stillOpen = await planName(tabG) === 'plan-6.png'
   await tabG.locator('[data-remove-reference="no-copy"]').click()
   await tabG.waitForTimeout(1300)
-  report(asksAgain && stillOpen && await planName(tabG) === undefined && !(await records(tabG)).some(record => record.key === draftKey), 'removing without a copy needs another decision')
+  report(asksAgain && stillOpen && await planName(tabG) === undefined && !(await records(tabG)).some((record) => record.key === draftKey), 'removing without a copy needs another decision')
 }
 
 // Images are stored once, apart from the drafts
@@ -2689,7 +2690,7 @@ report(afterOpen.length === copies && afterOpen.some(record => record.key === dr
     return tab
   }
   /** What is stored, without the images themselves; `change` runs in the same transaction with both stores */
-  const stored = (tab, change = '') => tab.evaluate(source => new Promise((resolve, reject) => {
+  const stored = (tab, change = '') => tab.evaluate((source) => new Promise((resolve, reject) => {
     const request = indexedDB.open('homescape-floor-plans')
     request.onerror = () => reject(request.error)
     request.onsuccess = () => {
@@ -2699,7 +2700,7 @@ report(afterOpen.length === copies && afterOpen.some(record => record.key === dr
       const all = drafts.getAll(), keys = images.getAllKeys(), blobs = images.getAll()
       tx.oncomplete = () => {
         db.close()
-        resolve({ version: db.version, drafts: all.result.map(({ key, rev, name, image, source: inline, data }) => ({ key, rev, name, image, inline: inline instanceof Blob, width: data?.plan?.width })), images: keys.result, sizes: blobs.result.map(blob => blob.size) })
+        resolve({ version: db.version, drafts: all.result.map(({ key, rev, name, image, source: inline, data }) => ({ key, rev, name, image, inline: inline instanceof Blob, width: data?.plan?.width })), images: keys.result, sizes: blobs.result.map((blob) => blob.size) })
       }
       tx.onerror = tx.onabort = () => reject(tx.error)
     }
@@ -2753,7 +2754,7 @@ report(afterOpen.length === copies && afterOpen.some(record => record.key === dr
   await tab.locator('[data-draft-delete]').click()
   await tab.waitForTimeout(800)
   const gone = await stored(tab)
-  const shape = state => `${state.drafts.map(draft => draft.key.split(':')[0] === 'removed' ? 'copy' : 'draft').join('+')} ${state.images.length}`
+  const shape = (state) => `${state.drafts.map((draft) => draft.key.split(':')[0] === 'removed' ? 'copy' : 'draft').join('+')} ${state.images.length}`
   report(shape(removed) === 'copy 1' && removed.images.join() === first.images.join() && shape(back) === 'draft 1' && back.images.join() === first.images.join() && shape(gone) === ' 0', `copies share the image, and it is deleted with the last of them (${shape(removed)}; ${shape(back)};${shape(gone)})`)
   // The sixth copy pushes out the oldest one with its image
   for (let round = 0; round < 6; round++) {
@@ -2765,7 +2766,7 @@ report(afterOpen.length === copies && afterOpen.some(record => record.key === dr
     await tab.waitForTimeout(1300)
   }
   const many = await stored(tab)
-  report(many.drafts.length === 5 && many.images.length === 5 && many.drafts.every(draft => many.images.includes(draft.image)) && !many.drafts.some(draft => draft.name === 'copy-0.png'), `old copies leave no images behind (${many.drafts.length} copies, ${many.images.length} images)`)
+  report(many.drafts.length === 5 && many.images.length === 5 && many.drafts.every((draft) => many.images.includes(draft.image)) && !many.drafts.some((draft) => draft.name === 'copy-0.png'), `old copies leave no images behind (${many.drafts.length} copies, ${many.images.length} images)`)
 
   // Both or none: without its image a draft is not stored, and it works again afterwards
   await stored(tab, 'drafts.clear(); images.clear()')
@@ -2808,7 +2809,7 @@ report(afterOpen.length === copies && afterOpen.some(record => record.key === dr
         const canvas = document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas')
         canvas.width = 60; canvas.height = 40
         canvas.getContext('2d').fillRect(0, 0, 30, 30)
-        const source = await new Promise(done => canvas.toBlob(done, 'image/png'))
+        const source = await new Promise((done) => canvas.toBlob(done, 'image/png'))
         const plan = { name: 'old.png', aspect: 1.5, width, scaleSource: 'typed', measurements: [], scaleDraft: null, imageDraft: null, cornerDraft: null, step: 'scale', x: 0, z: 0, rotation: 0, opacity: .6, toSource: [1, 0, 0, 0, 1, 0, 0, 0, 1], imageWidth: 60, imageHeight: 40 }
         const tx = request.result.transaction('drafts', 'readwrite')
         for (const at of [key, 'removed:old']) tx.objectStore('drafts').put({ key: at, rev: `old-${at}`, updatedAt: 1, name: 'old.png', data: { app: 'homescape-floor-plan', v: 2, plan, session: null }, source })
@@ -2823,19 +2824,19 @@ report(afterOpen.length === copies && afterOpen.some(record => record.key === dr
   const untouchedOld = await stored(old)
   await setWidth(old, '8 m')
   const converted = await stored(old)
-  const draft = converted.drafts.find(entry => entry.key === key), copy = converted.drafts.find(entry => entry.key === 'removed:old')
-  report(openedOld && untouchedOld.version === 2 && untouchedOld.drafts.every(entry => entry.inline && entry.image === undefined) && draft.width === 8 && !draft.inline && draft.image === converted.images[0] && converted.images.length === 1 && copy.inline && copy.rev === 'old-removed:old', 'older drafts with the image inside still open, change with their next save, and copies stay as they are')
+  const draft = converted.drafts.find((entry) => entry.key === key), copy = converted.drafts.find((entry) => entry.key === 'removed:old')
+  report(openedOld && untouchedOld.version === 2 && untouchedOld.drafts.every((entry) => entry.inline && entry.image === undefined) && draft.width === 8 && !draft.inline && draft.image === converted.images[0] && converted.images.length === 1 && copy.inline && copy.rev === 'old-removed:old', 'older drafts with the image inside still open, change with their next save, and copies stay as they are')
   await old.close()
   await rebuild(3, key, 9)
   const later = await open(context)
   const unread = await draftState(later, 'unread')
   await later.getByLabel('Upload reference image').setInputFiles(png).catch(() => {})
   await later.waitForTimeout(1500)
-  const left = await later.evaluate(() => new Promise(resolve => {
+  const left = await later.evaluate(() => new Promise((resolve) => {
     const request = indexedDB.open('homescape-floor-plans')
     request.onsuccess = () => {
       const all = request.result.transaction('drafts').objectStore('drafts').getAll()
-      all.onsuccess = () => { request.result.close(); resolve(`${request.result.version} ${all.result.map(entry => entry.rev).sort().join()}`) }
+      all.onsuccess = () => { request.result.close(); resolve(`${request.result.version} ${all.result.map((entry) => entry.rev).sort().join()}`) }
     }
   }))
   report(unread && left === `3 old-${key},old-removed:old`, `storage of a later version is never touched (${left.slice(0, 1)})`)
@@ -2846,7 +2847,7 @@ report(afterOpen.length === copies && afterOpen.some(record => record.key === dr
 for (const granted of [false, true]) {
   const storageContext = await browser.newContext({ locale: 'en-GB' })
   const tab = await storageContext.newPage()
-  await tab.addInitScript(answer => {
+  await tab.addInitScript((answer) => {
     window.persistCalls = 0
     let persistent = false
     Object.defineProperty(navigator, 'storage', { configurable: true, value: { persisted: async () => persistent, persist: async () => { window.persistCalls++; return (persistent = answer) } } })
@@ -2922,7 +2923,7 @@ for (const granted of [false, true]) {
   await tab.waitForTimeout(300)
   const made = await tab.evaluate(() => {
     const state = window.__homescape.getState().layout
-    return state.layout.levels.find(level => level.id === state.levelId).rooms.map(room => [room.name, room.type ?? 'room', room.floor, room.areaId].join(' ')).join('; ')
+    return state.layout.levels.find((level) => level.id === state.levelId).rooms.map((room) => [room.name, room.type ?? 'room', room.floor, room.areaId].join(' ')).join('; ')
   })
   report(made === 'Garage garage concrete car; Bathroom room tile den', `generated rooms are linked to their areas (${made})`)
 
@@ -2931,10 +2932,10 @@ for (const granted of [false, true]) {
   await tab.evaluate(() => {
     const s = window.__homescape.getState().layout
     s.setLayout({ ...s.layout, apartment: { floor: 0 }, levels: s.layout.levels.slice(0, 1) })
-    s.setLayout({ ...window.__homescape.getState().layout.layout, levels: window.__homescape.getState().layout.layout.levels.map(level => ({ ...level, rooms: [], items: [] })) })
+    s.setLayout({ ...window.__homescape.getState().layout.layout, levels: window.__homescape.getState().layout.layout.levels.map((level) => ({ ...level, rooms: [], items: [] })) })
   })
   const flatKey = await tab.evaluate(() => Object.keys(window.__homescape.floorPlan().plans)[0])
-  const ownLevel = await tab.evaluate(key => {
+  const ownLevel = await tab.evaluate((key) => {
     const s = window.__homescape.getState().layout, id = key.slice(key.indexOf(':') + 1)
     s.setLayout({ ...s.layout, levels: s.layout.levels.map((level, index) => index ? level : { ...level, id }) })
     s.setLevel(id)
@@ -2943,7 +2944,7 @@ for (const granted of [false, true]) {
   await tab.locator('[data-reference-plan] [data-guide-step="review"]').click()
   await nameRoom(0, 'Patio')
   for (const floor of [0, 3]) {
-    await tab.evaluate(value => window.__homescape.getState().layout.setApartment({ floor: value }), floor)
+    await tab.evaluate((value) => window.__homescape.getState().layout.setApartment({ floor: value }), floor)
     await tab.waitForTimeout(200)
     const cleared = await tab.getByRole('button', { name: 'Generate 3D floor plan' }).count() === 0
     const hint = await panel.locator('[data-space-hint]').textContent()
@@ -2953,7 +2954,7 @@ for (const granted of [false, true]) {
   }
   await tab.getByRole('button', { name: 'Generate 3D floor plan' }).click()
   await tab.waitForTimeout(300)
-  const patio = await tab.evaluate(id => window.__homescape.getState().layout.layout.levels.find(level => level.id === id).rooms.find(room => room.name === 'Patio')?.type, ownLevel)
+  const patio = await tab.evaluate((id) => window.__homescape.getState().layout.layout.levels.find((level) => level.id === id).rooms.find((room) => room.name === 'Patio')?.type, ownLevel)
   report(inFlat.join() === '0 true false,3 true true' && patio === 'terrace', `in an apartment the patio follows the building floor (${inFlat}; ${patio})`)
   await areaContext.close()
 }
@@ -2963,7 +2964,7 @@ for (const granted of [false, true]) {
   const colorContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-GB' })
   const tab = await colorContext.newPage()
   const problems = []
-  tab.on('pageerror', error => problems.push(error.message))
+  tab.on('pageerror', (error) => problems.push(error.message))
   await tab.goto(BASE)
   await tab.waitForSelector('body[data-ready="1"]')
   await tab.evaluate(() => {
@@ -3033,7 +3034,7 @@ for (const granted of [false, true]) {
   const easyContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-GB' })
   const tab = await easyContext.newPage()
   const problems = []
-  tab.on('pageerror', error => problems.push(error.message))
+  tab.on('pageerror', (error) => problems.push(error.message))
   await tab.goto(BASE)
   await tab.waitForSelector('body[data-ready="1"]')
   await tab.evaluate(() => {
@@ -3047,7 +3048,7 @@ for (const granted of [false, true]) {
     const canvas = document.createElement('canvas')
     canvas.width = 60; canvas.height = 40
     canvas.getContext('2d').fillRect(0, 0, 30, 30)
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
     const data = new DataTransfer()
     for (const name of names) data.items.add(new File([name.endsWith('.txt') ? 'text' : blob], name))
     if (text) data.setData('text/plain', text)
@@ -3113,13 +3114,13 @@ for (const granted of [false, true]) {
   const easy = () => tab.evaluate(() => {
     const { plans, sessions } = window.__homescape.floorPlan()
     const plan = Object.values(plans)[0], session = Object.values(sessions)[0]
-    return { width: plan.width, aspect: plan.aspect, source: plan.scaleSource, rooms: session?.rooms?.map(room => ({ id: room.id, name: room.name, x: room.x, width: room.width, area: room.area })), history: session?.history.length, future: session?.future.length }
+    return { width: plan.width, aspect: plan.aspect, source: plan.scaleSource, rooms: session?.rooms?.map((room) => ({ id: room.id, name: room.name, x: room.x, width: room.width, area: room.area })), history: session?.history.length, future: session?.future.length }
   })
   await tab.waitForFunction(() => Object.values(window.__homescape.floorPlan().sessions)[0]?.rooms?.length === 6)
   const firstRoom = (await easy()).rooms[0]
 
   // Redo: button and keys, and a new change ends it
-  const rename = async name => {
+  const rename = async (name) => {
     const row = tab.locator(`[data-room-row="${firstRoom.id}"]`)
     if (await row.getAttribute('aria-pressed') !== 'true') await row.click()
     const field = tab.locator('[data-step-panel="review"]').getByLabel('Room name')
@@ -3128,7 +3129,7 @@ for (const granted of [false, true]) {
     await field.blur()
     await tab.waitForTimeout(150)
   }
-  const nameNow = async () => (await easy()).rooms.find(room => room.id === firstRoom.id).name ?? ''
+  const nameNow = async () => (await easy()).rooms.find((room) => room.id === firstRoom.id).name ?? ''
   await tab.locator('[data-reference-plan] [data-guide-step="review"]').click()
   const redo = tab.getByTitle('Redo', { exact: true }).first()
   const offAtFirst = await redo.isDisabled()
@@ -3154,13 +3155,13 @@ for (const granted of [false, true]) {
   await tab.screenshot({ path: 'shots/floor-plan-mirror.png' })
   await tab.locator('[data-image-next]').click()
   await tab.waitForTimeout(300)
-  const after = await easy(), moved = after.rooms.find(room => room.id === firstRoom.id)
+  const after = await easy(), moved = after.rooms.find((room) => room.id === firstRoom.id)
   report(/scaleX\(-1\)/.test(shown) && Math.abs(moved.x - (1 - firstRoom.x - firstRoom.width)) < .003 && moved.name === 'Parlor' && Math.abs(moved.area / firstRoom.area - 1) < .02 && Math.abs(after.width - 14) < 1e-6 && after.source === 'typed' && after.history === 0 && after.future === 0, 'mirroring moves the rooms along, keeps names and scale, and ends undo and redo')
   await tab.locator('[data-reference-plan] [data-guide-step="detect"]').click()
   await tab.locator('[data-detect]').click()
   await tab.waitForFunction(() => Boolean(Object.values(window.__homescape.floorPlan().sessions)[0]?.wallMask))
   const again = (await easy()).rooms
-  report(again.length === 6 && again.find(room => room.name === 'Parlor')?.id === firstRoom.id, 'a mirrored plan is detected as well, and the names find their rooms')
+  report(again.length === 6 && again.find((room) => room.name === 'Parlor')?.id === firstRoom.id, 'a mirrored plan is detected as well, and the names find their rooms')
   // On a phone the large surface covers the panel, so the question is shown over it
   await tab.setViewportSize({ width: 390, height: 844 })
   await send('drop', ['phone.png'])
@@ -3184,19 +3185,19 @@ for (const granted of [false, true]) {
   const tab = await pdfContext.newPage()
   const problems = [], far = []
   let dialogs = 0
-  tab.on('pageerror', error => problems.push(error.message))
-  tab.on('dialog', dialog => { dialogs++; void dialog.dismiss() })
-  pdfContext.on('request', request => { if (!/^(data|blob):/.test(request.url()) && new URL(request.url()).host !== new URL(BASE).host) far.push(request.url()) })
+  tab.on('pageerror', (error) => problems.push(error.message))
+  tab.on('dialog', (dialog) => { dialogs++; void dialog.dismiss() })
+  pdfContext.on('request', (request) => { if (!/^(data|blob):/.test(request.url()) && new URL(request.url()).host !== new URL(BASE).host) far.push(request.url()) })
   const loaded = []
-  pdfContext.on('request', request => { if (request.resourceType() === 'fetch' && /bcmap|[.]wasm/.test(request.url())) loaded.push(request.url().replace(/.*[/]|[?].*/g, '')) })
+  pdfContext.on('request', (request) => { if (request.resourceType() === 'fetch' && /bcmap|[.]wasm/.test(request.url())) loaded.push(request.url().replace(/.*[/]|[?].*/g, '')) })
   await tab.goto(BASE)
   await tab.waitForSelector('body[data-ready="1"]')
-  const loadedEarly = await tab.evaluate(() => performance.getEntriesByType('resource').some(entry => /floorPlanPdf|pdfjs|pdf[.]worker/.test(entry.name)))
+  const loadedEarly = await tab.evaluate(() => performance.getEntriesByType('resource').some((entry) => /floorPlanPdf|pdfjs|pdf[.]worker/.test(entry.name)))
   /** Opens a PDF in the model: the message, or the size of a page and its colors at some points (shares of the page) */
   const open = (file, points = [], page = 1) => tab.evaluate(async ({ data, points, page }) => {
     const pdf = await import('/src/model/floorPlanPdf.ts')
     try {
-      const document = await pdf.openPdf(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))]))
+      const document = await pdf.openPdf(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))]))
       try {
         const file = await document.image(page, 'plan')
         const bitmap = await createImageBitmap(file)
@@ -3236,14 +3237,14 @@ for (const granted of [false, true]) {
     const { error = 'opened' } = await open(file)
     if (!expected.test(error)) messages.push(`${name}: ${error}`)
   }
-  const tooLarge = await tab.evaluate(async () => (await import('/src/model/floorPlanPdf.ts')).openPdf({ size: 51 * 1024 * 1024 }).then(() => '', error => error.message))
+  const tooLarge = await tab.evaluate(async () => (await import('/src/model/floorPlanPdf.ts')).openPdf({ size: 51 * 1024 * 1024 }).then(() => '', (error) => error.message))
   report(!messages.length && /under 50 MB/.test(tooLarge), `PDFs that cannot be used say why ${messages.join('; ')}`)
   const scan = await open(scannedPdf(), [[.3, .5], [.9, .9]])
   const japanese = await open(japanesePdf(), points)
   report(scan.colors === '0,255' && japanese.colors === plain.colors && loaded.sort().join() === '90ms-RKSJ-H.bcmap,Adobe-Japan1-UCS2.bcmap,jbig2.wasm', `scanned pages and Japanese text use the decoders and character maps that come with Homescape (${scan.error ?? scan.colors}; ${japanese.error ?? ''}; ${loaded.join()})`)
   await tab.waitForTimeout(1500)
-  const workers = tab.workers().filter(worker => /pdf[.]worker/.test(worker.url())).length
-  await tab.route(/pdf[.]worker/, route => route.abort())
+  const workers = tab.workers().filter((worker) => /pdf[.]worker/.test(worker.url())).length
+  await tab.route(/pdf[.]worker/, (route) => route.abort())
   const started = Date.now()
   const noWorker = await open(makePdf([{ draw: planPage() }]))
   await tab.unroute(/pdf[.]worker/)
@@ -3262,7 +3263,7 @@ for (const granted of [false, true]) {
   })
   const book = { name: 'House plans.pdf', mimeType: 'application/pdf', buffer: makePdf(Array.from({ length: 14 }, (_, index) => ({ draw: index === 1 ? '' : planPage(index * 5) }))) }
   const picker = tab.locator('[data-pdf-pages]')
-  const drawn = count => tab.waitForFunction(n => document.querySelectorAll('[data-pdf-page][data-drawn="yes"]').length === n, count, { timeout: 20_000 }).then(() => true, () => false)
+  const drawn = (count) => tab.waitForFunction((n) => document.querySelectorAll('[data-pdf-page][data-drawn="yes"]').length === n, count, { timeout: 20_000 }).then(() => true, () => false)
   await field.setInputFiles(book)
   await picker.waitFor()
   const firstBatch = await drawn(12)
@@ -3276,7 +3277,7 @@ for (const granted of [false, true]) {
   const inDialog = []
   for (const key of [...Array(16).fill('Tab'), ...Array(17).fill('Shift+Tab')]) {
     await tab.keyboard.press(key)
-    inDialog.push(await picker.evaluate(node => node.contains(document.activeElement) && document.activeElement !== node))
+    inDialog.push(await picker.evaluate((node) => node.contains(document.activeElement) && document.activeElement !== node))
   }
   report(inDialog.every(Boolean), 'Tab stays in the page choice of a PDF')
   await tab.locator('[data-pdf-next]').click()
@@ -3309,8 +3310,8 @@ for (const granted of [false, true]) {
   await tab.evaluate(() => window.__homescape.getState().layout.addLevel({}))
   await picker.waitFor({ state: 'detached' })
   await tab.waitForTimeout(1500)
-  const after = await tab.evaluate(() => Object.values(window.__homescape.floorPlan().plans).map(plan => plan.name).join())
-  report(after === 'single' && tab.workers().every(worker => !/pdf[.]worker/.test(worker.url())), `changing the floor while choosing opens nothing and ends the PDF (${after})`)
+  const after = await tab.evaluate(() => Object.values(window.__homescape.floorPlan().plans).map((plan) => plan.name).join())
+  report(after === 'single' && tab.workers().every((worker) => !/pdf[.]worker/.test(worker.url())), `changing the floor while choosing opens nothing and ends the PDF (${after})`)
 
   await tab.setViewportSize({ width: 390, height: 844 })
   const sheet = tab.locator('#panel-open-sheet')
@@ -3334,9 +3335,9 @@ for (const granted of [false, true]) {
   const tab = await formatContext.newPage()
   const problems = [], far = []
   let dialogs = 0
-  tab.on('pageerror', error => problems.push(error.message))
-  tab.on('dialog', dialog => { dialogs++; void dialog.dismiss() })
-  formatContext.on('request', request => { if (!/^(data|blob):/.test(request.url()) && new URL(request.url()).host !== new URL(BASE).host) far.push(request.url()) })
+  tab.on('pageerror', (error) => problems.push(error.message))
+  tab.on('dialog', (dialog) => { dialogs++; void dialog.dismiss() })
+  formatContext.on('request', (request) => { if (!/^(data|blob):/.test(request.url()) && new URL(request.url()).host !== new URL(BASE).host) far.push(request.url()) })
   await tab.goto(BASE)
   await tab.waitForSelector('body[data-ready="1"]')
 
@@ -3345,7 +3346,7 @@ for (const granted of [false, true]) {
   const open = (file, decode = true) => tab.evaluate(async ({ data, decode }) => {
     const references = await import('/src/model/referencePlan.ts')
     const { heifHeader } = await import('/src/model/heifHeader.ts')
-    const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0))
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
     const header = references.imageHeaderSize(bytes), format = heifHeader(bytes)?.format ?? null
     if (!decode) return { header, format }
     try {
@@ -3353,7 +3354,7 @@ for (const granted of [false, true]) {
       const context = canvas.getContext('2d'), w = canvas.width, h = canvas.height
       const colors = [[.25, .25], [.75, .25], [.25, .75], [.75, .75]].map(([x, y]) => {
         const [r, g, b] = context.getImageData(Math.floor(x * w), Math.floor(y * h), 1, 1).data
-        return [r, g, b].map(value => (value > 128 ? 1 : 0)).join('')
+        return [r, g, b].map((value) => (value > 128 ? 1 : 0)).join('')
       })
       return { header, format, w, h, colors: colors.join() }
     } catch (error) {
@@ -3376,7 +3377,7 @@ for (const granted of [false, true]) {
     const { imageHeaderSize } = await import('/src/model/referencePlan.ts')
     let failed = 0, cutRead = 0
     for (const data of files) {
-      const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0))
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
       for (let length = 0; length < bytes.length; length++) {
         try { if (imageHeaderSize(bytes.slice(0, length)) && length < meta) cutRead++ } catch { failed++ }
       }
@@ -3389,11 +3390,11 @@ for (const granted of [false, true]) {
       }
     }
     return { failed, cutRead }
-  }, { files: [avif, heic].map(file => file.toString('base64')), meta })
+  }, { files: [avif, heic].map((file) => file.toString('base64')), meta })
   const animated = await open(Buffer.concat([avif, heifBox('moov')]), false)
   const many = await open(Buffer.concat([avif, ...Array(20_000).fill(heifBox('free'))]), false)
   const twice = await open(Buffer.concat([avif, avif.subarray(32, meta)]), false)
-  report(broken.failed === 0 && broken.cutRead === 0 && [animated, many, twice].every(file => file.header === null), `damaged, animated and unusual AVIF and HEIC files are refused safely (${JSON.stringify(broken)})`)
+  report(broken.failed === 0 && broken.cutRead === 0 && [animated, many, twice].every((file) => file.header === null), `damaged, animated and unusual AVIF and HEIC files are refused safely (${JSON.stringify(broken)})`)
 
   /** What Homescape makes of an SVG: the size and some colors (shares of the image), or the message */
   const svg = (text, points = []) => tab.evaluate(async ({ text, points }) => {
@@ -3410,7 +3411,7 @@ for (const granted of [false, true]) {
     }
   }, { text, points })
   /** The copy that is drawn */
-  const copyOf = text => tab.evaluate(async text => (await import('/src/model/floorPlanSvg.ts')).prepareSvg(text).svg, text)
+  const copyOf = (text) => tab.evaluate(async (text) => (await import('/src/model/floorPlanSvg.ts')).prepareSvg(text).svg, text)
 
   // Left wall, first room, the door between the rooms, outside
   const places = [[60 / 800, .5], [.3, .5], [.5, 245 / 500], [.01, .01]]
@@ -3521,9 +3522,9 @@ for (const granted of [false, true]) {
     const made = await svg(text)
     if (!expected.test(made.error)) messages.push(`${name}: ${made.error ?? 'opened'}`)
   }
-  const others = await tab.evaluate(async texts => {
+  const others = await tab.evaluate(async (texts) => {
     const { isSvg } = await import('/src/model/floorPlanSvg.ts')
-    return (await Promise.all(texts.map(text => isSvg(new Blob([text]))))).join()
+    return (await Promise.all(texts.map((text) => isSvg(new Blob([text]))))).join()
   }, ['{"app":"<svg>"}', 'a <svg>', '<html></html>', '', `﻿\n${svgFile('')}`])
   report(!messages.length && others === 'false,false,false,false,true' && !far.length, `every refused SVG says why, and other files are not taken for one ${messages.join('; ')} ${others}`)
 
@@ -3533,7 +3534,7 @@ for (const granted of [false, true]) {
     window.__homescape.getState().layout.addLevel({})
   })
   const field = tab.getByLabel('Upload reference image')
-  const planNow = () => tab.evaluate(() => Object.values(window.__homescape.floorPlan().plans).map(plan => `${plan.name} ${plan.source.width} ${plan.image.width}`).join())
+  const planNow = () => tab.evaluate(() => Object.values(window.__homescape.floorPlan().plans).map((plan) => `${plan.name} ${plan.source.width} ${plan.image.width}`).join())
   await field.waitFor()
   const hint = await tab.locator('[data-reference-plan]').textContent(), accepted = await field.getAttribute('accept')
   await field.setInputFiles({ name: 'Ground floor.svg', mimeType: '', buffer: Buffer.from(hostileSvg()) })

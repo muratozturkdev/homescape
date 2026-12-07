@@ -97,7 +97,7 @@ export function FloorPlanWorkspace({ plan, image, wallMask, rooms, selectedRoom,
   const pressed = useRef<Point2 | null>(null)
   const tools = useWheelScrollX<HTMLDivElement>()
   const surface = useSurfaceFocus<HTMLElement>()
-  const isWide = useWide(), panelOpen = usePanel(s => s.open), sheet = usePanel(s => s.sheet)
+  const isWide = useWide(), panelOpen = usePanel((s) => s.open), sheet = usePanel((s) => s.sheet)
   /** Where the keyboard is on the plan, while the plan has the focus */
   const [cursor, setCursor] = useState<Point2 | null>(null)
   /** The stroke in progress was started with the keyboard: the pointer must not move its end */
@@ -138,7 +138,7 @@ export function FloorPlanWorkspace({ plan, image, wallMask, rooms, selectedRoom,
         else if (asked) onAskClose()
         else onReturn()
       } else if (!mod && !event.altKey && rooms !== null && !readOnly) {
-        const next = TOOLS.find(value => TOOL_KEY[value] === event.key.toLowerCase())
+        const next = TOOLS.find((value) => TOOL_KEY[value] === event.key.toLowerCase())
         if (next) {
           if (byKeyboard.current) cancelStroke()
           setPanMode(false)
@@ -166,14 +166,14 @@ export function FloorPlanWorkspace({ plan, image, wallMask, rooms, selectedRoom,
   }
 
   // Room actions sit under the room's label, inside the visible area
-  const room = rooms?.find(entry => entry.id === selectedRoom)
+  const room = rooms?.find((entry) => entry.id === selectedRoom)
   const anchor = room && tool === 'select' && !busy ? {
     left: Math.max(8, Math.min(size.width - ACTIONS_WIDTH - 8, transform.x + room.labelX * BOARD_WIDTH * transform.scale - ACTIONS_WIDTH / 2)),
     top: Math.max(120, Math.min(size.height - 330, transform.y + room.labelY * boardHeight * transform.scale + 28)),
   } : null
 
   // The explanation goes to the bottom corner that hides fewer gaps
-  const hidden = (right: boolean) => (asked?.gaps ?? []).filter(gap => {
+  const hidden = (right: boolean) => (asked?.gaps ?? []).filter((gap) => {
     const x = transform.x + (gap.from.x + gap.to.x) / 2 * BOARD_WIDTH * transform.scale, y = transform.y + (gap.from.y + gap.to.y) / 2 * boardHeight * transform.scale
     return y > size.height - ANSWER_SIZE.height && (right ? x > size.width - ANSWER_SIZE.width : x < ANSWER_SIZE.width)
   }).length
@@ -185,7 +185,7 @@ export function FloorPlanWorkspace({ plan, image, wallMask, rooms, selectedRoom,
 
   // ---- Keyboard: the arrows move a cursor over the plan, and Enter does what a click does there
 
-  const regions = useMemo(() => rooms?.map(entry => ({ room: entry, path: new Path2D(entry.regionPath) })) ?? [], [rooms])
+  const regions = useMemo(() => rooms?.map((entry) => ({ room: entry, path: new Path2D(entry.regionPath) })) ?? [], [rooms])
   const probe = useMemo(() => document.createElement('canvas').getContext('2d'), [])
   const under = cursor && !choosing && tool === 'select' ? regions.find(({ path }) => probe?.isPointInPath(path, cursor.x * 1000, cursor.y * 1000))?.room ?? null : null
   const startCursor = () => {
@@ -236,7 +236,7 @@ export function FloorPlanWorkspace({ plan, image, wallMask, rooms, selectedRoom,
         {/* One row to swipe on narrow screens, so the plan keeps its space */}
         <div ref={tools} data-wheel-row="floor-plan-tools" role="group" aria-label={t('2D floor plan editor')} className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] *:shrink-0 lg:flex-wrap lg:overflow-visible">
         <strong className="mr-2 hidden px-2 text-sm lg:block">{t('2D floor plan editor')}</strong>
-        {TOOLS.map(value => (
+        {TOOLS.map((value) => (
           <button key={value} type="button" aria-pressed={!panMode && tool === value} title={`${t(TOOL_LABEL[value])} (${TOOL_KEY[value].toUpperCase()})`} aria-label={t(TOOL_LABEL[value])}
             disabled={(rooms === null || readOnly) && value !== 'select'}
             onClick={() => { setPanMode(false); onTool(value) }} className={`rounded-lg border px-2.5 py-2 text-xs disabled:opacity-40 ${!panMode && tool === value ? 'border-brand bg-brand-50 text-brand' : 'border-line bg-surface'}`}>
@@ -246,25 +246,25 @@ export function FloorPlanWorkspace({ plan, image, wallMask, rooms, selectedRoom,
         {tool !== 'select' && <>
           <label className="flex items-center gap-2 rounded-lg border border-line bg-surface px-2 py-1 text-xs" title={t('Correction width')}>
             <span className="whitespace-nowrap">{formatThickness(thicknessM, units)}</span>
-            <input data-floor-plan-brush aria-label={t('Correction width')} className="w-20" type="range" min={0.05} max={1} step={0.05} value={thicknessM} onChange={event => onThicknessM(Number(event.target.value))} />
+            <input data-floor-plan-brush aria-label={t('Correction width')} className="w-20" type="range" min={0.05} max={1} step={0.05} value={thicknessM} onChange={(event) => onThicknessM(Number(event.target.value))} />
           </label>
           <label className="flex items-center gap-1 rounded-lg border border-line bg-surface px-2 py-2 text-xs" title={t('Snap to horizontal or vertical')}>
-            <input type="checkbox" checked={snap} onChange={event => onSnap(event.target.checked)} />
+            <input type="checkbox" checked={snap} onChange={(event) => onSnap(event.target.checked)} />
             <Magnet aria-hidden="true" size={14} />
             <span className="sr-only">{t('Snap to horizontal or vertical')}</span>
           </label>
         </>}
-        <button type="button" aria-pressed={panMode} title={`${t('Pan')} (Space)`} aria-label={t('Pan')} onClick={() => setPanMode(value => !value)} className={`rounded-lg border p-2 ${panMode ? 'border-brand bg-brand-50 text-brand' : 'border-line bg-surface'}`}><Hand size={15} /></button>
+        <button type="button" aria-pressed={panMode} title={`${t('Pan')} (Space)`} aria-label={t('Pan')} onClick={() => setPanMode((value) => !value)} className={`rounded-lg border p-2 ${panMode ? 'border-brand bg-brand-50 text-brand' : 'border-line bg-surface'}`}><Hand size={15} /></button>
         <span className="mx-1 h-6 w-px bg-line" />
         <button type="button" title={t('Fit to view')} aria-label={t('Fit to view')} onClick={fit} className="rounded-lg border border-line bg-surface p-2"><Focus size={15} /></button>
         <button type="button" title={t('Zoom in')} aria-label={t('Zoom in')} onClick={() => zoomCenter(1.25)} className="rounded-lg border border-line bg-surface p-2"><ZoomIn size={15} /></button>
         <button type="button" title={t('Zoom out')} aria-label={t('Zoom out')} onClick={() => zoomCenter(1 / 1.25)} className="rounded-lg border border-line bg-surface p-2"><ZoomOut size={15} /></button>
         <button type="button" title={t('Undo')} aria-label={t('Undo')} disabled={!canUndo || busy || readOnly} onClick={onUndo} className="rounded-lg border border-line bg-surface p-2 disabled:opacity-40"><Undo2 size={15} /></button>
         <button type="button" title={t('Redo')} aria-label={t('Redo')} disabled={!canRedo || busy || readOnly} onClick={onRedo} className="rounded-lg border border-line bg-surface p-2 disabled:opacity-40"><Redo2 size={15} /></button>
-        <button type="button" aria-pressed={showImage} title={t('Show reference image')} aria-label={t('Show reference image')} onClick={() => setShowImage(value => !value)} className="rounded-lg border border-line bg-surface p-2">{showImage ? <Eye size={15} /> : <EyeOff size={15} />}</button>
+        <button type="button" aria-pressed={showImage} title={t('Show reference image')} aria-label={t('Show reference image')} onClick={() => setShowImage((value) => !value)} className="rounded-lg border border-line bg-surface p-2">{showImage ? <Eye size={15} /> : <EyeOff size={15} />}</button>
         <button type="button" aria-pressed={showWalls} onClick={() => onShowWalls(!showWalls)} className={`rounded-lg border px-2 py-2 text-xs ${showWalls ? 'border-brand bg-brand-50 text-brand' : 'border-line bg-surface'}`}>{t('Walls')}</button>
-        <button type="button" aria-pressed={showRooms} onClick={() => setShowRooms(value => !value)} className={`rounded-lg border px-2 py-2 text-xs ${showRooms ? 'border-brand bg-brand-50 text-brand' : 'border-line bg-surface'}`}>{t('Rooms')}</button>
-          <button data-floor-plan-legend type="button" aria-expanded={legendOpen} title={t('Overlay legend')} aria-label={t('Overlay legend')} onClick={() => setLegendOpen(value => !value)} className="rounded-lg border border-line bg-surface p-2"><Info size={15} /></button>
+        <button type="button" aria-pressed={showRooms} onClick={() => setShowRooms((value) => !value)} className={`rounded-lg border px-2 py-2 text-xs ${showRooms ? 'border-brand bg-brand-50 text-brand' : 'border-line bg-surface'}`}>{t('Rooms')}</button>
+          <button data-floor-plan-legend type="button" aria-expanded={legendOpen} title={t('Overlay legend')} aria-label={t('Overlay legend')} onClick={() => setLegendOpen((value) => !value)} className="rounded-lg border border-line bg-surface p-2"><Info size={15} /></button>
         </div>
           {/* Outside the row, which cuts off what hangs out of it */}
           {legendOpen && <div className="absolute right-0 top-full mt-2 grid w-64 grid-cols-2 gap-2 rounded-xl border border-line bg-card p-3 text-xs shadow-xl">
@@ -282,16 +282,16 @@ export function FloorPlanWorkspace({ plan, image, wallMask, rooms, selectedRoom,
       </div>
       {/* On narrow screens between the toolbar and the panel, so neither covers the plan */}
       <div ref={viewport} data-floor-plan-workspace style={{ bottom: !isWide && panelOpen ? `${sheet * 100}%` : 0 }} className={`absolute inset-x-0 top-32 touch-none overflow-hidden lg:top-16 ${panning ? 'cursor-grabbing' : panMode ? 'cursor-grab' : ''}`}
-        {...handlers} onContextMenu={event => event.preventDefault()}>
+        {...handlers} onContextMenu={(event) => event.preventDefault()}>
         <div className="absolute overflow-hidden bg-white shadow-2xl" style={boardStyle}>
           {showImage && <img src={image} alt={t('Reference floor plan')} draggable={false} className="absolute inset-0 h-full w-full select-none" />}
           {showWalls && wallMask && !choosing && <img src={wallMask} alt="" aria-hidden="true" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none" />}
           <svg data-floor-plan-overlay role="application" tabIndex={usable ? 0 : -1} aria-label={t('Floor plan: move with the arrow keys, faster with Shift, and press Enter')}
-            onFocus={event => { if (event.currentTarget.matches(':focus-visible')) startCursor() }} onKeyDown={planKey} onBlur={() => {
+            onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) startCursor() }} onKeyDown={planKey} onBlur={() => {
               setCursor(null)
               if (byKeyboard.current) cancelStroke()
             }} style={{ outlineOffset: -3 }} className={`absolute inset-0 h-full w-full ${choosing ? 'cursor-crosshair' : rooms === null || panMode || busy || readOnly ? 'pointer-events-none' : tool === 'select' ? 'cursor-pointer' : 'cursor-crosshair'}`} viewBox={`0 0 1000 ${boardHeight}`} preserveAspectRatio="none"
-            onPointerDown={event => {
+            onPointerDown={(event) => {
               setCursor(null)
               if (byKeyboard.current) cancelStroke()
               if (!drawing || busy || event.button !== 0 || pinch.current) return
@@ -302,8 +302,8 @@ export function FloorPlanWorkspace({ plan, image, wallMask, rooms, selectedRoom,
               setDraft(edit)
               event.currentTarget.setPointerCapture(event.pointerId)
             }}
-            onPointerMove={event => { if (stroke.current && !byKeyboard.current) setDraft(strokeTo(stroke.current, normalized(event))) }}
-            onPointerUp={event => {
+            onPointerMove={(event) => { if (stroke.current && !byKeyboard.current) setDraft(strokeTo(stroke.current, normalized(event))) }}
+            onPointerUp={(event) => {
               if (!stroke.current || byKeyboard.current) return
               if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
               endStroke(strokeTo(stroke.current, normalized(event)))
@@ -311,15 +311,15 @@ export function FloorPlanWorkspace({ plan, image, wallMask, rooms, selectedRoom,
             onPointerCancel={cancelStroke}>
             {drawing && <rect width="1000" height={boardHeight} fill="transparent" />}
             {!drawing && rooms !== null && <rect data-floor-plan-ground width="1000" height={boardHeight} fill="transparent" className="cursor-help"
-              onPointerDown={event => { pressed.current = { x: event.clientX, y: event.clientY } }}
-              onClick={event => {
+              onPointerDown={(event) => { pressed.current = { x: event.clientX, y: event.clientY } }}
+              onClick={(event) => {
                 // A drag that ends here is no click
                 const from = pressed.current
                 if (tool !== 'select' || !from || Math.hypot(event.clientX - from.x, event.clientY - from.y) > 8) return
                 const box = event.currentTarget.getBoundingClientRect()
                 onAsk({ x: (event.clientX - box.left) / positive(box.width), y: (event.clientY - box.top) / positive(box.height) })
               }} />}
-            {showRooms && !choosing && rooms?.map(room => {
+            {showRooms && !choosing && rooms?.map((room) => {
               const selected = selectedRoom === room.id
               const dimmed = selectedRoom !== null && !selected
               const space = spaceOf(room), outdoor = isOutdoorSpace(space)
@@ -354,8 +354,8 @@ export function FloorPlanWorkspace({ plan, image, wallMask, rooms, selectedRoom,
             </g>}
             {/* Over the rooms: a click on one of them picks its color as well */}
             {choosing && <rect data-pick-area width="1000" height={boardHeight} fill="transparent" className="cursor-crosshair"
-              onPointerDown={event => { pressed.current = { x: event.clientX, y: event.clientY } }}
-              onClick={event => {
+              onPointerDown={(event) => { pressed.current = { x: event.clientX, y: event.clientY } }}
+              onClick={(event) => {
                 // A drag that ends here is no click
                 const from = pressed.current
                 if (!from || Math.hypot(event.clientX - from.x, event.clientY - from.y) > 8) return

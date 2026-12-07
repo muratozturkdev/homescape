@@ -127,11 +127,11 @@ function moveLines(direction: Direction, labels: Int32Array, { barrier, open }: 
 
   /** All walls of a line in one place: where most of them are, or on the grid */
   const together = (line: number, stretches: Stretch[], moved: boolean): Group[] => {
-    const targets = moved ? stretches.filter(reliable).flatMap(stretch => stretch.targets) : []
+    const targets = moved ? stretches.filter(reliable).flatMap((stretch) => stretch.targets) : []
     return [{ at: targets.length ? median(targets) : base[line], stretches }]
   }
   const apart = (line: number, stretches: Stretch[]): Group[] => {
-    const known = stretches.filter(reliable).map(stretch => ({ stretch, at: median(stretch.targets) })).sort((a, b) => a.at - b.at)
+    const known = stretches.filter(reliable).map((stretch) => ({ stretch, at: median(stretch.targets) })).sort((a, b) => a.at - b.at)
     if (!known.length) return together(line, stretches, false)
     const found: (typeof known)[] = []
     for (const entry of known) {
@@ -139,10 +139,10 @@ function moveLines(direction: Direction, labels: Int32Array, { barrier, open }: 
       if (last && entry.at - last[0].at <= ALIGNED) last.push(entry)
       else found.push([entry])
     }
-    const groups: Group[] = found.map(entries => ({ at: median(entries.flatMap(entry => entry.stretch.targets)), stretches: entries.map(entry => entry.stretch) }))
+    const groups: Group[] = found.map((entries) => ({ at: median(entries.flatMap((entry) => entry.stretch.targets)), stretches: entries.map((entry) => entry.stretch) }))
     // A stretch without a place of its own follows the longest walls of its line
     const largest = groups.reduce((a, b) => (rowCountOf(b.stretches) > rowCountOf(a.stretches) ? b : a))
-    largest.stretches.push(...stretches.filter(stretch => !reliable(stretch)))
+    largest.stretches.push(...stretches.filter((stretch) => !reliable(stretch)))
     return groups
   }
 
@@ -167,7 +167,7 @@ function moveLines(direction: Direction, labels: Int32Array, { barrier, open }: 
     }
   }
 
-  const byLine = new Map(used.map(entry => [entry.line, entry.groups]))
+  const byLine = new Map(used.map((entry) => [entry.line, entry.groups]))
   const lines: number[] = []
   const walls: boolean[] = []
   /** Every new column: the old one right of it, and the walls further right when it lies between the groups of a line */
@@ -175,7 +175,7 @@ function moveLines(direction: Direction, labels: Int32Array, { barrier, open }: 
   for (let line = 0; line <= columns; line++) {
     const groups = byLine.get(line)
     for (const [i, group] of (groups ?? [null]).entries()) {
-      if (i) sources.push({ column: line, right: groups!.slice(i).flatMap(entry => entry.stretches) })
+      if (i) sources.push({ column: line, right: groups!.slice(i).flatMap((entry) => entry.stretches) })
       lines.push(group ? group.at : base[line])
       walls.push(Boolean(group))
     }

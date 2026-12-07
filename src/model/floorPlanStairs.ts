@@ -72,7 +72,7 @@ export function findStairs(gray: Float32Array, width: number, height: number, me
         }
         const size = to - from + 1
         if (size < pixels(WIDTH.min) || size > pixels(WIDTH.max) || drawn < size * 0.8) continue
-        const before = open.find(tread => Math.abs(tread.from - from) <= ragged && Math.abs(tread.to - to) <= ragged)
+        const before = open.find((tread) => Math.abs(tread.from - from) <= ragged && Math.abs(tread.to - to) <= ragged)
         if (before) {
           open.splice(open.indexOf(before), 1)
           before.last = line
@@ -99,7 +99,7 @@ export function findStairs(gray: Float32Array, width: number, height: number, me
     /** Lines that run along the flight, between its sides */
     const linesAlong = (chain: Tread[]) => {
       const first = Math.round(chain[0].line), last = Math.round(chain[chain.length - 1].line)
-      const from = Math.max(...chain.map(tread => tread.from)) + covered, to = Math.min(...chain.map(tread => tread.to)) - covered
+      const from = Math.max(...chain.map((tread) => tread.from)) + covered, to = Math.min(...chain.map((tread) => tread.to)) - covered
       let count = 0, before = false
       for (let p = Math.max(thickest, from); p <= Math.min(length - thickest - 1, to); p++) {
         let drawn = 0
@@ -132,9 +132,9 @@ export function findStairs(gray: Float32Array, width: number, height: number, me
     })
     const used = new Set<Tread>()
     for (const chain of chains.sort((a, b) => b.length - a.length)) {
-      if (chain.some(tread => used.has(tread))) continue
+      if (chain.some((tread) => used.has(tread))) continue
       for (const tread of chain) used.add(tread)
-      const from = Math.round(Math.min(...chain.map(tread => tread.from))), to = Math.round(Math.max(...chain.map(tread => tread.to)))
+      const from = Math.round(Math.min(...chain.map((tread) => tread.from))), to = Math.round(Math.max(...chain.map((tread) => tread.to)))
       const first = Math.round(chain[0].line), last = Math.round(chain[chain.length - 1].line)
       found.push({
         box: alongX ? { x0: first, y0: from, x1: last, y1: to } : { x0: from, y0: first, x1: to, y1: last },

@@ -129,8 +129,8 @@ function repairGaps({ width, height }: Scan, { walls, repairs }: ScannedWalls, m
       previous = p
     }
   }
-  for (let y = 0; y < height; y++) repairLine(width, x => y * width + x)
-  for (let x = 0; x < width; x++) repairLine(height, y => y * width + x)
+  for (let y = 0; y < height; y++) repairLine(width, (x) => y * width + x)
+  for (let x = 0; x < width; x++) repairLine(height, (y) => y * width + x)
 }
 
 /** Walls and first guesses of the openings */
@@ -209,8 +209,8 @@ export function scanWalls(scan: Scan): ScannedWalls {
 
   // A horizontal wall needs its thickness from top to bottom, a vertical one from left to right
   const inRows = new Uint8Array(total), inColumns = new Uint8Array(total)
-  for (let y = 0; y < height; y++) scanLine(width, x => y * width + x, runs.vertical, width, inRows)
-  for (let x = 0; x < width; x++) scanLine(height, y => y * width + x, runs.horizontal, 1, inColumns)
+  for (let y = 0; y < height; y++) scanLine(width, (x) => y * width + x, runs.vertical, width, inRows)
+  for (let x = 0; x < width; x++) scanLine(height, (y) => y * width + x, runs.horizontal, 1, inColumns)
   acceptDoorways(inRows, true)
   acceptDoorways(inColumns, false)
   repairGaps(scan, found, sizes.maxRepair)

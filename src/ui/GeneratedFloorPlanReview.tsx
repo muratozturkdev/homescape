@@ -24,15 +24,15 @@ function issueMessage(issue: FloorPlanValidationIssue, units: Units) {
 
 export function FloorPlanReadiness({ issues }: { issues: FloorPlanValidationIssue[] }) {
   const units = useUnits()
-  const errors = issues.filter(issue => issue.severity === 'error')
-  const warnings = issues.filter(issue => issue.severity === 'warning')
+  const errors = issues.filter((issue) => issue.severity === 'error')
+  const warnings = issues.filter((issue) => issue.severity === 'warning')
   return <section data-floor-plan-readiness className={`grid gap-2 rounded-lg border p-2 ${errors.length ? 'border-red-400/60' : warnings.length ? 'border-orange-400/50' : 'border-green-500/50'}`}>
     <div className="flex items-center gap-2 font-semibold">
       {errors.length ? <AlertTriangle size={16} className="text-red-400" /> : <CheckCircle2 size={16} className="text-green-500" />}
       {errors.length ? t('Not ready to generate') : t('Ready to generate')}
     </div>
     {!issues.length && <p className="opacity-75">{t('No structural generation problems were found.')}</p>}
-    {issues.map(issue => <p key={issue.code} className={issue.severity === 'error' ? 'text-red-400' : 'text-orange-400'}>{issue.severity === 'error' ? t('Error') : t('Warning')}: {issueMessage(issue, units)}</p>)}
+    {issues.map((issue) => <p key={issue.code} className={issue.severity === 'error' ? 'text-red-400' : 'text-orange-400'}>{issue.severity === 'error' ? t('Error') : t('Warning')}: {issueMessage(issue, units)}</p>)}
   </section>
 }
 
@@ -85,7 +85,7 @@ export function GeneratedDoorEditor({ door, onChange, onClose }: { door: Item; o
     </div>
     <label className="grid gap-1">
       <span>{t('Width')}: {formatLength(width, units)}</span>
-      <input data-generated-door-width type="range" min={range.min} max={range.max} step={0.05} value={width} onChange={event => onChange({ len: Number(event.target.value) })} />
+      <input data-generated-door-width type="range" min={range.min} max={range.max} step={0.05} value={width} onChange={(event) => onChange({ len: Number(event.target.value) })} />
     </label>
     {!opening && <>
       <div className="flex items-center gap-2">

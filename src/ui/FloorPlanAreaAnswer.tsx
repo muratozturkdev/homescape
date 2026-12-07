@@ -84,7 +84,7 @@ export function FloorPlanAreaAnswer({ place, answer, busy, minRoomArea, onShowGa
         </div>
         <p className="font-semibold">{gaps.length > 1 ? t('Close gap {n} with:', { n: index + 1 }) : t('Close the gap with:')}</p>
         <div className="grid grid-cols-2 gap-1.5">
-          {(Object.keys(CLOSE_LABEL) as Closing[]).filter(tool => tool === 'wall' || gap.widthM >= MIN_OPENING).map(tool => (
+          {(Object.keys(CLOSE_LABEL) as Closing[]).filter((tool) => tool === 'wall' || gap.widthM >= MIN_OPENING).map((tool) => (
             <button key={tool} type="button" data-area-fix={tool} disabled={busy} title={t(CLOSE_LABEL[tool])} onClick={() => onCloseGap(gap, tool)} className={button}><span className="block truncate">{t(CLOSE_LABEL[tool])}</span></button>
           ))}
         </div>

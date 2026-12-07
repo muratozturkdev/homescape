@@ -71,7 +71,7 @@ function openingAreas({ width, height, data }: ImageData): OpeningArea[] {
   for (let start = 0; start < seen.length; start++) {
     const kind = seen[start] ? 0 : openingKind(data, start)
     if (!kind) continue
-    const { cells, x0, y0, x1, y1 } = flood(start, index => {
+    const { cells, x0, y0, x1, y1 } = flood(start, (index) => {
       if (seen[index] || openingKind(data, index) !== kind) return false
       seen[index] = 1
       return true
@@ -117,21 +117,21 @@ function doorFitsSwing(door: Item, rooms: Room[], swing: 'in' | 'out') {
  */
 export function fitDoorSwingCombination(rooms: Room[], fixedItems: Item[], doors: Item[]): Item[] | null {
   const hinged = doors.filter(isHinged)
-  const choices = hinged.map(door => {
+  const choices = hinged.map((door) => {
     const preferred = door.swing ?? 'in'
-    return ([preferred, preferred === 'in' ? 'out' : 'in'] as const).filter(swing => doorFitsSwing(door, rooms, swing))
+    return ([preferred, preferred === 'in' ? 'out' : 'in'] as const).filter((swing) => doorFitsSwing(door, rooms, swing))
   })
-  if (choices.some(choice => !choice.length)) return null
+  if (choices.some((choice) => !choice.length)) return null
   let budget = SWING_SEARCH_BUDGET
   const assigned: Item[] = []
   const search = (index: number): Item[] | null => {
-    if (index === hinged.length) return assigned.map(door => ({ ...door }))
+    if (index === hinged.length) return assigned.map((door) => ({ ...door }))
     for (const swing of choices[index]) {
       if (--budget < 0) return null
       assigned.push({ ...hinged[index], swing })
       // Checked after every door, which ends combinations early that cannot fit
       const trial = { id: 'import-preview', name: '', rooms, items: [...fixedItems, ...assigned] }
-      const result = assigned.every(door => checkItem(trial, door, door.id).ok) ? search(index + 1) : null
+      const result = assigned.every((door) => checkItem(trial, door, door.id).ok) ? search(index + 1) : null
       if (result) return result
       assigned.pop()
     }
@@ -195,7 +195,7 @@ export function placeOpenings(plan: ReferencePlan, rooms: Room[], mask: ImageDat
   const world = (x: number, z: number) => imageToWorld(plan, { x: x / plan.width, y: z / depth })
   const upright = Math.round(plan.rotation / 90) % 2 === 0
   // Walls to different neighbors stay apart, so an opening never reaches across a junction
-  const walls = rooms.flatMap(room => wallRuns(room, rooms, 'walls', true))
+  const walls = rooms.flatMap((room) => wallRuns(room, rooms, 'walls', true))
   const items: Item[] = []
   const level = { id: 'import-preview', name: '', rooms, items }
   const result: PlacedOpenings = { items, skippedOpenings: 0, filteredOpenings: 0, openingDiagnostics: [] }
@@ -245,15 +245,15 @@ export function placeOpenings(plan: ReferencePlan, rooms: Room[], mask: ImageDat
       // A normal door needs the normal wall; narrower ones are there for shorter walls
       const minimumWall = type !== 'hinged' ? 2 * half : width >= 1 ? Math.max(2 * half, STANDARD_DOOR_WALL_MIN) : 2 * half + 0.02
       const along = horizontal ? p.x : p.z, across = horizontal ? p.z : p.x
-      const candidates = walls.filter(wall => wall.horizontal === horizontal && fitsWall(variant, wall) && wall.a1 - wall.a0 >= minimumWall).map(wall => {
+      const candidates = walls.filter((wall) => wall.horizontal === horizontal && fitsWall(variant, wall) && wall.a1 - wall.a0 >= minimumWall).map((wall) => {
         const u = Math.max(wall.a0 + half, Math.min(wall.a1 - half, along))
         const inward = wall.side === 'back' || wall.side === 'left' ? across - wall.line : wall.line - across
         return { wall, u, distance: Math.hypot(across - wall.line, along - u), shift: Math.abs(along - u), inward }
-      }).filter(c => (kind !== 2 || c.inward <= MAX_INWARD) && c.distance <= reach.wall && c.shift <= reach.along).sort((a, b) => a.distance - b.distance)
+      }).filter((c) => (kind !== 2 || c.inward <= MAX_INWARD) && c.distance <= reach.wall && c.shift <= reach.along).sort((a, b) => a.distance - b.distance)
       if (candidates.length) foundWall = true
 
       for (const { wall, u } of candidates) {
-        if (placed.some(q => q.horizontal === horizontal && Math.abs(q.line - wall.line) < 0.06 && Math.abs(q.u - u) < (q.width + width) / 2 + 0.08)) {
+        if (placed.some((q) => q.horizontal === horizontal && Math.abs(q.line - wall.line) < 0.06 && Math.abs(q.u - u) < (q.width + width) / 2 + 0.08)) {
           duplicate = true
           continue
         }
@@ -274,8 +274,8 @@ export function placeOpenings(plan: ReferencePlan, rooms: Room[], mask: ImageDat
           // Only tried first: where the door does not fit like that, it opens the other way
           if (toOpen) item.swing = toOpen.x * fx + toOpen.z * fz > 0 ? 'in' : 'out'
           // Together with the doors near it. Not with all of them: the number of combinations would explode.
-          const near = items.filter(other => isHinged(other) && Math.hypot(other.x - item.x, other.z - item.z) < SWING_REACH)
-          const fitted = fitDoorSwingCombination(rooms, items.filter(other => !near.includes(other)), [...near, item])
+          const near = items.filter((other) => isHinged(other) && Math.hypot(other.x - item.x, other.z - item.z) < SWING_REACH)
+          const fitted = fitDoorSwingCombination(rooms, items.filter((other) => !near.includes(other)), [...near, item])
           if (!fitted) continue
           near.forEach((other, i) => { other.swing = fitted[i].swing })
           item.swing = fitted[near.length].swing

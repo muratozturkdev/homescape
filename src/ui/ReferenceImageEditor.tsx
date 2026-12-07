@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, 
 import { Camera, Crop, Focus, Hand, RotateCcw, RotateCw, TrianglesCenterlineDashedVertical, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { formatNumber, msg, t } from '@/i18n'
 import { useFloorPlanEditor } from '@/model/floorPlanEditor'
+import { leaveWorkspace, setActiveWorkspace } from '@/model/floorPlanActive'
 import { applyImageAdjustment, canResetImage, isAdjusted, MAX_STRAIGHTEN, MIN_CROP, mirrored, NO_ADJUSTMENT, resetImage, START_CORNERS, straightenPhoto, turnCrop, turnedFrame, validCorners } from '@/model/floorPlanImage'
 import { useReferencePlan, type ImageAdjustment, type ReferencePlan } from '@/model/referencePlan'
 import { useNight } from '@/scene/useNight'
@@ -46,7 +47,7 @@ interface Props {
 export function ReferenceImageEditor({ planKey, plan, image }: Props) {
   const night = useNight()
   const surface = useSurfaceFocus<HTMLElement>()
-  const hasWork = useFloorPlanEditor(s => Boolean(s.sessions[planKey]?.rooms))
+  const hasWork = useFloorPlanEditor((s) => Boolean(s.sessions[planKey]?.rooms))
   // Kept with the plan, so looking at another step does not lose it
   const adjustment = plan.imageDraft ?? NO_ADJUSTMENT
   const { mirror, turns, angle, crop } = adjustment
@@ -68,10 +69,8 @@ export function ReferenceImageEditor({ planKey, plan, image }: Props) {
   const close = () => useReferencePlan.getState().update(planKey, { open: false })
 
   useEffect(() => {
-    useFloorPlanEditor.getState().setActiveWorkspace(planKey)
-    return () => {
-      if (useFloorPlanEditor.getState().activeWorkspace === planKey) useFloorPlanEditor.getState().setActiveWorkspace(null)
-    }
+    setActiveWorkspace(planKey)
+    return () => leaveWorkspace(planKey)
   }, [planKey])
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
@@ -119,14 +118,14 @@ export function ReferenceImageEditor({ planKey, plan, image }: Props) {
     <section ref={surface} tabIndex={-1} style={{ outline: 'none' }} data-image-editor data-night={night} className="pointer-events-auto fixed inset-x-0 bottom-0 top-16 z-[45] flex flex-col bg-ground text-ink lg:right-(--panel) lg:z-[26]" aria-label={t('Prepare the image')}>
       <header className="flex items-center gap-1 border-b border-line bg-card px-3 py-2">
         <strong className="mr-auto min-w-0 truncate px-1 text-sm">{t('Prepare the image')}</strong>
-        <button type="button" aria-pressed={panMode} title={`${t('Pan')} (Space)`} aria-label={t('Pan')} onClick={() => setPanMode(value => !value)} className={`grid h-10 w-10 place-items-center rounded-lg border ${panMode ? 'border-brand bg-brand-50 text-brand' : 'border-line bg-surface'}`}><Hand size={15} /></button>
+        <button type="button" aria-pressed={panMode} title={`${t('Pan')} (Space)`} aria-label={t('Pan')} onClick={() => setPanMode((value) => !value)} className={`grid h-10 w-10 place-items-center rounded-lg border ${panMode ? 'border-brand bg-brand-50 text-brand' : 'border-line bg-surface'}`}><Hand size={15} /></button>
         <button type="button" title={t('Fit to view')} aria-label={t('Fit to view')} onClick={fit} className={iconButton}><Focus size={15} /></button>
         <button type="button" title={t('Zoom out')} aria-label={t('Zoom out')} onClick={() => zoomCenter(1 / 1.25)} className={iconButton}><ZoomOut size={15} /></button>
         <button type="button" title={t('Zoom in')} aria-label={t('Zoom in')} onClick={() => zoomCenter(1.25)} className={iconButton}><ZoomIn size={15} /></button>
         <button type="button" title={`${t('Return to 3D')} (Esc)`} aria-label={t('Return to 3D')} onClick={close} className={iconButton}><X size={15} /></button>
       </header>
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div ref={viewport} {...handlers} onContextMenu={event => event.preventDefault()}
+        <div ref={viewport} {...handlers} onContextMenu={(event) => event.preventDefault()}
           className={`relative min-h-0 min-w-0 flex-1 touch-none overflow-hidden ${panning ? 'cursor-grabbing' : 'cursor-grab'}`}>
           {corners ? <PhotoCorners planKey={planKey} plan={plan} image={image} view={view} /> : <div className="absolute overflow-visible bg-white shadow-2xl" style={boardStyle}>
             <div className="absolute inset-0 overflow-hidden">
@@ -134,21 +133,21 @@ export function ReferenceImageEditor({ planKey, plan, image }: Props) {
                 style={{ width: imageWidth, height: imageWidth / plan.aspect, transform: `translate(-50%, -50%) rotate(${turns * 90 + angle}deg) scaleX(${mirror ? -1 : 1})` }} />
             </div>
             <svg ref={overlay} data-image-overlay viewBox={`0 0 ${BOARD_WIDTH} ${boardHeight}`} preserveAspectRatio="none" className={`absolute inset-0 h-full w-full overflow-visible ${panMode ? 'pointer-events-none' : ''}`}
-              onPointerMove={event => { if (drag) change({ crop: resized(crop, drag, normalizedPoint(event, event.currentTarget)) }) }}
+              onPointerMove={(event) => { if (drag) change({ crop: resized(crop, drag, normalizedPoint(event, event.currentTarget)) }) }}
               onPointerUp={() => setDrag(null)} onPointerCancel={() => setDrag(null)}>
               {/* Straight lines to compare the walls with */}
               {angle !== 0 && <g pointerEvents="none" stroke="#4f46e5" strokeOpacity={0.35} strokeWidth={px}>
-                {[1, 2, 3, 4, 5, 6, 7].map(i => <g key={i}>
+                {[1, 2, 3, 4, 5, 6, 7].map((i) => <g key={i}>
                   <line x1={BOARD_WIDTH * i / 8} y1={0} x2={BOARD_WIDTH * i / 8} y2={boardHeight} />
                   <line x1={0} y1={boardHeight * i / 8} x2={BOARD_WIDTH} y2={boardHeight * i / 8} />
                 </g>)}
               </g>}
               <path pointerEvents="none" fill="#0b1026" fillOpacity={0.5} fillRule="evenodd" d={`M0 0H${BOARD_WIDTH}V${boardHeight}H0ZM${box.x} ${box.y}h${box.w}v${box.h}h${-box.w}Z`} />
               <rect pointerEvents="none" x={box.x} y={box.y} width={box.w} height={box.h} fill="none" stroke="#4f46e5" strokeWidth={2 * px} />
-              {HANDLES.map(handle => {
+              {HANDLES.map((handle) => {
                 const cx = box.x + box.w * (handle.x + 1) / 2, cy = box.y + box.h * (handle.y + 1) / 2
                 return <g key={handle.id} role="button" tabIndex={0} data-crop-handle={handle.id} aria-label={t(handle.label)} style={{ cursor: handle.cursor }} className="[outline:none] focus-visible:[&>circle:last-child]:fill-indigo-600"
-                  onPointerDown={event => grab(event, handle)} onKeyDown={event => nudge(event, handle)}>
+                  onPointerDown={(event) => grab(event, handle)} onKeyDown={(event) => nudge(event, handle)}>
                   <circle cx={cx} cy={cy} r={20 * px} fill="transparent" />
                   <circle cx={cx} cy={cy} r={7 * px} fill="white" stroke="#4f46e5" strokeWidth={2.5 * px} />
                 </g>
@@ -181,7 +180,7 @@ export function ReferenceImageEditor({ planKey, plan, image }: Props) {
             <p className="text-ink-3">{t('Mirror the image if your home is laid out the other way around. Text is mirrored too, but measuring still works.')}</p>
             <label className="grid gap-1">
               <span className="flex justify-between font-semibold text-ink-2">{t('Straighten')}<span className="font-mono">{formatNumber(angle, 1, 1)}°</span></span>
-              <input data-image-angle type="range" min={-MAX_STRAIGHTEN} max={MAX_STRAIGHTEN} step={0.1} value={angle} onChange={event => change({ angle: Number(event.target.value) })} />
+              <input data-image-angle type="range" min={-MAX_STRAIGHTEN} max={MAX_STRAIGHTEN} step={0.1} value={angle} onChange={(event) => change({ angle: Number(event.target.value) })} />
             </label>
             {adjusted && <button type="button" onClick={() => change(NO_ADJUSTMENT)} className="min-h-10 rounded-lg border border-line px-2">{t('Discard these changes')}</button>}
             </>}

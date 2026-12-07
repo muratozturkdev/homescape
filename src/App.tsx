@@ -11,8 +11,7 @@ import type { Item } from '@/model/types'
 import { AlarmBanner } from '@/ui/AlarmBanner'
 import { generateLayout } from '@/model/generate'
 import { activeLevel, useLayout } from '@/model/layoutStore'
-import { floorPlanWorkspaceActive, useFloorPlanEditor } from '@/model/floorPlanEditor'
-import { useReferencePlan } from '@/model/referencePlan'
+import { floorPlanDebug, floorPlanWorkspaceActive, useFloorPlanActive } from '@/model/floorPlanActive'
 import { isApartment } from '@/model/apartment'
 import { usePlacement } from '@/model/placement'
 import { cameraApi, toggleRoof, useView } from '@/scene/camera'
@@ -438,7 +437,7 @@ export default function App() {
   const [welcome, setWelcome] = useState(() => !SITE && askStandalone())
   const [connectOpen, setConnectOpen] = useState(welcome)
   const mode = useLayout((s) => s.mode)
-  const floorPlanWorkspace = useFloorPlanEditor((s) => s.activeWorkspace !== null)
+  const floorPlanWorkspace = useFloorPlanActive((s) => s.workspace !== null)
   const dashboard = useView((s) => s.dashboard) && mode === 'view'
   const dash = usePresence(dashboard, 200)
   const fps = useView((s) => s.fps)
@@ -507,8 +506,9 @@ export default function App() {
       planView: (on) => useView.getState().setPlan(on),
       getState: () => ({ layout: useLayout.getState(), ha: { status: useHa.getState().status, entities: Object.keys(useHa.getState().entities).length } }),
       camera: () => cameraApi.debug(),
-      // Reference floor plans and their correction sessions, and whether the plan view is on (tests never import stores)
-      floorPlan: () => ({ plans: useReferencePlan.getState().plans, sessions: useFloorPlanEditor.getState().sessions, planView: useView.getState().plan }),
+      // Reference floor plans and their correction sessions, and whether the plan view is on (tests never import stores); the
+      // floor plan import sets it when it loads in edit mode (ui/ReferencePlanControls.tsx)
+      floorPlan: () => floorPlanDebug.get?.() ?? { plans: {}, sessions: {}, planView: useView.getState().plan },
       // Camera commands and framing (tests do not import the camera module: after HMR it would be a second copy)
       cameraPan: (x, z) => cameraApi.pan(x, z),
       framePose: (rooms, pad) => cameraApi.framePose(rooms, pad),

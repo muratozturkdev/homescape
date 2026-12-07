@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Point2 } from './floorPlanCoordinates'
+import { leaveWorkspace } from './floorPlanActive'
 import { DETECTION_PRESETS, type BoundaryEdit, type BoundaryTool, type DetectionOptions, type DetectionPreset, type DetectedRoom } from './floorPlanDetection'
 
 /** Scale of a reference image: its width in metres and its width to height ratio */
@@ -50,15 +51,9 @@ export interface FloorPlanEditorSession extends Omit<CorrectionSnapshot, 'rooms'
 
 interface FloorPlanEditorState {
   sessions: Record<string, FloorPlanEditorSession>
-  /**
-   * The session whose large 2D surface is on screen right now. The plan's own `open` flag survives switching floors and
-   * homes; this one is cleared when its panel unmounts, so the 3D editor never stays hidden behind nothing.
-   */
-  activeWorkspace: string | null
   /** A new undo step (`history` without `future`) ends what could be redone, so no change has to think of it */
   save: (key: string, session: Partial<FloorPlanEditorSession>) => void
   remove: (key: string) => void
-  setActiveWorkspace: (key: string | null) => void
 }
 
 export const createFloorPlanEditorSession = (): FloorPlanEditorSession => ({
@@ -90,28 +85,26 @@ export const createFloorPlanEditorSession = (): FloorPlanEditorSession => ({
 })
 
 /**
- * Editing sessions are intentionally memory-only, like reference images. They
- * survive switching panels and 2D/3D modes, but disappear on a page reload.
+ * Correction sessions by plan key (model/referencePlan.ts > referenceKey). They survive switching panels and 2D/3D modes;
+ * saved drafts (model/floorPlanDrafts.ts) bring them back after a reload. Whether a workspace is open is in floorPlanActive.ts.
  */
 export const useFloorPlanEditor = create<FloorPlanEditorState>((set) => ({
   sessions: {},
-  activeWorkspace: null,
-  save: (key, session) => set(state => ({
+  save: (key, session) => set((state) => ({
     sessions: {
       ...state.sessions,
       [key]: { ...(state.sessions[key] ?? createFloorPlanEditorSession()), ...(session.history && { future: [] }), ...session },
     },
   })),
-  remove: key => set(state => {
-    const sessions = { ...state.sessions }
-    delete sessions[key]
-    return { sessions, activeWorkspace: state.activeWorkspace === key ? null : state.activeWorkspace }
-  }),
-  setActiveWorkspace: key => set({ activeWorkspace: key }),
+  remove: (key) => {
+    leaveWorkspace(key)
+    set((state) => {
+      const sessions = { ...state.sessions }
+      delete sessions[key]
+      return { sessions }
+    })
+  },
 }))
-
-/** True while a 2D floor plan workspace covers the scene: global 3D shortcuts must stay off. */
-export const floorPlanWorkspaceActive = () => useFloorPlanEditor.getState().activeWorkspace !== null
 
 /**
  * Rescales the metric fields of detected rooms after the reference scale changed. Their regions are stored in normalized
@@ -121,7 +114,7 @@ export function rescaleDetectedRooms(rooms: DetectedRoom[], from: ReferenceScale
   const kx = to.width / from.width
   const kz = (to.width / to.aspect) / (from.width / from.aspect)
   if (!(kx > 0 && kz > 0 && Number.isFinite(kx * kz)) || (kx === 1 && kz === 1)) return rooms
-  return rooms.map(room => ({ ...room, widthM: room.widthM * kx, depthM: room.depthM * kz, area: room.area * kx * kz }))
+  return rooms.map((room) => ({ ...room, widthM: room.widthM * kx, depthM: room.depthM * kz, area: room.area * kx * kz }))
 }
 
 /**
@@ -130,7 +123,7 @@ export function rescaleDetectedRooms(rooms: DetectedRoom[], from: ReferenceScale
  */
 export function rescaleSession(session: FloorPlanEditorSession, from: ReferenceScale, to: ReferenceScale): Partial<FloorPlanEditorSession> {
   const k = to.width / from.width
-  const rescaleEdits = (edits: BoundaryEdit[]) => edits.map(edit => ({ ...edit, thicknessM: edit.thicknessM * k }))
+  const rescaleEdits = (edits: BoundaryEdit[]) => edits.map((edit) => ({ ...edit, thicknessM: edit.thicknessM * k }))
   const rescaleStep = (step: CorrectionSnapshot) => ({ ...step, rooms: rescaleDetectedRooms(step.rooms, from, to), excluded: rescaleDetectedRooms(step.excluded, from, to), edits: rescaleEdits(step.edits) })
   return {
     rooms: session.rooms && rescaleDetectedRooms(session.rooms, from, to),

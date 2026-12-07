@@ -130,7 +130,7 @@ export function drawSample(style, layout = 0) {
   g.font = '22px "Plus Jakarta Sans Variable", sans-serif'
   rooms.forEach(([x0, y0, x1, y1], i) => g.fillText(['Living', 'Kitchen', 'Bed', 'Bath', 'Hall', 'Office', 'Room'][i % 7], (x0 + x1) / 2 - 30, (y0 + y1) / 2))
   g.lineWidth = 1.5
-  const left = Math.min(...rooms.map(r => r[0])), right = Math.max(...rooms.map(r => r[2]))
+  const left = Math.min(...rooms.map((r) => r[0])), right = Math.max(...rooms.map((r) => r[2]))
   g.beginPath()
   g.moveTo(left, 70)
   g.lineTo(right, 70)

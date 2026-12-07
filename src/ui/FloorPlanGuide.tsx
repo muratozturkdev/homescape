@@ -16,8 +16,8 @@ const STEP_LABEL: Record<GuideStep, string> = {
 
 /** The four steps. Any step that can be opened can be gone back to; unfinished work in the others stays. */
 export function GuideSteps({ planKey }: { planKey: string }) {
-  const plan = useReferencePlan(s => s.plans[planKey])
-  const session = useFloorPlanEditor(s => s.sessions[planKey])
+  const plan = useReferencePlan((s) => s.plans[planKey])
+  const session = useFloorPlanEditor((s) => s.sessions[planKey])
   const empty = useFloorEmpty()
   if (!plan) return null
   const states = stepStates(plan, session, empty)

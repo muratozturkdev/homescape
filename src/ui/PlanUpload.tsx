@@ -19,7 +19,7 @@ export function PlanUpload({ upload }: { upload: PlanUploadState }) {
         disabled={upload.busy}
         aria-label={t('Upload reference image')}
         className="w-full cursor-pointer rounded-lg border border-line p-2 text-xs file:mr-3 file:min-h-9 file:cursor-pointer file:rounded-lg file:border-0 file:bg-brand file:px-4 file:font-medium file:text-white"
-        onChange={event => {
+        onChange={(event) => {
           const file = event.target.files?.[0]
           event.target.value = ''
           if (file) upload.choose(file)

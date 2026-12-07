@@ -11,7 +11,7 @@ const HISTORY = 12
 
 /** Same settings; a missing switch counts as off */
 export const sameOptions = (a: DetectionOptions, b: DetectionOptions) =>
-  [...new Set([...Object.keys(a), ...Object.keys(b)])].every(key => (a[key as keyof DetectionOptions] ?? false) === (b[key as keyof DetectionOptions] ?? false))
+  [...new Set([...Object.keys(a), ...Object.keys(b)])].every((key) => (a[key as keyof DetectionOptions] ?? false) === (b[key as keyof DetectionOptions] ?? false))
 
 /** The settings that describe the image, not the plan type: they stay when the type changes */
 export const imageOptions = ({ wallColor, wallHex }: DetectionOptions): Pick<DetectionOptions, 'wallColor' | 'wallHex'> => ({ ...(wallColor && { wallColor }), ...(wallHex && { wallHex }) })
@@ -75,7 +75,7 @@ export function withDetection(s: FloorPlanEditorSession, result: DetectionResult
     activeOptions: used.options,
     detectedScale: used.scale,
     skipped: result.skippedAt ?? [],
-    selectedRoom: carried.rooms.some(room => room.id === s.selectedRoom) ? s.selectedRoom : null,
+    selectedRoom: carried.rooms.some((room) => room.id === s.selectedRoom) ? s.selectedRoom : null,
   }
 }
 
@@ -127,9 +127,9 @@ export function reviewTasks(session: FloorPlanEditorSession, preview: FloorPlanI
   const roomTask = (code: 'unclear' | 'unnamed') => (room: (typeof rooms)[number]): ReviewTask =>
     ({ id: `${code}:${room.id}`, code, room: room.id, area: { x: room.x, y: room.y, width: room.width, height: room.height } })
   return [
-    ...rooms.filter(room => room.unclear).map(roomTask('unclear')),
+    ...rooms.filter((room) => room.unclear).map(roomTask('unclear')),
     ...(preview?.openingDiagnostics ?? []).flatMap((entry, i): ReviewTask[] => entry.reason === 'accepted' ? [] : [{ id: `opening:${i}`, code: 'opening', entry, area: around(entry.imageX, entry.imageY) }]),
     ...session.skipped.map((point, i): ReviewTask => ({ id: `skipped:${i}`, code: 'skipped', area: around(point.x, point.y) })),
-    ...rooms.filter(room => !room.name && !room.unclear).map(roomTask('unnamed')),
+    ...rooms.filter((room) => !room.name && !room.unclear).map(roomTask('unnamed')),
   ]
 }

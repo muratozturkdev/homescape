@@ -44,7 +44,7 @@ export function LengthField({ value, label, hideLabel = false, id, min = 0, max 
 
   return (
     <div className="grid min-w-0 gap-1">
-      <label htmlFor={fieldId} className={hideLabel ? 'sr-only' : 'text-[12px] font-semibold text-ink-2'}>{label}</label>
+      <label htmlFor={fieldId} className={hideLabel ? 'sr-only' : 'text-[11px] text-ink-3'}>{label}</label>
       <input
         id={fieldId}
         type="text"
@@ -54,23 +54,22 @@ export function LengthField({ value, label, hideLabel = false, id, min = 0, max 
         placeholder={formatLength(3.81, units)}
         aria-invalid={invalid}
         aria-describedby={`${fieldId}-hint`}
-        className={`w-full min-w-0 rounded-lg border bg-surface px-3 py-2 text-sm ${invalid ? 'border-red-500' : 'border-line'}`}
-        onChange={event => {
+        className={`w-full min-w-0 rounded-xl border bg-surface px-3 py-2 font-mono text-[13px] tabular-nums outline-none focus:border-brand ${invalid ? 'border-red-500' : 'border-line'}`}
+        onChange={(event) => {
           const text = event.target.value
-          setDraft(previous => ({ text, from: previous ? previous.from : value }))
+          setDraft((previous) => ({ text, from: previous ? previous.from : value }))
           setLeft(false)
           const metres = read(text)
           onLive?.(fits(metres) ? metres : null)
         }}
         onBlur={commit}
-        onKeyDown={event => {
+        onKeyDown={(event) => {
           if (event.key === 'Enter') {
             // Leaving the field commits it, and hands Ctrl/Cmd+Z back to the plan; a refused length stays to be corrected
             const metres = draft && read(draft.text)
             if (onCommit && (!draft || fits(metres))) event.currentTarget.blur()
             else commit()
-          }
-          else if (event.key === 'Escape' && draft) {
+          } else if (event.key === 'Escape' && draft) {
             onLive?.(draft.from)
             setDraft(null)
           }
@@ -95,11 +94,11 @@ const CHOICE_LABEL: Record<UnitChoice, string> = {
 }
 
 export function UnitPicker() {
-  const choice = useUnitSettings(s => s.choice)
-  const setChoice = useUnitSettings(s => s.setChoice)
+  const choice = useUnitSettings((s) => s.choice)
+  const setChoice = useUnitSettings((s) => s.setChoice)
   return (
     <div role="group" aria-label={t('Units')} className="flex gap-1 rounded-lg border border-line bg-surface p-1">
-      {(Object.keys(CHOICE_LABEL) as UnitChoice[]).map(value => (
+      {(Object.keys(CHOICE_LABEL) as UnitChoice[]).map((value) => (
         <button key={value} type="button" data-unit-choice={value} aria-pressed={choice === value} title={t(CHOICE_LABEL[value])} onClick={() => setChoice(value)}
           className={`min-h-9 min-w-0 flex-1 truncate rounded px-2 text-xs ${choice === value ? 'bg-brand text-white' : 'text-ink-2'}`}>
           {t(CHOICE_LABEL[value])}

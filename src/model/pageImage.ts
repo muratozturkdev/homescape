@@ -13,13 +13,13 @@ export const pageScale = (width: number, height: number) => Math.min(MAX_SOURCE_
 function isBlank(canvas: HTMLCanvasElement): boolean {
   const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
   const pixels = new Uint32Array(data.buffer)
-  return pixels.every(pixel => pixel === pixels[0])
+  return pixels.every((pixel) => pixel === pixels[0])
 }
 
 /** The drawn page as a file; `blank` is the message for a page with nothing on it */
 export async function pageFile(canvas: HTMLCanvasElement, name: string, blank: string): Promise<File> {
   if (isBlank(canvas)) throw new UserError(blank)
-  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
   if (!blob) throw new Error('encoding failed')
   return new File([blob], name, { type: 'image/png' })
 }

@@ -69,7 +69,7 @@ function runsAlongWall({ width, height, metersPerPixel, structural }: DetectedPi
   const gap = Math.max(2, Math.round(WALL_GAP / metersPerPixel))
   const across = x1 - x0 < y1 - y0
   const from = across ? y0 : x0, to = across ? y1 : x1
-  return ([-1, 1] as const).some(direction => {
+  return ([-1, 1] as const).some((direction) => {
     let covered = 0
     for (let along = from; along <= to; along++) {
       let run = 0
@@ -93,7 +93,7 @@ function findRegions({ width, height, barrier }: DetectedPixels): Regions {
   for (let start = 0; start < total; start++) {
     if (barrier[start] || labels[start]) continue
     const label = regions.area.length
-    const { cells, edge, x0, y0, x1, y1 } = flood(start, index => {
+    const { cells, edge, x0, y0, x1, y1 } = flood(start, (index) => {
       if (barrier[index] || labels[index]) return false
       labels[index] = label
       return true
@@ -273,7 +273,7 @@ export function absorbLeftovers(pixels: DetectedPixels, isRoom: (area: number, w
   const leftovers = regions.area.flatMap((area, label) => label > 0 && !room[label] && !regions.outside[label] && area * metersPerPixel ** 2 >= MIN_LEFTOVER ? [label] : [])
   if (!leftovers.length) return
 
-  const cellsOf = new Map<number, number[]>(leftovers.map(label => [label, []]))
+  const cellsOf = new Map<number, number[]>(leftovers.map((label) => [label, []]))
   for (let index = 0; index < total; index++) cellsOf.get(labels[index])?.push(index)
   const around = (index: number) => {
     const x = index % width
@@ -305,15 +305,15 @@ export function absorbLeftovers(pixels: DetectedPixels, isRoom: (area: number, w
   for (const label of leftovers.sort((a, b) => regions.area[b] - regions.area[a])) {
     const cells = cellsOf.get(label)!
     if (labels[cells[0]] !== label) continue
-    const outline = cells.filter(index => around(index).some(neighbor => neighbor < 0 || labels[neighbor] !== label))
+    const outline = cells.filter((index) => around(index).some((neighbor) => neighbor < 0 || labels[neighbor] !== label))
     const own = reach(outline)
     let best: { label: number; contact: number; between: number[] } | null = null
     for (const candidate of own.met) {
       if (!room[candidate]) continue
       // Distances from the candidate, only inside what the leftover reached
       const steps = new Map<number, number>()
-      let front = [...own.steps.keys()].filter(index => around(index).some(neighbor => neighbor >= 0 && labels[neighbor] === candidate))
-      front.forEach(index => steps.set(index, 1))
+      let front = [...own.steps.keys()].filter((index) => around(index).some((neighbor) => neighbor >= 0 && labels[neighbor] === candidate))
+      front.forEach((index) => steps.set(index, 1))
       for (let step = 2; step <= depth && front.length; step++) {
         const next: number[] = []
         for (const index of front) {
@@ -327,11 +327,11 @@ export function absorbLeftovers(pixels: DetectedPixels, isRoom: (area: number, w
         front = next
       }
       const between = [...steps].flatMap(([index, step]) => step + own.steps.get(index)! <= depth + 1 ? [index] : [])
-      const contact = between.filter(index => own.steps.get(index) === 1).length
+      const contact = between.filter((index) => own.steps.get(index) === 1).length
       if (contact > (best?.contact ?? 0)) best = { label: candidate, contact, between }
     }
     if (!best || best.contact * metersPerPixel < MIN_CONTACT || best.contact < outline.length * MIN_CONTACT_SHARE) continue
-    const behindDoor = best.between.filter(index => doorways[index]).length > best.between.filter(index => windows[index] || repairs[index]).length
+    const behindDoor = best.between.filter((index) => doorways[index]).length > best.between.filter((index) => windows[index] || repairs[index]).length
     if (behindDoor && regions.area[label] * metersPerPixel ** 2 >= OWN_ROOM) continue
     for (const index of best.between) {
       barrier[index] = windows[index] = doorways[index] = repairs[index] = 0
@@ -419,11 +419,11 @@ export function trimOpenings(pixels: DetectedPixels): void {
         if (slice) slice.push(index)
         else slices.set(along, [index])
       }
-      const thickest = Math.max(...[...slices.values()].map(slice => slice.length))
+      const thickest = Math.max(...[...slices.values()].map((slice) => slice.length))
       const step = across ? 1 : width
       for (const slice of slices.values()) {
         if (slice.length > thickest / 2) continue
-        const beside = ([-1, 1] as const).some(direction => {
+        const beside = ([-1, 1] as const).some((direction) => {
           let index = (direction < 0 ? Math.min(...slice) : Math.max(...slice)) + direction * step
           if (!structural[index]) index += direction * step
           for (let i = 0; i < depth; i++, index += direction * step) if (!structural[index]) return false

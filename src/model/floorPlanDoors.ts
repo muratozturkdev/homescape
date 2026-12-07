@@ -104,7 +104,7 @@ function findGaps({ width, height, metersPerPixel, structural, windows, repairs,
           // An erased place stays open
           for (let q = from; q <= to && free && manual; q++) free = !manual[at(line, q)]
           if (free) {
-            const before = open.findIndex(gap => {
+            const before = open.findIndex((gap) => {
               const [, lastFrom, lastTo] = gap.lines[gap.lines.length - 1]
               return Math.abs(lastFrom - from) <= ragged && Math.abs(lastTo - to) <= ragged
             })
@@ -225,7 +225,7 @@ function ajarMatcher(ink: Uint8Array, width: number, height: number, slack: numb
           for (let at = 8; at <= degrees - 8; at += STEP) {
             const x = Math.cos((at * Math.PI) / 180), y = Math.sin((at * Math.PI) / 180)
             count++
-            if ([reach, reach - 1, reach + 1].some(r => inkAt(hinge + direction * x * r, line + side * y * r))) hits++
+            if ([reach, reach - 1, reach + 1].some((r) => inkAt(hinge + direction * x * r, line + side * y * r))) hits++
           }
           if (hits / count >= AJAR.arc) best = Math.max(best, leaf + hits / count)
         }
@@ -254,7 +254,7 @@ export function closeDoors(pixels: DetectedPixels, { gray, body }: DoorImage): U
   const match = symbolMatcher(ink, width, height, slack + radius, slack)
 
   for (const { lines, across } of gaps) {
-    const from = middle(lines.map(line => line[1])), to = middle(lines.map(line => line[2]))
+    const from = middle(lines.map((line) => line[1])), to = middle(lines.map((line) => line[2]))
     const first = lines[0][0], last = lines[lines.length - 1][0]
     /** Whether a leaf with about this length hangs at one end of the gap and opens to one side */
     const swings = (hinge: number, direction: 1 | -1, side: 1 | -1, size: number) =>
@@ -269,14 +269,14 @@ export function closeDoors(pixels: DetectedPixels, { gray, body }: DoorImage): U
       for (let count = 0; inside(p) && body[at(line, p)] && !structural[at(line, p)] && count < longest; count++) p += step
       return inside(p) && structural[at(line, p)] === 1
     }
-    const share = (end: 1 | 2, step: 1 | -1) => lines.filter(entry => leadsToWall(entry[0], entry[end] + step, step)).length / lines.length
+    const share = (end: 1 | 2, step: 1 | -1) => lines.filter((entry) => leadsToWall(entry[0], entry[end] + step, step)).length / lines.length
     if (share(1, -1) < IN_WALL || share(2, 1) < IN_WALL) continue
 
     const size = to - from + 1, sizeM = size * metersPerPixel
     const sides = [1, -1] as const
-    const single = sizeM >= SINGLE.min && sizeM <= SINGLE.max && sides.some(side => swings(from, 1, side, size) || swings(to, -1, side, size))
+    const single = sizeM >= SINGLE.min && sizeM <= SINGLE.max && sides.some((side) => swings(from, 1, side, size) || swings(to, -1, side, size))
     const half = Math.round(size / 2)
-    const double = !single && sizeM >= DOUBLE.min && sizeM <= DOUBLE.max && sides.some(side => swings(from, 1, side, half) && swings(to, -1, side, half))
+    const double = !single && sizeM >= DOUBLE.min && sizeM <= DOUBLE.max && sides.some((side) => swings(from, 1, side, half) && swings(to, -1, side, half))
     if (!single && !double) continue
 
     for (const [line, start, end] of lines) {
@@ -346,7 +346,7 @@ export function doorSymbolReader({ pixels, width, height, widthM }: DetectionInp
       }
       if (lengthM < DOUBLE.min) return null
       const half = Math.round(length / 2)
-      const [plus, minus] = ([1, -1] as const).map(side => Math.min(score(open, 'low', side, half), score(open, 'high', side, half)))
+      const [plus, minus] = ([1, -1] as const).map((side) => Math.min(score(open, 'low', side, half), score(open, 'high', side, half)))
       return Math.abs(plus - minus) >= CLEAR ? { hinge: null, side: plus > minus ? 1 : -1 } : null
     },
   }

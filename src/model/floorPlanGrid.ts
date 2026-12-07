@@ -95,10 +95,10 @@ function sharedLines(grid: RoomGrid, horizontal: boolean, { wall, apart }: typeo
       if (before !== after) votes[p] += cross * (before && after ? 2 : 1)
     }
   }
-  const candidates = Array.from({ length: length - 1 }, (_, i) => i + 1).filter(p => votes[p] >= wall).sort((a, b) => votes[b] - votes[a])
+  const candidates = Array.from({ length: length - 1 }, (_, i) => i + 1).filter((p) => votes[p] >= wall).sort((a, b) => votes[b] - votes[a])
   const tolerance = Math.max(1, Math.floor(apart / step))
   const picked = [0, length]
-  for (const p of candidates) if (picked.every(other => Math.abs(p - other) > tolerance)) picked.push(p)
+  for (const p of candidates) if (picked.every((other) => Math.abs(p - other) > tolerance)) picked.push(p)
   return picked.sort((a, b) => a - b)
 }
 
@@ -145,7 +145,7 @@ function withoutRecesses(grid: RoomGrid): Int32Array {
           for (let i = start; i < end; i++) if (cells[at(i, row)] !== value) return false
           return true
         }
-        const closed = [-1, 1].some(side => {
+        const closed = [-1, 1].some((side) => {
           let depth = 0, row = q
           while (depth * cross <= MAX_RECESS.depth && row >= 0 && row < count && allAre(row, id)) {
             depth++
@@ -169,7 +169,7 @@ function simplify(grid: RoomGrid, rooms: number): void {
     for (let i = 0; i < values.length; i++) {
       const id = values[i]
       area[id]++
-      const piece = id ? flood(i, next => {
+      const piece = id ? flood(i, (next) => {
         if (seen[next] || values[next] !== id) return false
         seen[next] = 1
         return true

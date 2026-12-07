@@ -204,7 +204,7 @@ function sealAt({ width, height, barrier }: Grid, clear: Float32Array, center: n
   if (to < 0) return null
   const tx = (to % width) - cx, ty = Math.floor(to / width) - cy
   // Both ends are barriers already
-  return { from, to, length: Math.max(1, Math.hypot(tx - fx, ty - fy) - 1), cells: lineCells(width, from, to).filter(index => !barrier[index]) }
+  return { from, to, length: Math.max(1, Math.hypot(tx - fx, ty - fy) - 1), cells: lineCells(width, from, to).filter((index) => !barrier[index]) }
 }
 
 interface Region {
@@ -266,9 +266,9 @@ export function explainArea(mask: GapMask, widthM: number, point: Point2, rooms:
   const px = cell(point.x, mask.width), py = cell(point.y, mask.height)
   // The middle of the pixel: a point between two rows of a region could miss both by rounding
   const middle = { x: (px + 0.5) / mask.width, y: (py + 0.5) / mask.height }
-  const room = rooms.find(entry => contains(entry.regionPath, middle))
+  const room = rooms.find((entry) => contains(entry.regionPath, middle))
   if (room) return { kind: 'room', room: room.id }
-  const index = excluded.findIndex(entry => contains(entry.regionPath, middle))
+  const index = excluded.findIndex((entry) => contains(entry.regionPath, middle))
   if (index >= 0) return { kind: 'excluded', index }
 
   const grid: Grid = { width: mask.width + 2, height: mask.height + 2, barrier: new Uint8Array((mask.width + 2) * (mask.height + 2)) }
@@ -301,7 +301,7 @@ export function explainArea(mask: GapMask, widthM: number, point: Point2, rooms:
     const from = climb(grid, clear, start)
     const way = widestWayOut(grid, clear, from)
     if (!way) return { kind: 'outside' }
-    const levels = way.map(index => Math.round(clear[index] * LEVELS))
+    const levels = way.map((index) => Math.round(clear[index] * LEVELS))
     const narrowest = levels.reduce((a, b) => Math.min(a, b))
     // It only gets wider on the way out: nothing surrounds this place
     if (narrowest >= levels[0]) return { kind: 'outside' }
@@ -341,7 +341,7 @@ export function explainArea(mask: GapMask, widthM: number, point: Point2, rooms:
   }
   return {
     kind: 'open',
-    gaps: seals.map(seal => ({ from: normalized(seal.from), to: normalized(seal.to), widthM: seal.length * meters })),
+    gaps: seals.map((seal) => ({ from: normalized(seal.from), to: normalized(seal.to), widthM: seal.length * meters })),
     area: areaOf(region),
     path: regionPath(grid, region.cells),
   }

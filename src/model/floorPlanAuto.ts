@@ -59,7 +59,7 @@ export function measureDetection({ rooms, mask, width, height, skippedAt, closet
   const wall = (i: number) => mask[i * 4 + 3] > 0
   const wallAt = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height && wall(y * width + x)
   /** Size of the area around a cell, of walls or of everything else */
-  const flood = (start: number, walls: boolean) => search(start, i => {
+  const flood = (start: number, walls: boolean) => search(start, (i) => {
     if (seen[i] || wall(i) !== walls) return false
     seen[i] = 1
     return true
@@ -125,9 +125,9 @@ export function measureDetection({ rooms, mask, width, height, skippedAt, closet
     continuity: walls ? connected / walls : 0,
     blocks: walls ? solid / walls : 0,
     fill: roomArea ? rooms.reduce((sum, room) => sum + room.area * Math.min(1, room.confidence), 0) / roomArea : 0,
-    noise: regions ? (skippedAt.length - closets + rooms.filter(room => room.area < TINY_ROOM).length) / regions : 1,
-    framed: rooms.some(room => rooms.length > 1 && rooms.every(other => other === room || surrounds(room, other))),
-    access: rooms.length ? rooms.filter(room => hasDoor(room)).length / rooms.length : 0,
+    noise: regions ? (skippedAt.length - closets + rooms.filter((room) => room.area < TINY_ROOM).length) / regions : 1,
+    framed: rooms.some((room) => rooms.length > 1 && rooms.every((other) => other === room || surrounds(room, other))),
+    access: rooms.length ? rooms.filter((room) => hasDoor(room)).length / rooms.length : 0,
   }
 }
 
@@ -161,8 +161,8 @@ export interface RankedDetection {
 export function sameResult(a: Pick<PixelDetection, 'rooms'>, b: Pick<PixelDetection, 'rooms'>): boolean {
   if (a.rooms.length !== b.rooms.length) return false
   const left = [...b.rooms]
-  return a.rooms.every(room => {
-    const index = left.findIndex(other => Math.abs(other.labelX - room.labelX) < 0.05 && Math.abs(other.labelY - room.labelY) < 0.05 && Math.abs(other.area / room.area - 1) < 0.15)
+  return a.rooms.every((room) => {
+    const index = left.findIndex((other) => Math.abs(other.labelX - room.labelX) < 0.05 && Math.abs(other.labelY - room.labelY) < 0.05 && Math.abs(other.area / room.area - 1) < 0.15)
     if (index < 0) return false
     left.splice(index, 1)
     return true
@@ -171,17 +171,17 @@ export function sameResult(a: Pick<PixelDetection, 'rooms'>, b: Pick<PixelDetect
 
 /** The best results that differ from each other, best first; empty when no type found a room */
 export function rankDetections(tried: { preset: DetectionPreset; result: PixelDetection; measures: DetectionMeasures }[]): RankedDetection[] {
-  const found = tried.filter(entry => entry.measures.rooms > 0)
-  const reference = Math.max(0, ...found.filter(entry => !entry.measures.framed).map(entry => entry.measures.enclosed))
-    || Math.max(0, ...found.map(entry => entry.measures.enclosed))
+  const found = tried.filter((entry) => entry.measures.rooms > 0)
+  const reference = Math.max(0, ...found.filter((entry) => !entry.measures.framed).map((entry) => entry.measures.enclosed))
+    || Math.max(0, ...found.map((entry) => entry.measures.enclosed))
   const ranked = found
     .map(({ preset, result, measures }) => ({
       preset,
       result,
-      score: scoreDetection(measures, reference) - (DETECTION_PRESETS[preset].outlinedWalls ? FILLED_HANDICAP : 0) + AGREEMENT * found.filter(other => other.result !== result && sameResult(other.result, result)).length,
+      score: scoreDetection(measures, reference) - (DETECTION_PRESETS[preset].outlinedWalls ? FILLED_HANDICAP : 0) + AGREEMENT * found.filter((other) => other.result !== result && sameResult(other.result, result)).length,
     }))
     .sort((a, b) => b.score - a.score)
   const choices: RankedDetection[] = []
-  for (const entry of ranked) if (choices.length < MAX_CHOICES && entry.score >= ranked[0].score * MIN_SHARE_OF_BEST && !choices.some(choice => sameResult(choice.result, entry.result))) choices.push(entry)
+  for (const entry of ranked) if (choices.length < MAX_CHOICES && entry.score >= ranked[0].score * MIN_SHARE_OF_BEST && !choices.some((choice) => sameResult(choice.result, entry.result))) choices.push(entry)
   return choices
 }

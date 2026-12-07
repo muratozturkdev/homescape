@@ -26,11 +26,11 @@ export function drawRandomPlan(seed) {
     mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61)) ^ mixed
     return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296
   }
-  const drawing = target => target.getContext('2d', { willReadFrequently: true })
+  const drawing = (target) => target.getContext('2d', { willReadFrequently: true })
   const between = (min, max) => min + random() * (max - min)
-  const chance = share => random() < share
-  const pick = list => list[Math.floor(random() * list.length)]
-  const shuffled = list => {
+  const chance = (share) => random() < share
+  const pick = (list) => list[Math.floor(random() * list.length)]
+  const shuffled = (list) => {
     const result = [...list]
     for (let i = result.length - 1; i > 0; i--) {
       const other = Math.floor(random() * (i + 1))
@@ -133,7 +133,7 @@ export function drawRandomPlan(seed) {
     }
   } while (!sound(plan))
   const numbers = new Map([...new Set(plan.cells)].filter(Boolean).map((room, index) => [room, index + 1]))
-  plan.cells = plan.cells.map(value => numbers.get(value) ?? 0)
+  plan.cells = plan.cells.map((value) => numbers.get(value) ?? 0)
   const rooms = numbers.size
   const walls = wallsOf(plan)
 
@@ -164,7 +164,7 @@ export function drawRandomPlan(seed) {
   let g = drawing(canvas)
   g.fillStyle = back
   g.fillRect(0, 0, canvas.width, canvas.height)
-  const X = x => (x * CELL + margin) * px
+  const X = (x) => (x * CELL + margin) * px
   const rect = (x, y, w, h) => g.fillRect(x, y, w, h)
 
   const floorColors = ['#f5dcb0', '#bcdff0', '#cbe8bd', '#f2c9d8', '#e0d5f0', '#faeaa8', '#d8e0e6', '#ffd9c7']
@@ -178,7 +178,7 @@ export function drawRandomPlan(seed) {
       rect(X(x), X(z), CELL * px + 1, CELL * px + 1)
     }
   }
-  const floorAt = room => (look.floors && room ? floorColors[room % floorColors.length] : look.wood && room ? 'hsl(32, 38%, 68%)' : back)
+  const floorAt = (room) => (look.floors && room ? floorColors[room % floorColors.length] : look.wood && room ? 'hsl(32, 38%, 68%)' : back)
 
   // ---- Walls
 
@@ -187,7 +187,7 @@ export function drawRandomPlan(seed) {
     const t = thick(wall) * px, start = X(from) - grow, length = (to - from) * CELL * px + 2 * grow
     return wall.along ? [start, X(wall.line) - t / 2, length, t] : [X(wall.line) - t / 2, start, t, length]
   }
-  const boxes = walls.map(wall => boxOf(wall, wall.from, wall.to, (Math.max(thick(wall), inner) * px) / 2))
+  const boxes = walls.map((wall) => boxOf(wall, wall.from, wall.to, (Math.max(thick(wall), inner) * px) / 2))
   if (look.hatch || look.outline) {
     g.save()
     g.beginPath()
@@ -239,7 +239,7 @@ export function drawRandomPlan(seed) {
 
   // ---- Doors and windows
 
-  const taken = new Map(walls.map(wall => [wall, []]))
+  const taken = new Map(walls.map((wall) => [wall, []]))
   const centerOf = (wall, at) => {
     const u = X(at), v = X(wall.line)
     return wall.along ? [u / canvas.width, v / canvas.height] : [v / canvas.width, u / canvas.height]
@@ -329,7 +329,7 @@ export function drawRandomPlan(seed) {
   for (const wall of inside) if (wall.to - wall.from > 35 && chance(0.08)) addDoor(wall, 0.85)
   const outside = walls.filter(({ a, b }) => !a || !b)
   // The entrance
-  shuffled(outside).some(wall => addDoor(wall, pick([0.9, 1, 1.1])))
+  shuffled(outside).some((wall) => addDoor(wall, pick([0.9, 1, 1.1])))
   for (const wall of outside) {
     if (!chance(0.75)) continue
     const width = between(0.7, Math.min(2.4, Math.max(0.8, (wall.to - wall.from) * CELL * 0.5)))
@@ -362,7 +362,7 @@ export function drawRandomPlan(seed) {
     const placed = []
     const apart = (x, z, w, d) => placed.every(([px0, pz0, pw, pd]) => x >= px0 + pw + 2 || px0 >= x + w + 2 || z >= pz0 + pd + 2 || pz0 >= z + d + 2)
     // The name comes first: in the room, clear of its walls and doors
-    const open = labels ? own.filter(index => free(index % plan.nx - 4, Math.floor(index / plan.nx) - 1, 8, 3)) : []
+    const open = labels ? own.filter((index) => free(index % plan.nx - 4, Math.floor(index / plan.nx) - 1, 8, 3)) : []
     if (open.length) {
       const middle = open[Math.floor(open.length / 2)]
       const x = middle % plan.nx, z = Math.floor(middle / plan.nx)
@@ -449,7 +449,7 @@ export function scorePlan(truth, regions, items, widthM, aspect) {
   const rows = labels.length / size
   const areas = new Float64Array(truth.rooms + 1)
   for (const label of labels) areas[label]++
-  const shares = regions.map(runs => {
+  const shares = regions.map((runs) => {
     const shared = new Map()
     let area = 0
     for (const [x, y, w, h] of runs) {
@@ -480,7 +480,7 @@ export function scorePlan(truth, regions, items, widthM, aspect) {
     const open = [...answers]
     let right = 0, wrong = 0
     const swing = { of: 0, hinge: 0, side: 0, both: 0 }
-    for (const item of items.filter(entry => entry.kind === kind)) {
+    for (const item of items.filter((entry) => entry.kind === kind)) {
       const distance = ([x, y]) => Math.hypot((x - item.x) * widthM, (y - item.y) * depthM)
       const index = open.reduce((best, answer, i) => (distance(answer) < 0.6 && (best < 0 || distance(answer) < distance(open[best])) ? i : best), -1)
       if (index >= 0) {
@@ -495,7 +495,7 @@ export function scorePlan(truth, regions, items, widthM, aspect) {
         }
         open.splice(index, 1)
         right++
-      } else if (!others.some(answer => distance(answer) < 0.6)) wrong++
+      } else if (!others.some((answer) => distance(answer) < 0.6)) wrong++
     }
     return { right, wrong, of: answers.length, ...(kind === 'door' ? { swing } : {}) }
   }
@@ -522,6 +522,6 @@ export function markedPlan({ size: [width, height], rooms, doors, windows, eithe
     const { data } = g.getImageData(0, 0, canvas.width, canvas.height)
     for (let i = 0; i < labels.length; i++) if (data[i * 4 + 3] > 127) labels[i] = index + 1
   })
-  const normalized = list => list.map(([x, y]) => [x / width, y / height])
+  const normalized = (list) => list.map(([x, y]) => [x / width, y / height])
   return { rooms: rooms.length, labels, size, doors: normalized(doors), windows: normalized(windows), either: normalized(either) }
 }

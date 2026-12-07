@@ -32,8 +32,8 @@ export function SaveProject({ planKey }: { planKey: string }) {
 
 /** Whether this floor's plan is saved in this browser, and what to do when it is not */
 export function DraftStatusLine({ planKey }: { planKey: string }) {
-  const status = useDraftStatus(s => s.status[planKey])
-  const hasPlan = useReferencePlan(s => Boolean(s.plans[planKey]))
+  const status = useDraftStatus((s) => s.status[planKey])
+  const hasPlan = useReferencePlan((s) => Boolean(s.plans[planKey]))
   useEffect(() => loadDraft(planKey), [planKey])
 
   if (!status || status === 'ready' || (!hasPlan && (status === 'saving' || status === 'saved'))) return null
@@ -66,7 +66,7 @@ export function DraftStatusLine({ planKey }: { planKey: string }) {
 
 /** Where drafts are, and that the browser may delete them unless it promised not to */
 export function DraftStorageNote() {
-  const persistent = useDraftStorage(s => s.persistent)
+  const persistent = useDraftStorage((s) => s.persistent)
   useEffect(() => { void checkPersistence() }, [])
   return (
     <p data-draft-persistent={String(persistent)} className="text-[11px] text-ink-3">
@@ -79,23 +79,27 @@ export function DraftStorageNote() {
 /** Drafts of removed floors, removed floor plans and kept copies; only looked up when opened */
 export function OtherDrafts({ planKey, canOpen }: { planKey: string; canOpen: boolean }) {
   // Not homesOf: it can return a new array every time, which a store selector must not do
-  const homes = useLayout(s => s.homes)
+  const homes = useLayout((s) => s.homes)
   const homeId = useLayout(activeHomeId)
-  const layout = useLayout(s => s.layout)
-  const status = useDraftStatus(s => s.status[planKey])
+  const layout = useLayout((s) => s.layout)
+  // Saving and saved alternate after every correction; only a change beyond that (a draft loaded, kept or removed) can
+  // change the list, which reads every stored draft
+  const status = useDraftStatus((s) => (s.status[planKey] === 'saving' ? 'saved' : s.status[planKey]))
   const [drafts, setDrafts] = useState<OtherDraft[]>([])
   const [armed, setArmed] = useState('')
   const [failed, setFailed] = useState('')
   const [version, setVersion] = useState(0)
-  const floors = useMemo(() => new Set([
-    ...(homes ?? []).flatMap(home => home.id === homeId ? [] : (home.layout?.levels ?? []).map(level => referenceKey(home.id, level.id))),
-    ...(layout?.levels ?? []).map(level => referenceKey(homeId, level.id)),
+  // The floors of every home as one text: the layout is a new object after every edit, its floors rarely change
+  const floorKeys = [
+    ...(homes ?? []).flatMap((home) => (home.id === homeId ? [] : (home.layout?.levels ?? []).map((level) => referenceKey(home.id, level.id)))),
+    ...(layout?.levels ?? []).map((level) => referenceKey(homeId, level.id)),
     planKey,
-  ]), [homes, homeId, layout, planKey])
+  ].join('\n')
+  const floors = useMemo(() => new Set(floorKeys.split('\n')), [floorKeys])
 
   useEffect(() => {
     let cancelled = false
-    otherDrafts(floors).then(found => { if (!cancelled) setDrafts(found) }, () => {})
+    otherDrafts(floors).then((found) => { if (!cancelled) setDrafts(found) }, () => {})
     return () => { cancelled = true }
   }, [floors, status, version])
 
@@ -103,13 +107,13 @@ export function OtherDrafts({ planKey, canOpen }: { planKey: string; canOpen: bo
   const act = (work: Promise<unknown>) => {
     setFailed('')
     setArmed('')
-    work.catch((error: unknown) => setFailed(errorText(error, t('This draft could not be opened or deleted. Try again.')))).finally(() => setVersion(v => v + 1))
+    work.catch((error: unknown) => setFailed(errorText(error, t('This draft could not be opened or deleted. Try again.')))).finally(() => setVersion((v) => v + 1))
   }
   return (
     <details data-other-drafts={drafts.length} className="rounded-lg border border-line p-2 text-xs">
-      <summary className="cursor-pointer font-semibold">{t('Other saved drafts')}: {drafts.length}</summary>
+      <summary className="cursor-pointer font-semibold">{t('Other saved drafts: {count}', { count: drafts.length })}</summary>
       <div className="mt-2 grid grid-cols-1 gap-2">
-        {drafts.map(draft => <div key={draft.key} className="flex items-center gap-1">
+        {drafts.map((draft) => <div key={draft.key} className="flex items-center gap-1">
           <span className="min-w-0 flex-1"><span className="block truncate">{draft.name}</span><span className="text-ink-3">{new Date(draft.updatedAt).toLocaleString(currentLang(), { dateStyle: 'medium', timeStyle: 'short' })}</span></span>
           {canOpen && <button type="button" data-draft-open title={t('Open on this floor')} aria-label={t('Open on this floor')} onClick={() => act(openOtherDraft(draft.key, planKey))} className="grid size-10 place-items-center rounded-lg border border-line"><FolderOpen size={15} /></button>}
           <button type="button" data-draft-delete title={t('Delete')} aria-label={t('Delete')} onClick={() => (armed === draft.key ? act(deleteOtherDraft(draft.key)) : setArmed(draft.key))}
