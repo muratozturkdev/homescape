@@ -1,6 +1,6 @@
 import { t } from '@/i18n'
 import { CATALOG, doorWidth, HINGED_DOOR, TREE_DEF_H, isSlidingDoor, isWallOpening, SLIDING_DOOR, WALL_OPENING, sizeOf, WINDOW_BOTTOM, windowSize } from './catalog'
-import { apertureOf, behindWall, inRoom, isAperture, isOutdoor, rectsOf, roomAt, wallRuns, wallSnap, WALL_H, WALL_IN, WALL_T } from './geometry'
+import { apertureOf, behindWall, inRoom, isAperture, isOutdoor, rectsOf, roomAt, wallRuns, wallSnap, WALL_H, WALL_IN, WALL_T, type WallRun } from './geometry'
 import { sectionalArm } from './sofa'
 import { wallSides } from './stairs'
 import type { Item, ItemKind, Level, Rect, Room } from './types'
@@ -360,13 +360,15 @@ export function checkItem(level: Level, cand: Cand, ignoreId?: string, onWall = 
     }
   }
   if (!room && !attachedCamera) return { ok: false, reason: t('Drop it inside a room') }
-  // Resized doors cannot overhang a corner or cross into a virtual boundary.
-  // Check the actual aperture, rather than only the furnishing footprint.
+  // A door with a width (Item.len) must have it in range, and its opening must lie on one wall, clear of its ends: never
+  // past a corner or across a T-junction. Only a doorless opening goes into a half wall.
   if (cand.kind === 'door' && cand.len != null) {
     const range = isWallOpening(cand) ? WALL_OPENING : isSlidingDoor(cand) ? SLIDING_DOOR : HINGED_DOOR
     if (!Number.isFinite(cand.len) || cand.len < range.min || cand.len > range.max) return { ok: false, reason: t('Invalid door width') }
-    const a=apertureOf(cand as Item)
-    if (!a || !level.rooms.some(r=>wallRuns(r,level.rooms,'walls',true).some(w=>(!w.half||isWallOpening(cand))&&w.horizontal===a.horizontal&&Math.abs(w.line-a.line)<.08&&a.along-a.half>=w.a0+WALL_IN-.005&&a.along+a.half<=w.a1-WALL_IN+.005))) return { ok: false, reason: t('Does not fit on the wall') }
+    const a = apertureOf(cand as Item)
+    const fits = (w: WallRun) =>
+      !!a && (!w.half || isWallOpening(cand)) && w.horizontal === a.horizontal && Math.abs(w.line - a.line) < 0.08 && a.along - a.half >= w.a0 + WALL_IN - 0.005 && a.along + a.half <= w.a1 - WALL_IN + 0.005
+    if (!level.rooms.some((r) => wallRuns(r, level.rooms, 'walls', true).some(fits))) return { ok: false, reason: t('Does not fit on the wall') }
   }
   // A Christmas tree's len is its height: indoors it must fit under the ceiling (a little room for the star), outdoors it can be tall
   if (room && cand.kind === 'christmasTree' && !isOutdoor(room) && (cand.len ?? TREE_DEF_H) > TREE_INDOOR_MAX + 0.001) return { ok: false, reason: t('Too tall for the ceiling: make it lower or place it outside') }

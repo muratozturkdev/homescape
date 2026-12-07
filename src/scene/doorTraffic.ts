@@ -90,14 +90,11 @@ export function passDoors(level: Level, movers: { x: number; z: number }[]) {
   for (const d of level.items) {
     // A doorless wall opening is always open: nothing to open, no sound
     if (d.kind !== 'door' || isWallOpening(d)) continue
-    // Measure distance to the aperture segment rather than its center, so
-    // wider doors also respond when a walker approaches near a jamb.
-    const a=apertureOf(d)
-    if (!movers.some(m=>{
-      if(!a)return Math.hypot(m.x-d.x,m.z-d.z)<NEAR
-      const along=a.horizontal?m.x:m.z, across=a.horizontal?m.z:m.x
-      return Math.hypot(Math.max(0,Math.abs(along-a.along)-a.half),across-a.line)<NEAR
-    })) continue
+    // Distance to the opening, not its center: a wide door opens for a walker near either jamb too
+    const a = apertureOf(d)
+    const near = (m: { x: number; z: number }) =>
+      a ? Math.hypot(Math.max(0, Math.abs((a.horizontal ? m.x : m.z) - a.along) - a.half), (a.horizontal ? m.z : m.x) - a.line) < NEAR : Math.hypot(m.x - d.x, m.z - d.z) < NEAR
+    if (!movers.some(near)) continue
     // A door with a sensor (or lock) is decided by HA: walkers do not open it
     if (controlled(d)) continue
     const k = doorKey(d.x, d.z)

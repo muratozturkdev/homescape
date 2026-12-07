@@ -419,7 +419,7 @@ export const openingOnHalfWall = (item: Item, rooms: Room[]) => openingRuns(item
 export function openingMaxWidth(item: Item, rooms: Room[]): number | undefined {
   const runs = openingRuns(item, rooms)
   if (!runs.length) return undefined
-  return Math.max(0, Math.floor((Math.min(...runs.map(run=>run.a1-run.a0)) - 2 * WALL_IN + 1e-6) * 20) / 20)
+  return Math.max(0, Math.floor((Math.min(...runs.map((r) => r.a1 - r.a0)) - 2 * WALL_IN + 1e-6) * 20) / 20)
 }
 
 /** Openings in a wall run. A door in the neighbor room cuts the shared wall too. */
