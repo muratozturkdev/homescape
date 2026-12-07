@@ -76,7 +76,7 @@ export async function openPdf(file: Blob): Promise<PdfDocument> {
   const port = new Worker()
   // Without this, a worker that cannot start or runs out of memory would never answer
   const failure = new Promise<never>((_, reject) => {
-    port.addEventListener('error', event => {
+    port.addEventListener('error', (event) => {
       console.warn(event.message)
       reject(damaged())
     })
@@ -99,21 +99,21 @@ export async function openPdf(file: Blob): Promise<PdfDocument> {
     closed = true
     // Cleans up fonts and pages, but a hanging worker would never answer
     const answered = task.destroy().catch(() => {})
-    void Promise.race([answered, new Promise(resolve => window.setTimeout(resolve, CLOSE_TIMEOUT))]).then(() => {
+    void Promise.race([answered, new Promise((resolve) => window.setTimeout(resolve, CLOSE_TIMEOUT))]).then(() => {
       worker.destroy()
       port.terminate()
     })
   }
 
   try {
-    const document = await limited(task.promise, OPEN_TIMEOUT, failure)
+    const pdf = await limited(task.promise, OPEN_TIMEOUT, failure)
 
     const render = async (number: number, scaleOf: (size: { width: number; height: number; long: number }) => number, signal?: AbortSignal) => {
-      const page = await limited(document.getPage(number), OPEN_TIMEOUT, failure)
+      const page = await limited(pdf.getPage(number), OPEN_TIMEOUT, failure)
       signal?.throwIfAborted()
       const size = pageSize(page)
       const scale = scaleOf(size)
-      const canvas = window.document.createElement('canvas')
+      const canvas = document.createElement('canvas')
       canvas.width = Math.max(1, Math.floor(size.width * scale))
       canvas.height = Math.max(1, Math.floor(size.height * scale))
       const rendering = page.render({ canvas, viewport: page.getViewport({ scale }), background: '#ffffff' })
@@ -130,7 +130,7 @@ export async function openPdf(file: Blob): Promise<PdfDocument> {
     }
 
     return {
-      pages: document.numPages,
+      pages: pdf.numPages,
       close,
       thumbnail: async (number, signal) => (await render(number, ({ long }) => THUMBNAIL_SIDE / long, signal)).toDataURL('image/jpeg', 0.8),
       image: async (number, name) => {

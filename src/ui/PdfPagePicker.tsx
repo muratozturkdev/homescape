@@ -16,9 +16,9 @@ export interface PdfChoice {
 }
 
 /** Choice of the page with the floor plan */
-export function PdfPagePicker({ choice: { name, document, choose } }: { choice: PdfChoice }) {
+export function PdfPagePicker({ choice: { name, document: pdf, choose } }: { choice: PdfChoice }) {
   const night = useNight()
-  const { pages } = document
+  const { pages } = pdf
   const [first, setFirst] = useState(1)
   /** Data URLs by page; null for a page that could not be drawn */
   const [drawn, setDrawn] = useState<ReadonlyMap<number, string | null>>(new Map())
@@ -30,13 +30,13 @@ export function PdfPagePicker({ choice: { name, document, choose } }: { choice: 
     // One after the other, so the first pages appear soon
     void (async () => {
       for (let page = first; page <= last; page++) {
-        const image = await document.thumbnail(page, job.signal).catch(() => null)
+        const image = await pdf.thumbnail(page, job.signal).catch(() => null)
         if (job.signal.aborted) return
-        setDrawn(all => new Map(all).set(page, image))
+        setDrawn((all) => new Map(all).set(page, image))
       }
     })()
     return () => job.abort()
-  }, [document, first, last])
+  }, [pdf, first, last])
 
   useEffect(() => {
     // Before every other listener: no shortcut may change the plan or the 3D editor behind this dialog
@@ -46,7 +46,7 @@ export function PdfPagePicker({ choice: { name, document, choose } }: { choice: 
       if (event.key !== 'Tab') return
       // Tab stays inside, also when the focus was lost (the arrow buttons can become disabled)
       const buttons = [...dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? []]
-      const at = buttons.indexOf(window.document.activeElement as HTMLElement)
+      const at = buttons.indexOf(document.activeElement as HTMLElement)
       if (at > 0 && at < buttons.length - 1) return
       const next = event.shiftKey ? (at <= 0 ? buttons.length - 1 : at - 1) : (at < 0 || at === buttons.length - 1 ? 0 : at + 1)
       event.preventDefault()
@@ -57,7 +57,7 @@ export function PdfPagePicker({ choice: { name, document, choose } }: { choice: 
   }, [choose])
   // Back to where the file was chosen
   useEffect(() => {
-    const before = window.document.activeElement
+    const before = document.activeElement
     return () => { if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true }) }
   }, [])
 
@@ -74,7 +74,7 @@ export function PdfPagePicker({ choice: { name, document, choose } }: { choice: 
           <button type="button" autoFocus title={`${t('Cancel')} (Esc)`} aria-label={t('Cancel')} onClick={() => choose(null)} className={iconButton}><X size={15} /></button>
         </header>
         <div className="grid min-h-0 flex-1 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3 lg:grid-cols-4">
-          {Array.from({ length: last - first + 1 }, (_, index) => first + index).map(page => {
+          {Array.from({ length: last - first + 1 }, (_, index) => first + index).map((page) => {
             const image = drawn.get(page)
             return (
               <button key={page} type="button" data-pdf-page={page} data-drawn={image === undefined ? 'waiting' : image ? 'yes' : 'failed'} onClick={() => choose(page)}
@@ -94,6 +94,6 @@ export function PdfPagePicker({ choice: { name, document, choose } }: { choice: 
         </footer>}
       </section>
     </div>,
-    window.document.body,
+    document.body,
   )
 }
