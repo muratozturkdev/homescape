@@ -46,19 +46,19 @@ export function heifHeader(bytes: Uint8Array): HeifHeader | null {
   if (bytes.length < 16 || view.getUint32(4) !== 0x66747970) return null // 'ftyp'
   const top = boxesIn(bytes, view, 0, bytes.length)
   // Animations keep their frames, with sizes of their own, in a 'moov' box
-  if (!top || top.some(box => box.type === 'moov')) return null
-  const metas = top.filter(box => box.type === 'meta')
+  if (!top || top.some((box) => box.type === 'moov')) return null
+  const metas = top.filter((box) => box.type === 'meta')
   if (metas.length !== 1) return null
   /** The only box of a type inside another one; `skip` is what comes before its boxes */
   const inside = (box: Box, type: string, skip = 0) => {
-    const found = boxesIn(bytes, view, box.start + skip, box.end)?.filter(entry => entry.type === type)
+    const found = boxesIn(bytes, view, box.start + skip, box.end)?.filter((entry) => entry.type === type)
     return found?.length === 1 ? found[0] : null
   }
   const properties = inside(metas[0], 'iprp', 4)
   const container = properties && inside(properties, 'ipco')
   const entries = container && boxesIn(bytes, view, container.start, container.end)
   if (!entries) return null
-  const format = entries.some(box => box.type === 'hvcC') ? 'heic' : entries.some(box => box.type === 'av1C') ? 'avif' : null
+  const format = entries.some((box) => box.type === 'hvcC') ? 'heic' : entries.some((box) => box.type === 'av1C') ? 'avif' : null
   let width = 0, height = 0
   for (const { type, start, end } of entries) {
     if (type !== 'ispe') continue

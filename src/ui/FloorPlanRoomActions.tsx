@@ -50,18 +50,18 @@ export function RoomActions({ room, aboveStreet, areas, canMerge, merging, chang
         <button type="button" data-room-confirm onClick={() => changes.confirm(room.id)} className={`${button} border-line`}><Check size={14} />{t('Looks right')}</button>
       </div>}
       <input key={`${room.id}:${room.name ?? ''}`} aria-label={t('Room name')} defaultValue={room.name ?? ''} placeholder={t('Enter room name')} maxLength={80} list={`${id}-areas`}
-        onBlur={event => rename(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') rename(event.currentTarget.value) }}
+        onBlur={(event) => rename(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') rename(event.currentTarget.value) }}
         className="min-h-9 w-full min-w-0 rounded-lg border border-line bg-surface px-2" />
-      <datalist id={`${id}-areas`}>{areas.areas.map(area => <option key={area.area_id} value={area.name} />)}</datalist>
-      <select aria-label={t('Type')} value={space} onChange={event => changes.setType(room.id, event.target.value as DetectedSpaceType)} className="min-h-9 w-full min-w-0 rounded-lg border border-line bg-surface px-2">
-        {SPACE_TYPES.map(type => <option key={type} value={type}>{t(SPACE_LABEL[type])}</option>)}
+      <datalist id={`${id}-areas`}>{areas.areas.map((area) => <option key={area.area_id} value={area.name} />)}</datalist>
+      <select aria-label={t('Type')} value={space} onChange={(event) => changes.setType(room.id, event.target.value as DetectedSpaceType)} className="min-h-9 w-full min-w-0 rounded-lg border border-line bg-surface px-2">
+        {SPACE_TYPES.map((type) => <option key={type} value={type}>{t(SPACE_LABEL[type])}</option>)}
       </select>
       {isOutdoorSpace(space) && <p data-space-hint className="text-ink-3">{outdoorHint(space, aboveStreet)}</p>}
       {areas.areas.length > 0 && <div className="grid min-w-0 gap-1">
         <label htmlFor={`${id}-area`} className="text-ink-3">{t('Home Assistant area')}</label>
-        <select id={`${id}-area`} aria-describedby={areas.link?.suggested ? `${id}-hint` : undefined} data-room-area={areas.link?.suggested ? 'suggested' : areas.link ? 'chosen' : 'none'} value={areas.link?.areaId ?? ''} onChange={event => changes.setArea(room.id, event.target.value || null)} className="min-h-9 w-full min-w-0 rounded-lg border border-line bg-surface px-2">
+        <select id={`${id}-area`} aria-describedby={areas.link?.suggested ? `${id}-hint` : undefined} data-room-area={areas.link?.suggested ? 'suggested' : areas.link ? 'chosen' : 'none'} value={areas.link?.areaId ?? ''} onChange={(event) => changes.setArea(room.id, event.target.value || null)} className="min-h-9 w-full min-w-0 rounded-lg border border-line bg-surface px-2">
           <option value="">{t('Not linked')}</option>
-          {areas.areas.map(area => {
+          {areas.areas.map((area) => {
             const owner = area.area_id === areas.link?.areaId ? undefined : areas.owners.get(area.area_id)
             return <option key={area.area_id} value={area.area_id}>{owner ? t('{area} (linked to {room})', { area: area.name, room: owner }) : area.name}</option>
           })}

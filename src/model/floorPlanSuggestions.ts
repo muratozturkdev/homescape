@@ -25,7 +25,7 @@ const FLIGHTS = { apart: 0.4, beside: 0.5 }
 function isSingle(stairs: FoundStairs, all: FoundStairs[], metersPerPixel: number) {
   const sides = ({ box, alongX }: FoundStairs) => (alongX ? { from: box.x0, to: box.x1, low: box.y0, high: box.y1 } : { from: box.y0, to: box.y1, low: box.x0, high: box.x1 })
   const a = sides(stairs)
-  return all.every(other => {
+  return all.every((other) => {
     if (other === stairs || other.alongX !== stairs.alongX) return true
     const b = sides(other)
     const beside = Math.min(a.to, b.to) - Math.max(a.from, b.from), apart = Math.max(a.low, b.low) - Math.min(a.high, b.high)
@@ -59,7 +59,7 @@ function fit(item: Item, { rooms, items }: Pick<FloorPlanImport, 'rooms' | 'item
 export function suggestItems(plan: ReferencePlan, { pixels, width, height, widthM }: DetectionInput, wallColor: 'dark' | 'light' | undefined, preview: Pick<FloorPlanImport, 'rooms' | 'items'>): PlanSuggestion[] {
   const metersPerPixel = widthM / width
   const found = findStairs(brightnessOf(darkWalls(pixels, wallColor)), width, height, metersPerPixel)
-  return found.filter(stairs => isSingle(stairs, found, metersPerPixel)).flatMap((stairs): PlanSuggestion[] => {
+  return found.filter((stairs) => isSingle(stairs, found, metersPerPixel)).flatMap((stairs): PlanSuggestion[] => {
     const { box: { x0, y0, x1, y1 }, alongX } = stairs
     const center = { x: (x0 + x1 + 1) / 2 / width, y: (y0 + y1 + 1) / 2 / height }
     const middle = imageToWorld(plan, center)
@@ -74,24 +74,24 @@ export function suggestItems(plan: ReferencePlan, { pixels, width, height, width
   })
 }
 
-export const isAdded = (preview: FloorPlanImport, id: string) => preview.items.some(item => item.id === id)
+export const isAdded = (preview: FloorPlanImport, id: string) => preview.items.some((item) => item.id === id)
 
 /** Adds a suggestion, or takes it out again. Null when it no longer fits, such as after a door was changed. */
 export function toggleSuggestion(preview: FloorPlanImport, id: string): FloorPlanImport | null {
-  const suggestion = preview.suggestions?.find(entry => entry.item.id === id)
+  const suggestion = preview.suggestions?.find((entry) => entry.item.id === id)
   if (!suggestion) return null
-  if (isAdded(preview, id)) return { ...preview, items: preview.items.filter(item => item.id !== id) }
+  if (isAdded(preview, id)) return { ...preview, items: preview.items.filter((item) => item.id !== id) }
   const item = fit(suggestion.item, preview)
   if (!item) return null
   return {
     ...preview,
     items: [...preview.items, item],
-    suggestions: preview.suggestions!.map(entry => (entry === suggestion ? { item, fits: true } : entry)),
+    suggestions: preview.suggestions!.map((entry) => (entry === suggestion ? { item, fits: true } : entry)),
   }
 }
 
 /** Turns a suggestion around: the drawing does not always show which end is up. It needs the same space. */
 export function turnSuggestion(preview: FloorPlanImport, id: string): FloorPlanImport {
   const turn = (item: Item): Item => (item.id === id ? { ...item, rot: (item.rot + Math.PI) % (2 * Math.PI) } : item)
-  return { ...preview, items: preview.items.map(turn), suggestions: preview.suggestions?.map(entry => ({ ...entry, item: turn(entry.item) })) }
+  return { ...preview, items: preview.items.map(turn), suggestions: preview.suggestions?.map((entry) => ({ ...entry, item: turn(entry.item) })) }
 }

@@ -121,7 +121,7 @@ function drawSamplePlan(units: Units): HTMLCanvasElement | null {
 /** The sample as a file, so it takes the same way as an upload */
 export async function samplePlanFile(units: Units): Promise<File> {
   const canvas = drawSamplePlan(units)
-  const blob = await new Promise<Blob | null>(resolve => (canvas ? canvas.toBlob(resolve, 'image/png') : resolve(null)))
+  const blob = await new Promise<Blob | null>((resolve) => (canvas ? canvas.toBlob(resolve, 'image/png') : resolve(null)))
   if (!blob) throw new Error('The sample floor plan could not be drawn')
   return new File([blob], t('Sample floor plan'), { type: 'image/png' })
 }

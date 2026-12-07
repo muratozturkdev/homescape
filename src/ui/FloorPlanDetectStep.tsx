@@ -35,7 +35,7 @@ function StepSlider({ id, label, less, more, value, onChange }: { id: string; la
   return (
     <label className="grid gap-1">
       <span className="font-semibold text-ink-2">{label}</span>
-      <input data-tuning={id} type="range" min={-TUNING_STEPS} max={TUNING_STEPS} step={1} value={value} onChange={event => onChange(Number(event.target.value))} />
+      <input data-tuning={id} type="range" min={-TUNING_STEPS} max={TUNING_STEPS} step={1} value={value} onChange={(event) => onChange(Number(event.target.value))} />
       <span className="flex justify-between gap-2 text-[11px] text-ink-3"><span>{less}</span><span className="text-right">{more}</span></span>
     </label>
   )
@@ -83,7 +83,7 @@ export function FloorPlanDetectStep({ plan, session, counts, busy, error, choice
         </button>
         {/* Only changes the settings: the current result stays until a new detection succeeds */}
         <div className="grid grid-cols-3 gap-1.5">
-          {(Object.keys(PRESET_LABEL) as DetectionPreset[]).map(value => (
+          {(Object.keys(PRESET_LABEL) as DetectionPreset[]).map((value) => (
             <button key={value} type="button" data-plan-type={value} aria-pressed={!autoType && preset === value} onClick={() => onChange({ autoType: false, preset: value, options: presetOptions(value) })}
               className={`grid min-w-0 content-start gap-1 rounded-lg border p-1.5 text-center text-[11px] leading-tight ${!autoType && preset === value ? 'border-brand bg-brand-50 font-semibold text-brand' : 'border-line text-ink-2'}`}>
               <PlanTypeIcon type={value} />
@@ -97,7 +97,7 @@ export function FloorPlanDetectStep({ plan, session, counts, busy, error, choice
       <div className="grid gap-1">
         <span className="font-semibold text-ink-2">{t('Wall color')}</span>
         <div role="group" aria-label={t('Wall color')} className="flex gap-1 rounded-lg border border-line bg-surface p-1">
-          {([undefined, 'dark', 'light'] as const).map(value => (
+          {([undefined, 'dark', 'light'] as const).map((value) => (
             <button key={value ?? 'auto'} type="button" data-wall-color={value ?? 'auto'} aria-pressed={!wallHex && wallColor === value}
               onClick={() => {
                 onPicking(false)
@@ -120,23 +120,23 @@ export function FloorPlanDetectStep({ plan, session, counts, busy, error, choice
 
       {/* These are steps around a plan type, so there is nothing to adjust before one is chosen */}
       {!autoType && <>
-      <StepSlider id="walls" label={t('Walls')} less={t('Too many walls found')} more={t('Walls are missing')} value={tuning.walls} onChange={step => setOptions(tuneWalls(preset, options, step))} />
-      <StepSlider id="gaps" label={t('Gaps in walls')} less={t('Separate rooms are closed off wrongly')} more={t('Rooms run into each other')} value={tuning.gaps} onChange={step => setOptions(tuneGaps(preset, options, step))} />
+      <StepSlider id="walls" label={t('Walls')} less={t('Too many walls found')} more={t('Walls are missing')} value={tuning.walls} onChange={(step) => setOptions(tuneWalls(preset, options, step))} />
+      <StepSlider id="gaps" label={t('Gaps in walls')} less={t('Separate rooms are closed off wrongly')} more={t('Rooms run into each other')} value={tuning.gaps} onChange={(step) => setOptions(tuneGaps(preset, options, step))} />
       <label className="flex items-center gap-2">
-        <input data-tuning="furniture" type="checkbox" checked={tuning.furniture} onChange={event => setOptions(tuneFurniture(options, event.target.checked))} />
+        <input data-tuning="furniture" type="checkbox" checked={tuning.furniture} onChange={(event) => setOptions(tuneFurniture(options, event.target.checked))} />
         {t('Ignore furniture')}
       </label>
 
       <details className="rounded-lg border border-line p-2">
         <summary className="cursor-pointer font-semibold">{t('Advanced detection settings')}</summary>
         <div className="mt-3 grid grid-cols-1 gap-3">
-          <FloorPlanAdvanced preset={preset} options={options} onChange={change => setOptions(change(options))} />
+          <FloorPlanAdvanced preset={preset} options={options} onChange={(change) => setOptions(change(options))} />
           <button type="button" disabled={sameOptions(options, presetOptions(preset))} onClick={() => setOptions(presetOptions(preset))} className="min-h-9 rounded-lg border border-line px-2 disabled:opacity-40">{t('Reset preset settings')}</button>
         </div>
       </details>
       </>}
 
-      {outdated.map(reason => <p key={reason} data-outdated={reason} role="status" className="rounded-lg border border-warn/60 p-2 text-ink-2">{t(OUTDATED[reason])}</p>)}
+      {outdated.map((reason) => <p key={reason} data-outdated={reason} role="status" className="rounded-lg border border-warn/60 p-2 text-ink-2">{t(OUTDATED[reason])}</p>)}
       <button type="button" data-detect disabled={busy} onClick={() => onDetect(false)}
         className={`min-h-10 w-full rounded-lg px-3 text-sm font-semibold disabled:opacity-60 ${ready && !outdated.length ? 'border border-line' : 'bg-brand text-white'}`}>
         {busy ? t('Detecting rooms…') : autoType ? t('Compare plan types') : t('Detect rooms')}

@@ -4,6 +4,7 @@ import { t, tn } from '@/i18n'
 import { applyReferenceScale } from '@/model/floorPlanCalibration'
 import { keepBeforeRemoving, useDraftStatus } from '@/model/floorPlanDrafts'
 import { useFloorPlanEditor } from '@/model/floorPlanEditor'
+import { floorPlanDebug } from '@/model/floorPlanActive'
 import { activeHomeId, activeLevel, useLayout } from '@/model/layoutStore'
 import { MAX_REFERENCE_WIDTH, MIN_REFERENCE_WIDTH, referenceKey, useReferencePlan, type ReferencePlan } from '@/model/referencePlan'
 import { formatLength, useUnits } from '@/model/units'
@@ -50,7 +51,7 @@ function ScalePanel({ planKey, plan }: { planKey: string; plan: ReferencePlan })
       </button>}
       {/* Applied on Enter or when leaving the field: typing "12" must not pass through 1 */}
       <LengthField key={plan.id} id="reference-width" label={t('Reference width')} value={plan.width} min={MIN_REFERENCE_WIDTH} max={MAX_REFERENCE_WIDTH}
-        onCommit={width => applyReferenceScale(planKey, { width, scaleSource: 'typed' })} />
+        onCommit={(width) => applyReferenceScale(planKey, { width, scaleSource: 'typed' })} />
       <UnitPicker />
       {plan.scaleSource === 'none'
         ? <p className="text-[11px] text-ink-3">{t('Calibrate the scale or choose the estimated one first.')}</p>
@@ -68,17 +69,17 @@ function Alignment({ planKey, plan }: { planKey: string; plan: ReferencePlan }) 
       <div className="mt-2 grid grid-cols-1 gap-3">
         <label className="grid gap-1.5">
           <span className="flex justify-between font-semibold text-ink-2">{t('Opacity')}<span className="font-mono">{Math.round(plan.opacity * 100)}%</span></span>
-          <input type="range" min={0.1} max={1} step={0.05} value={plan.opacity} onChange={event => update(planKey, { opacity: Number(event.target.value) })} />
+          <input type="range" min={0.1} max={1} step={0.05} value={plan.opacity} onChange={(event) => update(planKey, { opacity: Number(event.target.value) })} />
         </label>
         <div className="grid grid-cols-2 gap-2">
-          <LengthField key={`x:${plan.id}`} signed label="X" value={plan.x} max={MAX_OFFSET} onCommit={x => update(planKey, { x })} />
-          <LengthField key={`z:${plan.id}`} signed label="Z" value={plan.z} max={MAX_OFFSET} onCommit={z => update(planKey, { z })} />
+          <LengthField key={`x:${plan.id}`} signed label="X" value={plan.x} max={MAX_OFFSET} onCommit={(x) => update(planKey, { x })} />
+          <LengthField key={`z:${plan.id}`} signed label="Z" value={plan.z} max={MAX_OFFSET} onCommit={(z) => update(planKey, { z })} />
         </div>
         {/* Rooms can only be generated at right angles; other angles are straightened in the Image step */}
         <div className="grid gap-1.5">
           <span className="font-semibold text-ink-2">{t('Rotation')}</span>
           <div role="group" aria-label={t('Rotation')} className="flex gap-1 rounded-lg border border-line bg-surface p-1">
-            {[0, 90, 180, 270].map(angle => <button key={angle} type="button" data-rotation={angle} aria-pressed={plan.rotation === angle} onClick={() => update(planKey, { rotation: angle })}
+            {[0, 90, 180, 270].map((angle) => <button key={angle} type="button" data-rotation={angle} aria-pressed={plan.rotation === angle} onClick={() => update(planKey, { rotation: angle })}
               className={`min-h-9 flex-1 rounded text-xs ${plan.rotation === angle ? 'bg-brand text-white' : 'text-ink-2'}`}>{angle}°</button>)}
           </div>
         </div>
@@ -100,7 +101,7 @@ function RemovePlan({ planKey }: { planKey: string }) {
   }
   return <>
     {state === 'no-copy' && <p role="alert" className="text-[11px] text-miss">{t('A copy of this floor plan could not be kept. Save a project file first if you may need it again.')}</p>}
-    <button type="button" data-remove-reference={state} disabled={state === 'busy'} onBlur={() => setState(now => (now === 'armed' ? 'idle' : now))} onClick={() => {
+    <button type="button" data-remove-reference={state} disabled={state === 'busy'} onBlur={() => setState((now) => (now === 'armed' ? 'idle' : now))} onClick={() => {
       if (state === 'idle') return setState('armed')
       if (state === 'no-copy') return remove()
       setState('busy')
@@ -115,8 +116,11 @@ function RemovePlan({ planKey }: { planKey: string }) {
 }
 
 /** Reference floor plan of the open floor: a four-step guide from an image to generated rooms */
+// Test hook (window.__homescape.floorPlan in App.tsx): the plans, their correction sessions and whether the plan view is on
+floorPlanDebug.get = () => ({ plans: useReferencePlan.getState().plans, sessions: useFloorPlanEditor.getState().sessions, planView: useView.getState().plan })
+
 export function ReferencePlanControls() {
-  const planKey = useLayout(s => {
+  const planKey = useLayout((s) => {
     const level = activeLevel(s)
     return level ? referenceKey(activeHomeId(s), level.id) : ''
   })
@@ -128,8 +132,8 @@ function FloorPlanControls({ planKey }: { planKey: string }) {
   const night = useNight()
   const upload = usePlanUpload(planKey)
   const isWide = useWide()
-  const plan = useReferencePlan(s => s.plans[planKey])
-  const status = useDraftStatus(s => s.status[planKey])
+  const plan = useReferencePlan((s) => s.plans[planKey])
+  const status = useDraftStatus((s) => s.status[planKey])
   const planImage = plan?.image
   const image = useMemo(() => planImage?.toDataURL('image/png') ?? '', [planImage])
   const planId = plan ? `${planKey}:${plan.id}` : ''
@@ -171,7 +175,7 @@ function FloorPlanControls({ planKey }: { planKey: string }) {
           sessionKey={planKey}
           plan={plan}
           image={image}
-          onApply={patch => {
+          onApply={(patch) => {
             applyReferenceScale(planKey, { ...patch, scaleSource: 'measured' })
             useReferencePlan.getState().update(planKey, { scaleDraft: null })
             openStep(planKey, 'detect')

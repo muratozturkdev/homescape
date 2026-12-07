@@ -30,8 +30,8 @@ const scope = globalThis as unknown as { WorkerGlobalScope?: unknown; onmessage:
 if (scope.WorkerGlobalScope && typeof document === 'undefined') {
   scope.onmessage = ({ data }: MessageEvent<DetectionJobs>) => {
     try {
-      const jobs = data.settings.map(settings => runJob(data, settings))
-      scope.postMessage({ type: 'done', jobs }, jobs.map(job => job.result.mask.buffer))
+      const jobs = data.settings.map((settings) => runJob(data, settings))
+      scope.postMessage({ type: 'done', jobs }, jobs.map((job) => job.result.mask.buffer))
     } catch (error) {
       scope.postMessage({ type: 'failed', reason: error instanceof Error ? error.message : String(error) })
     }

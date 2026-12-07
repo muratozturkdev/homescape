@@ -83,8 +83,8 @@ function roomParts(plan: ReferencePlan, detected: DetectedRoom[], regions: Run[]
     xs: Float64Array.from({ length: nx + 1 }, (_, line) => line * dx),
     zs: Float64Array.from({ length: nz + 1 }, (_, line) => line * dz),
   }, {
-    regions, open: detected.map(room => isOutdoorSpace(spaceOf(room))),
-    width: mask.width, height: mask.height, barrier: index => mask.data[index * 4 + 3] > 0,
+    regions, open: detected.map((room) => isOutdoorSpace(spaceOf(room))),
+    width: mask.width, height: mask.height, barrier: (index) => mask.data[index * 4 + 3] > 0,
   })
   const world = (column: number, row: number) => imageToWorld(plan, { x: exact.xs[column] / plan.width, y: exact.zs[row] / depth })
   // Whole millimetres: the same edge gets the same number in every room
@@ -157,10 +157,10 @@ function openVirtualBoundaries(plan: ReferencePlan, rooms: Room[], mask: ImageDa
   }
   let virtualBoundaries = 0, unresolved = false
   for (const { room, neighbor, shares } of pairs.values()) {
-    if (shares.every(share => share >= VIRTUAL_COVERED)) {
+    if (shares.every((share) => share >= VIRTUAL_COVERED)) {
       room.open = [...new Set([...(room.open ?? []), neighbor])]
       virtualBoundaries++
-    } else if (shares.some(share => share > VIRTUAL_TOUCHED)) unresolved = true
+    } else if (shares.some((share) => share > VIRTUAL_TOUCHED)) unresolved = true
   }
   return { virtualBoundaries, unresolvedVirtualBoundary: unresolved || !virtualBoundaries }
 }
@@ -171,7 +171,7 @@ export function buildFloorPlanImport(plan: ReferencePlan, detected: DetectedRoom
   const depth = plan.width / plan.aspect
   if (!(plan.width > 0 && depth > 0 && Number.isFinite(depth))) throw new UserError(t('Invalid reference scale.'))
 
-  const regions = detected.map(room => regionRuns(room.regionPath))
+  const regions = detected.map((room) => regionRuns(room.regionPath))
   const wallAt = (x: number, z: number, nx: number, nz: number) => {
     const column = Math.min(mask.width - 1, Math.floor((x + 0.5) / nx * mask.width))
     const row = Math.min(mask.height - 1, Math.floor((z + 0.5) / nz * mask.height))
@@ -179,7 +179,7 @@ export function buildFloorPlanImport(plan: ReferencePlan, detected: DetectedRoom
   }
   const grid = buildRoomGrid(regions, plan.width, depth, wallAt, options.cleanGeometry === true)
   const parts = roomParts(plan, detected, regions, mask, grid)
-  if (parts.some(list => !list.length)) throw new UserError(t('Some detected rooms are too small to convert at this resolution.'))
+  if (parts.some((list) => !list.length)) throw new UserError(t('Some detected rooms are too small to convert at this resolution.'))
   const rooms = detected.map((room, i): Room => {
     const [main, ...more] = parts[i].sort((a, b) => b.w * b.d - a.w * a.d)
     return {

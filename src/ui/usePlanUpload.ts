@@ -129,7 +129,7 @@ export function usePlanUpload(planKey: string): PlanUploadState {
 
   return {
     busy, failed, waiting, dragging, choose,
-    create: make => { if (!useReferencePlan.getState().plans[planKey]) void open(make) },
+    create: (make) => { if (!useReferencePlan.getState().plans[planKey]) void open(make) },
     replace: () => { if (waiting) void open(async () => waiting) },
     cancel: () => {
       setWaiting(null)

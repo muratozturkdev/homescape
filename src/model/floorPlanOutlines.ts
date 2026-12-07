@@ -122,7 +122,7 @@ export function fillOutlinedWalls(ink: Uint8Array, width: number, height: number
     for (let x = 0, run = 0; x <= width; x++) {
       if (x < width && ink[y * width + x]) run++
       else {
-        if (run >= least) mark(y * width + x - run, 1, run, index => { across[index] = 1 })
+        if (run >= least) mark(y * width + x - run, 1, run, (index) => { across[index] = 1 })
         run = 0
       }
     }
@@ -131,7 +131,7 @@ export function fillOutlinedWalls(ink: Uint8Array, width: number, height: number
     for (let y = 0, run = 0; y <= height; y++) {
       if (y < height && ink[y * width + x]) run++
       else {
-        if (run >= least) mark((y - run) * width + x, width, run, index => { if (across[index]) result[index] = 1 })
+        if (run >= least) mark((y - run) * width + x, width, run, (index) => { if (across[index]) result[index] = 1 })
         run = 0
       }
     }

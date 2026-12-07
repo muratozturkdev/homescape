@@ -104,7 +104,7 @@ const readPoint = (value: unknown): Point2 => {
 
 const readLine = (value: unknown): ScaleMeasurement => {
   const raw = object(value)
-  return { id: text(raw.id, 80), a: readPoint(raw.a), b: readPoint(raw.b), distance: optional(raw.distance, entry => number(entry, 0, Number.MAX_VALUE)) }
+  return { id: text(raw.id, 80), a: readPoint(raw.a), b: readPoint(raw.b), distance: optional(raw.distance, (entry) => number(entry, 0, Number.MAX_VALUE)) }
 }
 
 const readAdjustment = (value: unknown): ImageAdjustment => {
@@ -145,9 +145,9 @@ function readPath(value: unknown): string {
 function readRoom(value: unknown): DetectedRoom {
   const raw = object(value)
   const regionPath = readPath(raw.regionPath)
-  const name = optional(raw.name, entry => text(entry, 200))
-  const spaceType = optional(raw.spaceType, entry => oneOf(entry, SPACE_TYPES))
-  const pieceRuns = optional(raw.pieceRuns, entry => list(entry, 10_000, count => Math.round(number(count, 1, 1_000_000))))
+  const name = optional(raw.name, (entry) => text(entry, 200))
+  const spaceType = optional(raw.spaceType, (entry) => oneOf(entry, SPACE_TYPES))
+  const pieceRuns = optional(raw.pieceRuns, (entry) => list(entry, 10_000, (count) => Math.round(number(count, 1, 1_000_000))))
   return {
     id: Math.round(number(raw.id, 0, 1_000_000)),
     x: number(raw.x, 0, 1), y: number(raw.y, 0, 1), width: number(raw.width, 1e-6, 1.001), height: number(raw.height, 1e-6, 1.001),
@@ -158,7 +158,7 @@ function readRoom(value: unknown): DetectedRoom {
     ...(spaceType !== null && { spaceType }),
     ...(pieceRuns !== null && { pieceRuns }),
     // Null means the user wants no area, so it is kept
-    ...(raw.areaId !== undefined && { areaId: optional(raw.areaId, entry => text(entry, 200)) }),
+    ...(raw.areaId !== undefined && { areaId: optional(raw.areaId, (entry) => text(entry, 200)) }),
     ...(raw.typeSet === true && { typeSet: true }),
     ...(raw.unclear === true && { unclear: true }),
   }
@@ -185,8 +185,8 @@ function readMask(value: unknown): string {
 
 function readSession(value: unknown): SessionData {
   const raw = object(value)
-  const rooms = optional(raw.rooms, entry => list(entry, MAX_ROOMS, readRoom))
-  if (rooms && new Set(rooms.map(room => room.id)).size !== rooms.length) return fail()
+  const rooms = optional(raw.rooms, (entry) => list(entry, MAX_ROOMS, readRoom))
+  if (rooms && new Set(rooms.map((room) => room.id)).size !== rooms.length) return fail()
   const excluded = list(raw.excluded, MAX_ROOMS, readRoom)
   let covered = 0
   for (const room of [...(rooms ?? []), ...excluded]) for (const [, , w, h] of regionRuns(room.regionPath)) covered += w * h
@@ -204,7 +204,7 @@ function readSession(value: unknown): SessionData {
     roomEdits: flag(raw.roomEdits),
     detectedScale: optional(raw.detectedScale, readScale),
     skipped: list(raw.skipped, 100_000, readPoint),
-    lost: list(raw.lost, MAX_ROOMS, entry => text(entry, 200)),
+    lost: list(raw.lost, MAX_ROOMS, (entry) => text(entry, 200)),
     showWalls: flag(raw.showWalls),
     thicknessM: number(raw.thicknessM, 0.01, 2),
     snap: flag(raw.snap),
@@ -224,10 +224,10 @@ const readCorners = (value: unknown): Corners => {
 
 /** Six numbers in version 1 (in the order of canvas transforms), nine since version 2. The whole view must be in front of the horizon. */
 function readView(value: unknown, version: number): Projection {
-  const numbers = list(value, 9, entry => number(entry, -FAR, FAR))
+  const numbers = list(value, 9, (entry) => number(entry, -FAR, FAR))
   if (numbers.length !== (version === 1 ? 6 : 9)) return fail()
   const view = version === 1 ? affine(...numbers as [number, number, number, number, number, number]) : numbers as Projection
-  return invert(view) && UNIT_CORNERS.every(corner => depthAt(view, corner) > 1e-9) ? view : fail()
+  return invert(view) && UNIT_CORNERS.every((corner) => depthAt(view, corner) > 1e-9) ? view : fail()
 }
 
 function readPlan(value: unknown, version: number): PlanData {
@@ -239,7 +239,7 @@ function readPlan(value: unknown, version: number): PlanData {
     width: number(raw.width, MIN_REFERENCE_WIDTH, MAX_REFERENCE_WIDTH),
     scaleSource: oneOf(raw.scaleSource, SCALE_SOURCES),
     measurements: list(raw.measurements, 5, readLine),
-    scaleDraft: optional(raw.scaleDraft, entry => list(entry, 5, readLine)),
+    scaleDraft: optional(raw.scaleDraft, (entry) => list(entry, 5, readLine)),
     imageDraft: optional(raw.imageDraft, readAdjustment),
     cornerDraft: optional(raw.cornerDraft, readCorners),
     step: oneOf(raw.step, GUIDE_STEPS),
@@ -306,7 +306,7 @@ const encoded = new WeakMap<HTMLCanvasElement, Promise<Blob>>()
 export function sourceBlob(source: HTMLCanvasElement): Promise<Blob> {
   let blob = encoded.get(source)
   if (!blob) {
-    blob = new Promise((resolve, reject) => source.toBlob(result => (result ? resolve(result) : reject(new Error('encoding failed'))), 'image/png'))
+    blob = new Promise((resolve, reject) => source.toBlob((result) => (result ? resolve(result) : reject(new Error('encoding failed'))), 'image/png'))
     encoded.set(source, blob)
     blob.catch(() => encoded.delete(source))
   }

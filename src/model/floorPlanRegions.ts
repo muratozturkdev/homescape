@@ -30,7 +30,7 @@ export function roomPieces(room: DetectedRoom): Run[][] {
   const runs = regionRuns(room.regionPath)
   if (!room.pieceRuns || room.pieceRuns.length < 2 || room.pieceRuns.reduce((a, b) => a + b, 0) !== runs.length) return [runs]
   let at = 0
-  return room.pieceRuns.map(count => runs.slice(at, (at += count)))
+  return room.pieceRuns.map((count) => runs.slice(at, (at += count)))
 }
 
 /** Calls back with every grid cell whose center lies in one of the runs */
@@ -64,19 +64,19 @@ export function carryRoomEdits(previous: DetectedRoom[], excluded: DetectedRoom[
   const addPiece = (runs: Run[], owner: number) => {
     const piece = { owner, area: 0 }
     pieces.push(piece)
-    eachCell(runs, MATCH_GRID, index => {
+    eachCell(runs, MATCH_GRID, (index) => {
       labels[index] = pieces.length
       piece.area++
     })
   }
-  excluded.forEach(room => addPiece(regionRuns(room.regionPath), -1))
-  previous.forEach((room, owner) => roomPieces(room).forEach(runs => addPiece(runs, owner)))
+  excluded.forEach((room) => addPiece(regionRuns(room.regionPath), -1))
+  previous.forEach((room, owner) => roomPieces(room).forEach((runs) => addPiece(runs, owner)))
 
   // How much of every new region lies in every earlier piece
-  const found = next.map(room => {
+  const found = next.map((room) => {
     const shared = new Map<number, number>()
     let area = 0
-    eachCell(regionRuns(room.regionPath), MATCH_GRID, index => {
+    eachCell(regionRuns(room.regionPath), MATCH_GRID, (index) => {
       area++
       const piece = labels[index] - 1
       if (piece >= 0) shared.set(piece, (shared.get(piece) ?? 0) + 1)
@@ -139,7 +139,7 @@ export function carryRoomEdits(previous: DetectedRoom[], excluded: DetectedRoom[
       }
     }
     const afterArea = parts.reduce((sum, part) => sum + part.area, 0)
-    const merged = parts.map(part => part.room).reduce(mergeDetectedRooms)
+    const merged = parts.map((part) => part.room).reduce(mergeDetectedRooms)
     const guess = edited(before) && common < (beforeArea + afterArea - common) * CLEAR_MATCH
     rooms.push({
       ...merged,
@@ -151,7 +151,7 @@ export function carryRoomEdits(previous: DetectedRoom[], excluded: DetectedRoom[
     })
   })
   // Ids stay unique and stable, so "Room 3" keeps its number
-  let id = Math.max(0, ...previous.map(room => room.id))
+  let id = Math.max(0, ...previous.map((room) => room.id))
   for (const { entry, from } of fresh) {
     // A part split off has no name that could say what it is
     const typed = from && (from.typeSet || (!from.spaceType && spaceOf(from) !== 'indoor'))
@@ -167,9 +167,9 @@ export function carryRoomEdits(previous: DetectedRoom[], excluded: DetectedRoom[
 export function remapRooms(rooms: DetectedRoom[], toOld: Projection, scale: { width: number; aspect: number }): DetectedRoom[] {
   const labels = new Int32Array(PATH * PATH)
   const owners: { room: number; runs: Run[] }[] = []
-  rooms.forEach((room, index) => roomPieces(room).forEach(runs => {
+  rooms.forEach((room, index) => roomPieces(room).forEach((runs) => {
     owners.push({ room: index, runs: [] })
-    eachCell(runs, PATH, cell => { labels[cell] = owners.length })
+    eachCell(runs, PATH, (cell) => { labels[cell] = owners.length })
   }))
   for (let y = 0; y < PATH; y++) {
     let start = 0, current = 0
@@ -189,7 +189,7 @@ export function remapRooms(rooms: DetectedRoom[], toOld: Projection, scale: { wi
     }
   }
   return rooms.flatMap((room, index) => {
-    const pieces = owners.filter(owner => owner.room === index && owner.runs.length).map(owner => owner.runs)
+    const pieces = owners.filter((owner) => owner.room === index && owner.runs.length).map((owner) => owner.runs)
     const runs = pieces.flat()
     const cells = runs.reduce((sum, run) => sum + run[2], 0)
     if (cells < 20) return []
@@ -220,7 +220,7 @@ export function remapRooms(rooms: DetectedRoom[], toOld: Projection, scale: { wi
       area: cells / (PATH * PATH) * scale.width * depth,
       confidence: cells / ((x1 - x0) * (y1 - y0)),
       regionPath: runsToPath(runs),
-      pieceRuns: pieces.length > 1 ? pieces.map(piece => piece.length) : undefined,
+      pieceRuns: pieces.length > 1 ? pieces.map((piece) => piece.length) : undefined,
       labelX: label.x / PATH, labelY: label.y / PATH,
     }]
   })

@@ -13,17 +13,17 @@ export function FloorPlanAdvanced({ preset, options, onChange: setOptions }: {
   <div className="grid gap-3">
       <label className="flex items-start gap-2 text-xs">
         <input type="checkbox" checked={!!options.exteriorWindowsOnly}
-          onChange={event => setOptions(previous => ({ ...previous, exteriorWindowsOnly: event.target.checked }))} />
+          onChange={(event) => setOptions((previous) => ({ ...previous, exteriorWindowsOnly: event.target.checked }))} />
         <span>{t('Prefer exterior windows')}<span className="block opacity-70">{t('Marks uncertain interior windows as repaired gaps instead. Disable for interior glazing.')}</span></span>
       </label>
       <label className="flex items-start gap-2 text-xs">
         <input type="checkbox" checked={!!options.neutralWallFilter}
-          onChange={event => setOptions(previous => ({ ...previous, neutralWallFilter: event.target.checked }))} />
+          onChange={(event) => setOptions((previous) => ({ ...previous, neutralWallFilter: event.target.checked }))} />
         <span>{t('Filter furniture colors')}<span className="block opacity-70">{t('Prefers dark neutral walls in furnished plans.')}</span></span>
       </label>
       <label className="flex items-start gap-2 text-xs">
         <input type="checkbox" checked={!!options.suppressDetachedObjects}
-          onChange={event => setOptions(previous => ({ ...previous, suppressDetachedObjects: event.target.checked }))} />
+          onChange={(event) => setOptions((previous) => ({ ...previous, suppressDetachedObjects: event.target.checked }))} />
         <span>{t('Suppress small detached objects')}<span className="block opacity-70">{t('Disable if the plan contains freestanding walls.')}</span></span>
       </label>
       {/* Wall Darkness threshold */}
@@ -39,7 +39,7 @@ export function FloorPlanAdvanced({ preset, options, onChange: setOptions }: {
           max={200}
           step={5}
           value={options.threshold}
-          onChange={event => setOptions(previous => ({
+          onChange={(event) => setOptions((previous) => ({
             ...previous,
             threshold: Number(event.target.value),
           }))}
@@ -58,7 +58,7 @@ export function FloorPlanAdvanced({ preset, options, onChange: setOptions }: {
     max={240}
     step={5}
     value={options.windowThreshold}
-    onChange={event => setOptions(previous => ({
+    onChange={(event) => setOptions((previous) => ({
       ...previous,
       windowThreshold: Number(event.target.value),
     }))}
@@ -78,7 +78,7 @@ export function FloorPlanAdvanced({ preset, options, onChange: setOptions }: {
           max={2}
           step={0.05}
           value={options.minWallLength}
-          onChange={event => setOptions(previous => ({
+          onChange={(event) => setOptions((previous) => ({
             ...previous,
             minWallLength: Number(event.target.value),
           }))}
@@ -99,7 +99,7 @@ export function FloorPlanAdvanced({ preset, options, onChange: setOptions }: {
     max={0.3}
     step={0.01}
     value={options.minWallThickness}
-    onChange={event => setOptions(previous => ({
+    onChange={(event) => setOptions((previous) => ({
       ...previous,
       minWallThickness: Number(event.target.value),
     }))}
@@ -119,7 +119,7 @@ export function FloorPlanAdvanced({ preset, options, onChange: setOptions }: {
           max={2.5}
           step={0.1}
           value={options.maxDoorGap}
-          onChange={event => setOptions(previous => ({
+          onChange={(event) => setOptions((previous) => ({
             ...previous,
             maxDoorGap: Number(event.target.value),
           }))}
@@ -141,7 +141,7 @@ export function FloorPlanAdvanced({ preset, options, onChange: setOptions }: {
     max={6}
     step={0.1}
     value={options.maxWindowGap}
-    onChange={event => setOptions(previous => ({
+    onChange={(event) => setOptions((previous) => ({
       ...previous,
       maxWindowGap: Number(event.target.value),
     }))}
@@ -167,7 +167,7 @@ export function FloorPlanAdvanced({ preset, options, onChange: setOptions }: {
     max={0.30}
     step={0.01}
     value={options.maxRepairGap}
-    onChange={event => setOptions(previous => ({
+    onChange={(event) => setOptions((previous) => ({
       ...previous,
       maxRepairGap: Number(event.target.value),
     }))}
@@ -186,7 +186,7 @@ export function FloorPlanAdvanced({ preset, options, onChange: setOptions }: {
           max={6}
           step={1}
           value={options.hatchRadius}
-          onChange={event => setOptions(previous => ({
+          onChange={(event) => setOptions((previous) => ({
             ...previous,
             hatchRadius: Number(event.target.value),
           }))}
@@ -200,7 +200,7 @@ export function FloorPlanAdvanced({ preset, options, onChange: setOptions }: {
       {preset === 'hatched' && (
         <label className="flex items-start gap-2 text-xs">
           <input type="checkbox" checked={!!options.hatchNoiseFilter}
-            onChange={event => setOptions(previous => ({ ...previous, hatchNoiseFilter: event.target.checked }))} />
+            onChange={(event) => setOptions((previous) => ({ ...previous, hatchNoiseFilter: event.target.checked }))} />
           <span>{t('Suppress hatch drawing noise')}
             <span className="block opacity-70">{t('Reduces thin annotation and furniture strokes. Disable if thin walls are missing.')}</span>
           </span>
@@ -218,7 +218,7 @@ export function FloorPlanAdvanced({ preset, options, onChange: setOptions }: {
           max={5}
           step={0.5}
           value={options.minRoomArea}
-          onChange={event => setOptions(previous => ({
+          onChange={(event) => setOptions((previous) => ({
             ...previous,
             minRoomArea: Number(event.target.value),
           }))}

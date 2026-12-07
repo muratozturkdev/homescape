@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle2, Focus, Hand, Plus, Trash2, ZoomIn, ZoomOut
 import { formatNumber, t, tn } from '@/i18n'
 import { calibrate, GOOD_ERROR, lineAxis, linePixels, MAX_MEASUREMENTS, MIN_LINE_PX, reshapeImage, straighten, type CalibrationFit, type CalibrationProblem } from '@/model/floorPlanCalibration'
 import type { Point2 } from '@/model/floorPlanCoordinates'
-import { useFloorPlanEditor } from '@/model/floorPlanEditor'
+import { leaveWorkspace, setActiveWorkspace } from '@/model/floorPlanActive'
 import { uid } from '@/model/ids'
 import { MAX_REFERENCE_WIDTH, MIN_REFERENCE_WIDTH, useReferencePlan, type ReferencePlan, type ScaleMeasurement } from '@/model/referencePlan'
 import { formatLength, useUnits, type Units } from '@/model/units'
@@ -96,10 +96,8 @@ export function ScaleCalibration({ sessionKey, plan, image, onApply, onCancel }:
 
   // Covers the scene: the 3D toolbars hide and the app's global shortcuts stay off (App.tsx)
   useEffect(() => {
-    useFloorPlanEditor.getState().setActiveWorkspace(sessionKey)
-    return () => {
-      if (useFloorPlanEditor.getState().activeWorkspace === sessionKey) useFloorPlanEditor.getState().setActiveWorkspace(null)
-    }
+    setActiveWorkspace(sessionKey)
+    return () => leaveWorkspace(sessionKey)
   }, [sessionKey])
 
   // Lines that are not applied yet stay with the plan, so going to another step and back keeps them
@@ -108,7 +106,7 @@ export function ScaleCalibration({ sessionKey, plan, image, onApply, onCancel }:
   }, [lines, plan.measurements, plan.scaleDraft, sessionKey])
 
   const removeLine = useCallback((id: string) => {
-    const next = lines.filter(line => line.id !== id)
+    const next = lines.filter((line) => line.id !== id)
     setLines(next)
     setSelected(null)
     setFocused(null)
@@ -136,7 +134,7 @@ export function ScaleCalibration({ sessionKey, plan, image, onApply, onCancel }:
     return () => window.removeEventListener('keydown', keydown)
   }, [start, drag, adding, lines, selected, plan.measurements, onCancel, removeLine, dropDrag])
 
-  const moveEnd = (id: string, end: End, point: Point2) => setLines(previous => previous.map(line => line.id === id ? { ...line, [end]: point } : line))
+  const moveEnd = (id: string, end: End, point: Point2) => setLines((previous) => previous.map((line) => line.id === id ? { ...line, [end]: point } : line))
 
   const finishLine = (from: Point2, to: Point2, touch: boolean) => {
     setStart(null)
@@ -163,7 +161,7 @@ export function ScaleCalibration({ sessionKey, plan, image, onApply, onCancel }:
   const pointerMove = (event: PointerEvent<SVGSVGElement>) => {
     const point = normalizedPoint(event, event.currentTarget)
     if (drag) {
-      const line = lines.find(entry => entry.id === drag.id)
+      const line = lines.find((entry) => entry.id === drag.id)
       if (!line) return
       const end = straighten(plan, drag.end === 'a' ? line.b : line.a, point, event.shiftKey)
       moveEnd(drag.id, drag.end, end)
@@ -213,7 +211,7 @@ export function ScaleCalibration({ sessionKey, plan, image, onApply, onCancel }:
 
   const result = calibrate(plan, lines)
   const fit = result.ok ? result.fit : null
-  const axes = new Set(lines.map(line => lineAxis(plan, line)))
+  const axes = new Set(lines.map((line) => lineAxis(plan, line)))
   const hint = full ? ''
     : !lines.length ? t('Draw along the longest labeled dimension. Click or drag from exactly where its dimension line starts to where it ends.')
     : !axes.has('vertical') ? t('Add a vertical measurement to catch mistakes and a stretched image.')
@@ -228,7 +226,7 @@ export function ScaleCalibration({ sessionKey, plan, image, onApply, onCancel }:
   }
 
   const xy = (point: Point2) => ({ x: point.x * BOARD_WIDTH, y: point.y * boardHeight })
-  const focusedLine = focused && lines.find(line => line.id === focused.id)
+  const focusedLine = focused && lines.find((line) => line.id === focused.id)
   const loupe = cursor ?? (focused && focusedLine ? focusedLine[focused.end] : null)
   const nextColor = COLORS[lines.length % COLORS.length]
   const iconButton = 'grid h-10 w-10 place-items-center rounded-lg border border-line bg-surface'
@@ -237,14 +235,14 @@ export function ScaleCalibration({ sessionKey, plan, image, onApply, onCancel }:
     <section ref={surface} tabIndex={-1} style={{ outline: 'none' }} data-calibration data-night={night} className="pointer-events-auto fixed inset-x-0 bottom-0 top-16 z-[45] flex flex-col bg-ground text-ink lg:right-(--panel) lg:z-[26]" aria-label={t('Calibrate scale')}>
       <header className="flex items-center gap-1 border-b border-line bg-card px-3 py-2">
         <strong className="mr-auto min-w-0 truncate px-1 text-sm">{t('Calibrate scale')}</strong>
-        <button type="button" aria-pressed={panMode} title={`${t('Pan')} (Space)`} aria-label={t('Pan')} onClick={() => setPanMode(value => !value)} className={`grid h-10 w-10 place-items-center rounded-lg border ${panMode ? 'border-brand bg-brand-50 text-brand' : 'border-line bg-surface'}`}><Hand size={15} /></button>
+        <button type="button" aria-pressed={panMode} title={`${t('Pan')} (Space)`} aria-label={t('Pan')} onClick={() => setPanMode((value) => !value)} className={`grid h-10 w-10 place-items-center rounded-lg border ${panMode ? 'border-brand bg-brand-50 text-brand' : 'border-line bg-surface'}`}><Hand size={15} /></button>
         <button type="button" title={t('Fit to view')} aria-label={t('Fit to view')} onClick={fitView} className={iconButton}><Focus size={15} /></button>
         <button type="button" title={t('Zoom out')} aria-label={t('Zoom out')} onClick={() => zoomCenter(1 / 1.25)} className={iconButton}><ZoomOut size={15} /></button>
         <button type="button" title={t('Zoom in')} aria-label={t('Zoom in')} onClick={() => zoomCenter(1.25)} className={iconButton}><ZoomIn size={15} /></button>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div ref={viewport} data-calibration-viewport {...handlers} onContextMenu={event => event.preventDefault()}
+        <div ref={viewport} data-calibration-viewport {...handlers} onContextMenu={(event) => event.preventDefault()}
           className={`relative min-h-0 min-w-0 flex-1 touch-none overflow-hidden ${panning ? 'cursor-grabbing' : panMode || !drawing ? 'cursor-grab' : ''}`}>
           <div data-calibration-board className="absolute bg-white shadow-2xl" style={boardStyle}>
             <img src={image} alt={t('Reference floor plan')} draggable={false} className="absolute inset-0 h-full w-full select-none" />
@@ -266,13 +264,13 @@ export function ScaleCalibration({ sessionKey, plan, image, onApply, onCancel }:
                     <circle r={11} fill={color} stroke="white" strokeWidth={2} />
                     <text textAnchor="middle" dominantBaseline="central" fontSize={12} fontWeight="bold" fill="white">{index + 1}</text>
                   </g>
-                  {(['a', 'b'] as const).map(end => {
+                  {(['a', 'b'] as const).map((end) => {
                     const point = end === 'a' ? a : b
                     const isFocused = focused?.id === line.id && focused.end === end
                     return <g key={end} role="button" tabIndex={drawing ? -1 : 0} data-calibration-end={end} className="cursor-move" style={{ outline: 'none' }}
                       aria-label={end === 'a' ? t('Start of line {n}: move it with the arrow keys', { n: index + 1 }) : t('End of line {n}: move it with the arrow keys', { n: index + 1 })}
                       onFocus={() => { setFocused({ id: line.id, end }); setSelected(line.id) }} onBlur={() => setFocused(null)}
-                      onKeyDown={event => nudge(event, line, end)} onPointerDown={event => grab(event, line, end)}>
+                      onKeyDown={(event) => nudge(event, line, end)} onPointerDown={(event) => grab(event, line, end)}>
                       <circle cx={point.x} cy={point.y} r={20 * px} fill="transparent" />
                       <circle cx={point.x} cy={point.y} r={(isFocused ? 10 : 7) * px} fill="white" fillOpacity={0.5} stroke={color} strokeWidth={(isFocused ? 4 : 2.5) * px} />
                       <circle cx={point.x} cy={point.y} r={1.5 * px} fill={color} />
@@ -306,7 +304,7 @@ export function ScaleCalibration({ sessionKey, plan, image, onApply, onCancel }:
                 <span className="mt-2 grid h-6 w-6 shrink-0 place-items-center rounded-full font-bold text-white" style={{ background: COLORS[index % COLORS.length] }}>{index + 1}</span>
                 <div className="min-w-0 flex-1">
                   <LengthField id={`length-${line.id}`} hideLabel label={t('Length of line {n}', { n: index + 1 })} value={line.distance}
-                    onLive={distance => setLines(previous => previous.map(entry => entry.id === line.id ? { ...entry, distance } : entry))} />
+                    onLive={(distance) => setLines((previous) => previous.map((entry) => entry.id === line.id ? { ...entry, distance } : entry))} />
                   {deviation !== null && <p data-calibration-error className={Math.abs(deviation) > GOOD_ERROR ? 'text-orange-500' : 'text-ink-3'}>{t('{percent} off', { percent: percent(deviation) })}</p>}
                   {fit?.suspect === index && <p data-calibration-suspect className="font-semibold text-orange-500">{t('Only this line disagrees with the others.')}</p>}
                 </div>
@@ -315,7 +313,7 @@ export function ScaleCalibration({ sessionKey, plan, image, onApply, onCancel }:
             })}
             {lines.length > 0 && (full
               ? <p className="text-ink-3">{tn(MAX_MEASUREMENTS, 'You can add up to {count} measurement.', 'You can add up to {count} measurements.')}</p>
-              : <button type="button" data-calibration-add aria-pressed={adding} onClick={() => { setStart(null); setAdding(value => !value) }} className={`flex min-h-10 items-center justify-center gap-1 rounded-lg border px-2 font-semibold ${adding ? 'border-brand bg-brand-50 text-brand' : 'border-line'}`}><Plus size={14} />{t('Add measurement')}</button>)}
+              : <button type="button" data-calibration-add aria-pressed={adding} onClick={() => { setStart(null); setAdding((value) => !value) }} className={`flex min-h-10 items-center justify-center gap-1 rounded-lg border px-2 font-semibold ${adding ? 'border-brand bg-brand-50 text-brand' : 'border-line'}`}><Plus size={14} />{t('Add measurement')}</button>)}
             {fit?.stretch && <div data-calibration-stretch className="grid gap-2 rounded-lg border border-orange-400/60 p-2">
               <p>{t('Horizontal and vertical scales differ by {percent}. If all lengths are right, the image is stretched.', { percent: percent(fit.stretch.difference) })}</p>
               <button type="button" onClick={correctImage} className="min-h-10 rounded-lg border border-orange-400 px-2 font-semibold">{t('Correct image and apply')}</button>

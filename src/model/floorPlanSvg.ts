@@ -51,9 +51,9 @@ export async function isSvg(file: Blob): Promise<boolean> {
 function checkEntities(text: string) {
   const all = text.match(/<!ENTITY/gi)?.length ?? 0
   if (!all) return
-  const simple = [...text.matchAll(/<!ENTITY\s+[\w:.-]{1,100}\s+(?:"([^"]{0,200})"|'([^']{0,200})')\s*>/g)].map(match => match[1] ?? match[2])
+  const simple = [...text.matchAll(/<!ENTITY\s+[\w:.-]{1,100}\s+(?:"([^"]{0,200})"|'([^']{0,200})')\s*>/g)].map((match) => match[1] ?? match[2])
   const uses = text.match(/&[^#;\s][^;\s]{0,60};/g)?.length ?? 0
-  if (simple.length !== all || uses > MAX_ENTITY_USES || simple.some(value => /[&%<]/.test(value))) throw tooComplex()
+  if (simple.length !== all || uses > MAX_ENTITY_USES || simple.some((value) => /[&%<]/.test(value))) throw tooComplex()
 }
 
 /**
@@ -67,7 +67,7 @@ function cleanStyle(css: string): string {
     .replace(/\/\*[\s\S]*?(?:\*\/|$)/g, '')
     .replace(/@(?:import|namespace|charset)[^;]*;?/gi, '')
     .replace(/@font-face[^}]*\}?/gi, '')
-    .replace(/url\([^)]*\)?/gi, url => (/^url\(\s*["']?#/i.test(url) ? url : 'none'))
+    .replace(/url\([^)]*\)?/gi, (url) => (/^url\(\s*["']?#/i.test(url) ? url : 'none'))
     .replace(/(?:image-set|image|src)\(/gi, 'none(')
     .replace(/data:/gi, 'none:')
     .replace(/filter\s*:/gi, 'none:')
@@ -78,7 +78,7 @@ function embedded(href: string): Uint8Array<ArrayBuffer> | null {
   const match = /^\s*data:image\/(?:png|jpe?g|webp);base64,/i.exec(href)
   if (!match) return null
   try {
-    return Uint8Array.from(atob(href.slice(match[0].length)), character => character.charCodeAt(0))
+    return Uint8Array.from(atob(href.slice(match[0].length)), (character) => character.charCodeAt(0))
   } catch {
     return null
   }
@@ -139,7 +139,7 @@ function countDrawn(root: Element): number {
     let sum = 1
     for (const child of element.children) sum += count(child)
     for (const { name, value } of element.attributes) {
-      const references = name === 'href' ? (element.localName !== 'a' && value.startsWith('#') ? [value.slice(1)] : []) : [...value.matchAll(/url\(\s*["']?#([^"')\s]+)/gi)].map(match => match[1])
+      const references = name === 'href' ? (element.localName !== 'a' && value.startsWith('#') ? [value.slice(1)] : []) : [...value.matchAll(/url\(\s*["']?#([^"')\s]+)/gi)].map((match) => match[1])
       for (const id of references) {
         const used = ids.get(id)
         if (used) sum += count(used)

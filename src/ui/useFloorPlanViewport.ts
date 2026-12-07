@@ -96,7 +96,7 @@ export function useFloorPlanViewport({ aspect, image, dragPan, onPinch }: Option
     const node = viewport.current
     if (!node) return
     const top = covered()
-    setTransform(previous => {
+    setTransform((previous) => {
       const x = previous.x + point.x * BOARD_WIDTH * previous.scale, y = previous.y + point.y * boardHeight * previous.scale
       const margin = Math.min(60, node.clientWidth / 4, node.clientHeight / 4)
       const dx = Math.max(0, margin - x) - Math.max(0, x - (node.clientWidth - margin)), dy = Math.max(0, top + margin - y) - Math.max(0, y - (node.clientHeight - margin))
@@ -139,7 +139,7 @@ export function useFloorPlanViewport({ aspect, image, dragPan, onPinch }: Option
       const point = local(event.clientX, event.clientY)
       // Trackpad pinch arrives as ctrl + wheel with small deltas: zoom a little faster
       const factor = Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.0015))
-      setTransform(previous => zoomFloorPlanAt(previous, point, previous.scale * factor))
+      setTransform((previous) => zoomFloorPlanAt(previous, point, previous.scale * factor))
     }
     node.addEventListener('wheel', wheel, { passive: false })
     return () => node.removeEventListener('wheel', wheel)
@@ -217,7 +217,7 @@ export function useFloorPlanViewport({ aspect, image, dragPan, onPinch }: Option
 
   const zoomCenter = (factor: number) => {
     const node = viewport.current
-    if (node) setTransform(previous => zoomFloorPlanAt(previous, { x: node.clientWidth / 2, y: node.clientHeight / 2 }, previous.scale * factor))
+    if (node) setTransform((previous) => zoomFloorPlanAt(previous, { x: node.clientWidth / 2, y: node.clientHeight / 2 }, previous.scale * factor))
   }
 
   return {

@@ -122,16 +122,16 @@ const MAX_DEPTH_RATIO = 8
 
 /** Lengths of the sides of a view in its source (top, right, bottom, left); null when it is too small or reaches the horizon */
 function viewSides(toSource: Projection, source: { width: number; height: number }): number[] | null {
-  const depths = UNIT_CORNERS.map(corner => depthAt(toSource, corner))
+  const depths = UNIT_CORNERS.map((corner) => depthAt(toSource, corner))
   if (!(Math.min(...depths) > 0) || Math.max(...depths) > Math.min(...depths) * MAX_DEPTH_RATIO) return null
-  const corners = UNIT_CORNERS.map(corner => project(toSource, corner))
+  const corners = UNIT_CORNERS.map((corner) => project(toSource, corner))
   const size = (from: Point2, to: Point2, width: number, height: number) => Math.hypot((to.x - from.x) * width, (to.y - from.y) * height)
   const sides = (width: number, height: number) => corners.map((corner, index) => size(corner, corners[(index + 1) % 4], width, height))
   return Math.min(...sides(1, 1)) >= MIN_VIEW ? sides(source.width, source.height) : null
 }
 
 /** Measured lines through a map; a line that would be cut at the horizon has lost its length and goes */
-const moveLines = (lines: ScaleMeasurement[], map: Projection) => lines.flatMap(line => {
+const moveLines = (lines: ScaleMeasurement[], map: Projection) => lines.flatMap((line) => {
   const ends = projectLine(map, line.a, line.b, true)
   return ends ? [{ ...line, a: ends[0], b: ends[1] }] : []
 })
@@ -185,7 +185,7 @@ function changeView(key: string, toOld: Projection, { reset = false, aspect: str
     editor.save(key, {
       rooms: session.rooms && remapRooms(session.rooms, toOld, scale),
       excluded: remapRooms(session.excluded, toOld, scale),
-      edits: session.edits.flatMap(edit => {
+      edits: session.edits.flatMap((edit) => {
         const ends = projectLine(toNew, edit.from, edit.to)
         return ends ? [{ ...edit, from: ends[0], to: ends[1] }] : []
       }),
@@ -235,7 +235,7 @@ export function straightenPhoto(key: string, corners: Corners): boolean {
   // The camera looked at the middle of the uploaded photo, not of a crop
   const { width, height } = plan.source
   const long = Math.max(width, height)
-  const inPhoto = corners.map(corner => {
+  const inPhoto = corners.map((corner) => {
     const p = project(plan.toSource, corner)
     return { x: ((p.x - 0.5) * width) / long, y: ((p.y - 0.5) * height) / long }
   }) as Corners

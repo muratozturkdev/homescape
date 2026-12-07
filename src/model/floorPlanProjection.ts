@@ -23,7 +23,7 @@ export function project(m: Projection, p: Point2): Point2 {
 /** Keeps the numbers near 1 after several steps; never changes the sign */
 function scaled(m: number[]): Projection {
   const size = Math.max(Math.abs(m[6]), Math.abs(m[7]), Math.abs(m[8]))
-  return (size > 0 && Number.isFinite(size) ? m.map(value => value / size) : m) as Projection
+  return (size > 0 && Number.isFinite(size) ? m.map((value) => value / size) : m) as Projection
 }
 
 /** First `inner`, then `outer` */
@@ -41,7 +41,7 @@ export function invert([a, b, c, d, e, f, g, h, i]: Projection): Projection | nu
   const det = a * A + b * B + c * C
   const size = Math.max(Math.abs(a), Math.abs(b), Math.abs(d), Math.abs(e)) ** 2 * Math.max(Math.abs(g), Math.abs(h), Math.abs(i))
   if (!Number.isFinite(det) || !(Math.abs(det) > size * 1e-9)) return null
-  return scaled([A, c * h - b * i, b * f - c * e, B, a * i - c * g, c * d - a * f, C, b * g - a * h, a * e - b * d].map(value => value / det))
+  return scaled([A, c * h - b * i, b * f - c * e, B, a * i - c * g, c * d - a * f, C, b * g - a * h, a * e - b * d].map((value) => value / det))
 }
 
 export const isAffine = (m: Projection) => Math.abs(m[6]) + Math.abs(m[7]) < 1e-9 * Math.abs(m[8])
@@ -62,7 +62,7 @@ export function squareToCorners([p0, p1, p2, p3]: Corners): Projection | null {
   if (!Number.isFinite(det) || Math.abs(det) < 1e-12) return null
   const g = (sx * dy2 - dx2 * sy) / det, h = (dx1 * sy - sx * dy1) / det
   const m: Projection = [p1.x - p0.x + g * p1.x, p3.x - p0.x + h * p3.x, p0.x, p1.y - p0.y + g * p1.y, p3.y - p0.y + h * p3.y, p0.y, g, h, 1]
-  return UNIT_CORNERS.every(corner => depthAt(m, corner) > 1e-6) && invert(m) ? m : null
+  return UNIT_CORNERS.every((corner) => depthAt(m, corner) > 1e-6) && invert(m) ? m : null
 }
 
 /** Farther away than this (in image sizes) the exact place of a point no longer matters */

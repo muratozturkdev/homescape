@@ -370,8 +370,8 @@ function readDrawing({ pixels: original, width, height }: DetectionInput, option
   if (options.hatchRadius > 0) dark.set(closeHatchGaps(dark, width, height, options.hatchRadius))
   // Then thin lines go, such as dimensions and parts of letters: the opposite of closing gaps
   if (options.hatchNoiseFilter && options.hatchRadius > 0) {
-    const inverted = dark.map(value => 1 - value)
-    dark.set(closeHatchGaps(inverted, width, height, 1).map(value => 1 - value))
+    const inverted = dark.map((value) => 1 - value)
+    dark.set(closeHatchGaps(inverted, width, height, 1).map((value) => 1 - value))
   }
   return { brightness, dark, evidence }
 }

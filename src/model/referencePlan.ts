@@ -75,9 +75,7 @@ export interface ReferencePlan {
   opacity: number
   visible: boolean
 }
-type ReferenceSettings = Partial<
-  Omit<ReferencePlan, 'id' | 'name'>
->
+type ReferenceSettings = Partial<Omit<ReferencePlan, 'id' | 'name'>>
 
 interface ReferenceState {
   plans: Record<string, ReferencePlan>
@@ -210,86 +208,61 @@ export function workingImage(source: HTMLCanvasElement): HTMLCanvasElement | nul
   return scale < 1 ? scaledCanvas(source, scale) : source
 }
 
-export const referenceKey = (
-  homeId: string,
-  levelId: string,
-) => `${homeId}:${levelId}`
+export const referenceKey = (homeId: string, levelId: string) => `${homeId}:${levelId}`
 
-export const useReferencePlan = create<ReferenceState>(
-  (set) => ({
-    plans: {},
+export const useReferencePlan = create<ReferenceState>((set) => ({
+  plans: {},
 
-    load: async (key, file, beforeReplace) => {
-      // The kind of image comes from its content: some systems give files no type
-      if (file.size > MAX_FILE_MB * 1024 * 1024) throw new UserError(t('The file is too large. Use an image under {size} MB.', { size: MAX_FILE_MB }))
+  load: async (key, file, beforeReplace) => {
+    // The kind of image comes from its content: some systems give files no type
+    if (file.size > MAX_FILE_MB * 1024 * 1024) throw new UserError(t('The file is too large. Use an image under {size} MB.', { size: MAX_FILE_MB }))
+    const { canvas, aspect } = await decodeReference(file)
+    const image = workingImage(canvas)
+    if (!image) throw damagedImage()
+    await beforeReplace?.()
+    const plan: ReferencePlan = {
+      id: uid('ref'),
+      image,
+      source: canvas,
+      toSource: IDENTITY,
+      revision: 0,
+      name: file.name,
+      aspect,
+      width: DEFAULT_REFERENCE_WIDTH,
+      scaleSource: 'none',
+      measurements: [],
+      step: 'image',
+      open: true,
+      scaleDraft: null,
+      imageDraft: null,
+      cornerDraft: null,
+      x: 0,
+      z: 0,
+      rotation: 0,
+      opacity: 0.65,
+      visible: true,
+    }
+    // A new image is a different coordinate frame: the old corrections go in the same step, only after decoding
+    // succeeded, so they can never be applied to the new image.
+    useFloorPlanEditor.getState().remove(key)
+    set((s) => ({ plans: { ...s.plans, [key]: plan } }))
+  },
 
-      const { canvas, aspect } = await decodeReference(file)
-      const image = workingImage(canvas)
-      if (!image) throw damagedImage()
-      await beforeReplace?.()
-      const plan: ReferencePlan = {
-        id: uid('ref'),
-        image,
-        source: canvas,
-        toSource: IDENTITY,
-        revision: 0,
-        name: file.name,
-        aspect,
-        width: DEFAULT_REFERENCE_WIDTH,
-        scaleSource: 'none',
-        measurements: [],
-        step: 'image',
-        open: true,
-        scaleDraft: null,
-        imageDraft: null,
-        cornerDraft: null,
-        x: 0,
-        z: 0,
-        rotation: 0,
-        opacity: 0.65,
-        visible: true,
-      }
+  update: (key, patch) =>
+    set((s) => {
+      const plan = s.plans[key]
+      return plan ? { plans: { ...s.plans, [key]: { ...plan, ...patch } } } : s
+    }),
 
-      // A new image is a different coordinate frame: the old corrections go in the same step, only after decoding
-      // succeeded, so they can never be applied to the new image.
-      useFloorPlanEditor.getState().remove(key)
+  remove: (key) =>
+    set((s) => {
+      const plans = { ...s.plans }
+      delete plans[key]
+      return { plans }
+    }),
 
-      set((s) => ({
-        plans: {
-          ...s.plans,
-          [key]: plan,
-        },
-      }))
-    },
-
-    update: (key, patch) =>
-      set((s) => {
-        const plan = s.plans[key]
-
-        if (!plan) return s
-
-        return {
-          plans: {
-            ...s.plans,
-            [key]: {
-              ...plan,
-              ...patch,
-            },
-          },
-        }
-      }),
-
-    remove: (key) =>
-      set((s) => {
-        const plans = { ...s.plans }
-        delete plans[key]
-
-        return { plans }
-      }),
-
-    put: (key, plan) => set((s) => ({ plans: { ...s.plans, [key]: plan } })),
-  }),
-)
+  put: (key, plan) => set((s) => ({ plans: { ...s.plans, [key]: plan } })),
+}))
 
 /** Moves a reference and its corrections to another floor */
 export function moveReference(from: string, to: string) {

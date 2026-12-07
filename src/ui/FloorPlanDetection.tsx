@@ -11,6 +11,7 @@ import { detectRooms, isAbort } from '@/model/floorPlanDetector'
 import { doorSymbolReader } from '@/model/floorPlanDoors'
 import type { Point2 } from '@/model/floorPlanCoordinates'
 import { createFloorPlanEditorSession, useFloorPlanEditor, type FloorPlanEditorSession } from '@/model/floorPlanEditor'
+import { leaveWorkspace, setActiveWorkspace } from '@/model/floorPlanActive'
 import { closingEdit, explainArea, type AreaAnswer, type PlanGap } from '@/model/floorPlanGaps'
 import { imageOptions, redone, remembered, reviewTasks, undone, withDetection, type PlanArea, type ReviewTask } from '@/model/floorPlanGuide'
 import { buildFloorPlanImport, countOpeningCandidates, readOpeningMask, type FloorPlanImport, type OpeningCandidateCounts } from '@/model/floorPlanImport'
@@ -57,14 +58,14 @@ interface Props {
 /** Detect and Review steps: runs detection, changes the correction session and shows the large 2D surfaces */
 export function FloorPlanDetection({ sessionKey, plan, image }: Props) {
   // The session lives in its store only, so leaving this panel, a new scale or a reload never has a second copy to lose
-  const session = useFloorPlanEditor(s => s.sessions[sessionKey]) ?? NEW_SESSION
+  const session = useFloorPlanEditor((s) => s.sessions[sessionKey]) ?? NEW_SESSION
   const current = useCallback((): FloorPlanEditorSession => useFloorPlanEditor.getState().sessions[sessionKey] ?? NEW_SESSION, [sessionKey])
   const save = useCallback((patch: Partial<FloorPlanEditorSession>) => useFloorPlanEditor.getState().save(sessionKey, patch), [sessionKey])
   const level = useLayout(activeLevel)
-  const levels = useLayout(s => s.layout?.levels)
-  const aboveStreet = useLayout(s => streetFloors(s.layout, activeLevel(s)) > 0)
-  const areas = useHa(s => s.registry?.areas) ?? NO_AREAS
-  const live = useHa(s => s.source?.kind === 'live')
+  const levels = useLayout((s) => s.layout?.levels)
+  const aboveStreet = useLayout((s) => streetFloors(s.layout, activeLevel(s)) > 0)
+  const areas = useHa((s) => s.registry?.areas) ?? NO_AREAS
+  const live = useHa((s) => s.source?.kind === 'live')
   const { rooms, wallMask, selectedRoom, includeDoors, includeWindows, narrowOpenings, adaptiveDoorWidths, cleanGeometry, strictOpenings } = session
 
   const [detecting, setDetecting] = useState(false)
@@ -89,25 +90,25 @@ export function FloorPlanDetection({ sessionKey, plan, image }: Props) {
   const [shownIndex, setShownIndex] = useState(0)
 
   const surface = plan.open && (plan.step === 'detect' || plan.step === 'review')
-  const chosen = rooms?.find(room => room.id === selectedRoom) ?? null
+  const chosen = rooms?.find((room) => room.id === selectedRoom) ?? null
   // Counts belong to the exact mask they were read from; a slower earlier read never replaces them
   const counts = candidates?.mask === wallMask ? candidates.counts : null
   // Choices are only offered for the image, scale and painted corrections they were made from
   const shownChoices = choices && !detecting && session.autoType && choices.plan.revision === plan.revision && choices.plan.width === plan.width && choices.plan.aspect === plan.aspect
     && choices.results[0].options.wallColor === session.options.wallColor && choices.results[0].options.wallHex === session.options.wallHex && (choices.fresh || choices.edits === session.edits) ? choices : null
   const candidate = plan.step === 'detect' ? shownChoices?.results[shownIndex]?.result : undefined
-  const selectedDoor = preview?.items.find(item => item.id === selectedItemId && item.kind === 'door') ?? null
+  const selectedDoor = preview?.items.find((item) => item.id === selectedItemId && item.kind === 'door') ?? null
   const issues = preview ? validateFloorPlanImport(preview) : []
 
   // Which area every room gets, found again when a name, a choice or the connection changes
   const { links, owners, areaNames } = useMemo(() => {
-    const owners = new Map((levels ?? []).flatMap(entry => entry.rooms).flatMap(room => room.areaId ? [[room.areaId, room.name] as const] : []))
+    const owners = new Map((levels ?? []).flatMap((entry) => entry.rooms).flatMap((room) => room.areaId ? [[room.areaId, room.name] as const] : []))
     const links = linkAreas(rooms ?? [], areas, new Set(owners.keys()), live)
     for (const room of rooms ?? []) {
       const link = links.get(room.id)
       if (link) owners.set(link.areaId, roomLabel(room))
     }
-    return { links, owners, areaNames: new Map(areas.map(area => [area.area_id, area.name])) }
+    return { links, owners, areaNames: new Map(areas.map((area) => [area.area_id, area.name])) }
   }, [rooms, levels, areas, live])
 
   // Leaving the floor stops the background work
@@ -117,10 +118,8 @@ export function FloorPlanDetection({ sessionKey, plan, image }: Props) {
   // home unmounts this panel, which releases it even though the plan remembers that its surface was open.
   useEffect(() => {
     if (!surface) return
-    useFloorPlanEditor.getState().setActiveWorkspace(sessionKey)
-    return () => {
-      if (useFloorPlanEditor.getState().activeWorkspace === sessionKey) useFloorPlanEditor.getState().setActiveWorkspace(null)
-    }
+    setActiveWorkspace(sessionKey)
+    return () => leaveWorkspace(sessionKey)
   }, [surface, sessionKey])
 
   useEffect(() => {
@@ -135,7 +134,7 @@ export function FloorPlanDetection({ sessionKey, plan, image }: Props) {
     if (!wallMask) return
     let cancelled = false
     void readOpeningMask(wallMask).then(
-      mask => { if (!cancelled) setCandidates({ mask: wallMask, counts: countOpeningCandidates(mask) }) },
+      (mask) => { if (!cancelled) setCandidates({ mask: wallMask, counts: countOpeningCandidates(mask) }) },
       () => { if (!cancelled) setCandidates(null) },
     )
     return () => { cancelled = true }
@@ -148,7 +147,7 @@ export function FloorPlanDetection({ sessionKey, plan, image }: Props) {
   useEffect(() => {
     if (!asked || asked.image !== plan.image || !rooms || !wallMask) return
     let cancelled = false
-    void readOpeningMask(wallMask).then(mask => {
+    void readOpeningMask(wallMask).then((mask) => {
       if (cancelled) return
       const answer = explainArea(mask, detectedWidth, asked.point, rooms, excluded, minRoomArea)
       if (answer.kind === 'room') {
@@ -218,7 +217,7 @@ export function FloorPlanDetection({ sessionKey, plan, image }: Props) {
     setChoices(null)
     const forImage = imageOptions(current().options)
     const presets = Object.keys(DETECTION_PRESETS) as DetectionPreset[]
-    const settings = presets.map(preset => ({ ...DETECTION_PRESETS[preset], ...forImage }))
+    const settings = presets.map((preset) => ({ ...DETECTION_PRESETS[preset], ...forImage }))
     const jobs = await run(settings, edits, true)
     if (!jobs) return
     const ranked = rankDetections(jobs.flatMap(({ result, measures }, index) => measures ? [{ preset: presets[index], result, measures }] : []))
@@ -285,17 +284,17 @@ export function FloorPlanDetection({ sessionKey, plan, image }: Props) {
     const before = current()
     if (before.rooms) save({ rooms: change(before.rooms), history: remembered(before), roomEdits: true, ...more })
   }
-  const changeRoom = (id: number, change: (room: DetectedRoom) => DetectedRoom) => changeRooms(all => all.map(room => room.id === id ? { ...change(room), unclear: undefined } : room))
+  const changeRoom = (id: number, change: (room: DetectedRoom) => DetectedRoom) => changeRooms((all) => all.map((room) => room.id === id ? { ...change(room), unclear: undefined } : room))
 
   const changes: RoomChanges = {
     // Type and area follow the name until the user chooses them
-    rename: (id, name) => changeRoom(id, room => ({ ...room, name: name || undefined })),
-    setType: (id, spaceType) => changeRoom(id, room => ({ ...room, spaceType, typeSet: true })),
-    setArea: (id, areaId) => changeRoom(id, room => ({ ...room, areaId })),
-    confirm: id => changeRoom(id, room => room),
-    exclude: id => {
-      const room = current().rooms?.find(entry => entry.id === id)
-      if (room) changeRooms(all => all.filter(entry => entry.id !== id), { excluded: [...current().excluded, room], selectedRoom: null })
+    rename: (id, name) => changeRoom(id, (room) => ({ ...room, name: name || undefined })),
+    setType: (id, spaceType) => changeRoom(id, (room) => ({ ...room, spaceType, typeSet: true })),
+    setArea: (id, areaId) => changeRoom(id, (room) => ({ ...room, areaId })),
+    confirm: (id) => changeRoom(id, (room) => room),
+    exclude: (id) => {
+      const room = current().rooms?.find((entry) => entry.id === id)
+      if (room) changeRooms((all) => all.filter((entry) => entry.id !== id), { excluded: [...current().excluded, room], selectedRoom: null })
       setMerging(null)
     },
     setMerging,
@@ -305,18 +304,18 @@ export function FloorPlanDetection({ sessionKey, plan, image }: Props) {
   function restoreExcluded(only?: number) {
     const left = current().excluded
     const back = left.filter((_, index) => only === undefined || index === only)
-    changeRooms(all => {
-      let id = Math.max(0, ...all.map(room => room.id))
-      return [...all, ...back.map(room => ({ ...room, id: ++id }))].sort((a, b) => b.area - a.area)
-    }, { excluded: left.filter(room => !back.includes(room)) })
+    changeRooms((all) => {
+      let id = Math.max(0, ...all.map((room) => room.id))
+      return [...all, ...back.map((room) => ({ ...room, id: ++id }))].sort((a, b) => b.area - a.area)
+    }, { excluded: left.filter((room) => !back.includes(room)) })
   }
 
   function selectRoom(id: number) {
     setAsked(null)
-    const first = merging === null ? null : current().rooms?.find(room => room.id === merging)
-    const second = current().rooms?.find(room => room.id === id)
+    const first = merging === null ? null : current().rooms?.find((room) => room.id === merging)
+    const second = current().rooms?.find((room) => room.id === id)
     if (first && second && first !== second) {
-      changeRooms(all => all.filter(room => room.id !== second.id).map(room => room.id === first.id ? { ...mergeDetectedRooms(room, second), unclear: undefined } : room), { selectedRoom: first.id })
+      changeRooms((all) => all.filter((room) => room.id !== second.id).map((room) => room.id === first.id ? { ...mergeDetectedRooms(room, second), unclear: undefined } : room), { selectedRoom: first.id })
       setMerging(null)
       return
     }
@@ -358,7 +357,7 @@ export function FloorPlanDetection({ sessionKey, plan, image }: Props) {
 
   function generate() {
     if (!preview) return
-    if (issues.some(issue => issue.severity === 'error')) {
+    if (issues.some((issue) => issue.severity === 'error')) {
       setImportError(t('Resolve the readiness errors before generating the floor plan.'))
       return
     }
@@ -372,7 +371,7 @@ export function FloorPlanDetection({ sessionKey, plan, image }: Props) {
       const link = rooms?.[index] && links.get(rooms[index].id)
       return link ? { ...room, areaId: link.areaId } : room
     })
-    state.setLayout({ ...state.layout, levels: state.layout.levels.map(l => l.id === target.id ? { ...l, rooms: generated, items: preview.items } : l) }, state.unplaced)
+    state.setLayout({ ...state.layout, levels: state.layout.levels.map((l) => l.id === target.id ? { ...l, rooms: generated, items: preview.items } : l) }, state.unplaced)
     state.setLevel(target.id)
     state.setMode('edit')
     useReferencePlan.getState().update(sessionKey, { visible: false, open: false })
@@ -430,10 +429,10 @@ export function FloorPlanDetection({ sessionKey, plan, image }: Props) {
         onPickCancel={() => setPicking('off')}
         asked={shownAnswer && answer ? { point: shownAnswer.asked.point, path: 'path' in answer ? answer.path : '', gaps: answer.kind === 'open' ? answer.gaps : [], card: answerCard('plan') } : null}
         actions={candidate ? null : actions}
-        onTool={tool => save({ tool, ...(tool === 'select' ? {} : { showWalls: true }) })}
-        onThicknessM={thicknessM => save({ thicknessM })}
-        onSnap={snap => save({ snap })}
-        onShowWalls={showWalls => save({ showWalls })}
+        onTool={(tool) => save({ tool, ...(tool === 'select' ? {} : { showWalls: true }) })}
+        onThicknessM={(thicknessM) => save({ thicknessM })}
+        onSnap={(snap) => save({ snap })}
+        onShowWalls={(showWalls) => save({ showWalls })}
         onSelectRoom={selectRoom}
         onAsk={ask}
         onAskClose={() => setAsked(null)}
@@ -464,12 +463,12 @@ export function FloorPlanDetection({ sessionKey, plan, image }: Props) {
           onClose={() => { setChoices(null); save({ autoType: false }) }}
         />}
         picking={picking !== 'off'}
-        onPicking={start => {
+        onPicking={(start) => {
           setPicking(start ? 'on' : 'off')
           if (start) openStep(sessionKey, 'detect')
         }}
         onChange={save}
-        onDetect={fresh => {
+        onDetect={(fresh) => {
           openStep(sessionKey, 'detect')
           const edits = fresh ? [] : current().edits
           void (current().autoType ? compareTypes({ edits, fresh }) : detect({ edits, fresh }))
@@ -501,7 +500,7 @@ export function FloorPlanDetection({ sessionKey, plan, image }: Props) {
         onSelectItem={setSelectedItemId}
         onEditDoor={editDoor}
         onToggleSuggestion={toggleSuggested}
-        onTurnSuggestion={id => { if (preview) setPreview(turnSuggestion(preview, id)) }}
+        onTurnSuggestion={(id) => { if (preview) setPreview(turnSuggestion(preview, id)) }}
         onGenerate={generate}
       />}
     </>

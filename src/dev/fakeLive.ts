@@ -48,9 +48,6 @@ export async function fakeLive(areas: HaArea[] = []) {
     async lengthUnit() {
       return 'km'
     },
-    async lengthUnit() {
-      return 'km'
-    },
     userData: {
       async get(key) {
         if (fakeUserData.failing) throw new Error('connection lost')

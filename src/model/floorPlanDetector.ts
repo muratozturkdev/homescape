@@ -38,7 +38,7 @@ function inWorker(jobs: DetectionJobs, signal: AbortSignal): Promise<DetectedJob
       } else if (data.type === 'done') finish(() => resolve(data.jobs))
       else finish(() => reject(new Error(data.reason)))
     }
-    worker.onerror = event => {
+    worker.onerror = (event) => {
       event.preventDefault()
       finish(() => (ready ? reject(new Error(event.message || 'worker failed')) : resolve(null)))
     }
@@ -47,7 +47,7 @@ function inWorker(jobs: DetectionJobs, signal: AbortSignal): Promise<DetectedJob
 }
 
 /** Lets the browser paint between two detections on the page */
-const pause = () => new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)))
+const pause = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
 
 /**
  * Detects rooms once per entry of `settings`, in the background where possible. Rejects with an AbortError (`isAbort`)
