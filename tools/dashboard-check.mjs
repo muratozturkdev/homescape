@@ -169,6 +169,77 @@ await p.screenshot({ path: 'shots/dashboard-customize.png' })
   await t.close()
 }
 
+// --- Devices that are not part of the home (GitHub issue #29): left out one by one in the side cards, and with them of the
+// summary tiles; what Home Assistant hides is not listed at all ---
+{
+  const c = await b.newContext({ viewport: { width: 1600, height: 1000 }, locale: 'en-US' })
+  const q = await c.newPage()
+  q.setDefaultTimeout(8000)
+  const pageErrors = []
+  q.on('pageerror', (e) => pageErrors.push(e.message))
+  await q.goto(BASE)
+  await q.waitForSelector('body[data-ready="1"]')
+  await q.waitForTimeout(800)
+  await q.evaluate(() => {
+    const set = (entity_id, state, attributes) => window.__homescape.setEntity({ entity_id, state, attributes })
+    set('lock.parents', 'locked', { friendly_name: "Parents' lock" })
+    set('lock.shed', 'locked', { friendly_name: 'Shed lock' })
+    set('sensor.server_power', '4000', { friendly_name: 'Server power', device_class: 'power', unit_of_measurement: 'W' })
+    set('binary_sensor.parents_door', 'on', { friendly_name: "Parents' door", device_class: 'door' })
+    set('switch.server', 'on', { friendly_name: 'Server' })
+  })
+  await q.click('button[role="tab"][aria-label="Dashboard"]')
+  await q.waitForSelector('#dashboard')
+  await q.waitForTimeout(500)
+  // By title: cards carry their key only while customizing
+  const TITLE = { locks: /^Locks/, energy: /^Energy/, unplaced: /^Devices not in the plan/ }
+  const card = (k) => q.locator('#dashboard section').filter({ hasText: TITLE[k] })
+  const rows = (k) => card(k).locator('[data-dash-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-dash-row')))
+  const tile = async (k) => (await q.locator(`[data-dash-chip="chip:${k}"]`).innerText()).split('\n').pop()
+  const customize = async () => {
+    await q.click('#dash-customize')
+    await q.waitForTimeout(250)
+  }
+  const others = card('unplaced').locator('button[aria-expanded]')
+  if ((await others.getAttribute('aria-expanded')) === 'false') await others.click()
+  const start = { locks: await rows('locks'), energy: await rows('energy'), others: await rows('unplaced'), power: await tile('power'), doors: await tile('openings') }
+  await customize()
+  const hide = (k, id) => card(k).locator(`[data-dash-row="${id}"] [data-dash-row-hide]`).click()
+  await hide('locks', 'lock.parents')
+  await hide('energy', 'sensor.server_power')
+  await hide('unplaced', 'switch.server')
+  await hide('unplaced', 'binary_sensor.parents_door')
+  await q.waitForTimeout(250)
+  const editing = await rows('locks')
+  await q.screenshot({ path: 'shots/dashboard-left-out.png' })
+  ok(editing.join() === start.locks.join() && start.locks.includes('lock.parents'), `While customizing a device left out keeps its place, so it can be shown again (${editing.join(', ')})`)
+  await customize()
+  const now = { locks: await rows('locks'), energy: await rows('energy'), others: await rows('unplaced'), power: await tile('power'), doors: await tile('openings') }
+  const gone = (list, id) => start[list].includes(id) && !now[list].includes(id)
+  ok(gone('locks', 'lock.parents') && now.locks.includes('lock.shed') && gone('energy', 'sensor.server_power') && gone('others', 'switch.server') && !now.others.includes('lock.parents'),
+    `Done: the devices left out are in no side card, the others stay (locks ${now.locks.join(', ')}; energy ${now.energy.length}; not in the plan ${start.others.length} -> ${now.others.length})`)
+  ok(/^[4-9]/.test(start.power) && !/^[4-9][.,]\d+ kW/.test(now.power) && Number(start.doors) - (Number(now.doors) || 0) === 1, `The summary tiles leave them out too (power ${start.power} -> ${now.power}, open doors ${start.doors} -> ${now.doors})`)
+  await q.reload()
+  await q.waitForSelector('body[data-ready="1"]')
+  const kept = await q.evaluate(() => window.__homescape.getState().layout.layout.dashboard?.leftOut ?? [])
+  ok(kept.length === 4 && kept.includes('lock.parents'), `The list is saved with the plan (${kept.join(', ')})`)
+  // Hidden in Home Assistant: not listed, unless it is in the plan
+  const lamp = async (hidden) => {
+    await q.evaluate((h) => window.__homescape.fakeLive([], h), hidden)
+    await q.waitForTimeout(500)
+    if (!(await q.$('#dashboard'))) await q.click('button[role="tab"][aria-label="Dashboard"]')
+    await q.waitForTimeout(500)
+    if (!(await card('unplaced').count())) return false
+    if ((await others.getAttribute('aria-expanded')) === 'false') await others.click()
+    return (await rows('unplaced')).includes('light.real_lamp')
+  }
+  const visible = await lamp([])
+  const hidden = await lamp(['light.real_lamp'])
+  ok(visible && !hidden, `An entity hidden in Home Assistant is not on the Dashboard (visible ${visible}, hidden ${hidden})`)
+  ok(!pageErrors.length, `No page errors while leaving devices out${pageErrors.length ? `: ${pageErrors.join(' | ')}` : ''}`)
+  await c.close()
+}
+
 ok(errors.length === 0, `No page errors${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`)
 await b.close()
 console.log(failures ? `${failures} checks failed` : 'All checks passed')

@@ -19,6 +19,8 @@ export interface HaRegistry {
   entityArea: Record<string, string | null>
   /** Hidden, disabled, or config/diagnostic category entities: not added to the plan automatically */
   skip: string[]
+  /** Hidden in Home Assistant (by the user or an integration): not on the Dashboard unless they are in the plan */
+  hidden?: string[]
   /** Manufacturer and model of the entity's device ("Apple HomePod Mini"): tells the device type when the name does not */
   entityModel?: Record<string, string>
 }

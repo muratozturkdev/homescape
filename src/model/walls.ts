@@ -88,7 +88,7 @@ export function wallItems(level: Level, room: Room, key: string, to: WallState =
 }
 
 /** The room with these open and half wall lists (empty lists are left out) */
-const withLists = (room: Room, open: string[], half: string[]): Room => {
+export const withLists = (room: Room, open: string[], half: string[]): Room => {
   const { open: _o, half: _h, ...rest } = room
   return { ...rest, ...(open.length ? { open: [...new Set(open)] } : {}), ...(half.length ? { half: [...new Set(half)] } : {}) }
 }

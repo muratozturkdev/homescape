@@ -130,6 +130,7 @@ function sourceFromConnection(conn: Connection, label: string, owned: boolean): 
         areas: areas.map(({ area_id, name, icon }) => ({ area_id, name, icon })),
         entityArea: Object.fromEntries(ents.map((e) => [e.entity_id, e.area_id ?? (e.device_id ? deviceArea.get(e.device_id) ?? null : null)])),
         skip: ents.filter((e) => e.hidden_by || e.disabled_by || e.entity_category).map((e) => e.entity_id),
+        hidden: ents.filter((e) => e.hidden_by).map((e) => e.entity_id),
         entityModel: Object.fromEntries(ents.flatMap((e) => (e.device_id && deviceModel.has(e.device_id) ? [[e.entity_id, deviceModel.get(e.device_id)!]] : []))),
       }
     },

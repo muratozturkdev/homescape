@@ -2555,6 +2555,124 @@ ok(components(L) === 1, `Inner doors are added when an old plan (without inner d
   await context.close()
 }
 
+// --- Merging rooms (GitHub issue #29): ⌘-click rooms and merge them, or merge the two rooms of a wall from its card ---
+{
+  const context = await b.newContext({ viewport: { width: 1600, height: 900 }, locale: 'en-US' })
+  await context.addInitScript(() => localStorage.setItem('homescape-units', 'metric'))
+  const q = await context.newPage()
+  q.setDefaultTimeout(8000)
+  const pageErrors = []
+  q.on('pageerror', (e) => pageErrors.push(e.message))
+  await q.goto(BASE)
+  await q.waitForSelector('body[data-ready="1"]')
+  await q.waitForTimeout(1000)
+  const state = () => q.evaluate(() => window.__homescape.getState().layout)
+  const lvl = async () => (await state()).layout.levels[0]
+  const notice = async () => (await q.evaluate(() => window.__homescape.placement())).notice ?? ''
+  // Two rooms side by side (together a rectangle), a third one behind the second (an L), a neighbor on the right; doors and a
+  // wall lamp on the shared walls, a sofa and a lamp inside. The first and the second room are open to nothing.
+  const ids = await q.evaluate(() => {
+    const s = () => window.__homescape.getState().layout
+    window.__homescape.setMode('edit')
+    const add = (name, x, z, w, d, more) => s().addRoom({ name, floor: 'wood', x, z, w, d, ...more })
+    const a = add('Den', 500, 0, 4, 4)
+    const b = add('Nook', 504, 0, 3, 4, { areaId: 'nook_area' })
+    const c = add('Annex', 504, -3, 3, 3)
+    const d = add('Hall', 507, -3, 2, 7)
+    const garden = add('Lawn', 496, 0, 4, 4, { type: 'garden', floor: 'grass' })
+    const far = add('Far', 520, 0, 3, 3)
+    const items = {
+      inner: s().addItem('door', 504.21, 2, Math.PI / 2),
+      hall: s().addItem('door', 507.21, 1.5, Math.PI / 2),
+      lamp: s().addItem('floorLamp', 501, 1, 0),
+      sofa: s().addItem('sofa', 502, 3.4, Math.PI),
+      chair: s().addItem('chair', 504.8, -2, 0),
+    }
+    // The annex is open to the hall, the nook is not: the merged wall has to stay, with its door
+    s().setWalls(c, [d], 'open')
+    s().select(null)
+    window.__homescape.planView(true)
+    window.__homescape.focusRoom(b)
+    return { a, b, c, d, garden, far, ...items }
+  })
+  await q.waitForTimeout(1500)
+  const at = (x, z) => q.evaluate(([x, z]) => window.__homescape.project(x, 0, z), [x, z])
+  const click = async (x, z, more) => {
+    const s = await at(x, z)
+    if (more) await q.keyboard.down('ControlOrMeta')
+    await q.mouse.click(s.x, s.y)
+    if (more) await q.keyboard.up('ControlOrMeta')
+    await q.waitForTimeout(250)
+  }
+  // From above, on bare floor
+  await click(502.4, 1.8)
+  const first = (await state()).selection
+  await click(505.9, 3.2, true)
+  await click(505.9, -0.9, true)
+  const picked = (await state()).multi
+  const button = q.locator('#merge-rooms')
+  const label = (await button.count()) ? (await button.textContent()).trim() : ''
+  ok(first?.id === ids.a && picked?.rooms.join() === [ids.a, ids.b, ids.c].join() && label === 'Merge 3 rooms', `⌘-click adds rooms to the selection, which offers to merge them ("${label}")`)
+  await q.screenshot({ path: 'shots/home-merge-select.png' })
+  const before = JSON.stringify(await lvl())
+  const steps = (await state()).past.length
+  await button.click()
+  await q.waitForTimeout(500)
+  const L = await lvl()
+  const den = L.rooms.find((r) => r.id === ids.a)
+  const has = (id) => L.items.some((i) => i.id === id)
+  const shape = [den, ...(den.parts ?? [])].map((r) => [r.x, r.z, r.w, r.d].join('/')).join(' ')
+  ok(shape === '500/0/7/4 504/-3/3/3' && !L.rooms.some((r) => r.id === ids.b || r.id === ids.c) && den.name === 'Den' && den.areaId === 'nook_area',
+    `Merged: one room with the first name, the two in a row are one rectangle, the third is a part (${shape}, area ${den.areaId})`)
+  ok(!has(ids.inner) && has(ids.hall) && has(ids.lamp) && has(ids.sofa) && has(ids.chair) && !(den.open ?? []).includes(ids.d),
+    `The door between the merged rooms is gone; the hall's door, its wall and everything in the rooms stay (inner ${has(ids.inner)}, hall ${has(ids.hall)}, open ${den.open ?? '-'})`)
+  ok((await state()).selection?.id === ids.a && /now one: Den\. The 1 door/.test(await notice()), `The merged room is selected and the notice says what went ("${await notice()}")`)
+  await q.screenshot({ path: 'shots/home-merged.png' })
+  await q.keyboard.press('Escape')
+  await q.keyboard.press('ControlOrMeta+z')
+  await q.waitForTimeout(400)
+  ok(JSON.stringify(await lvl()) === before && (await state()).past.length === steps, 'One undo brings the three rooms and the door back')
+
+  // Rooms that do not touch, or of different types, stay as they are and leave no undo step
+  const refuse = async (rooms) => {
+    await q.evaluate((rooms) => window.__homescape.getState().layout.setMulti({ rooms, items: [] }), rooms)
+    await q.waitForTimeout(150)
+    await button.click()
+    await q.waitForTimeout(150)
+    return notice()
+  }
+  const apart = await refuse([ids.a, ids.far])
+  const types = await refuse([ids.a, ids.garden])
+  ok(/touch each other/.test(apart) && /same type/.test(types) && JSON.stringify(await lvl()) === before && (await state()).past.length === steps, `Rooms apart and a room with a garden are refused with the reason ("${apart}", "${types}")`)
+
+  // On a phone the bar wraps instead of leaving the screen
+  await q.setViewportSize({ width: 390, height: 844 })
+  await q.evaluate((rooms) => window.__homescape.getState().layout.setMulti({ rooms, items: [] }), [ids.a, ids.b, ids.c])
+  await q.waitForTimeout(300)
+  const bar = await q.locator('[role="status"]:has(#merge-rooms)').boundingBox()
+  await q.screenshot({ path: 'shots/home-merge-phone.png' })
+  ok(bar.x >= 0 && bar.x + bar.width <= 390, `On a phone the selection bar stays on the screen (${Math.round(bar.x)} to ${Math.round(bar.x + bar.width)} px)`)
+  await q.setViewportSize({ width: 1600, height: 900 })
+
+  // The card of the wall between two rooms merges them too; the hidden rows of the second room's Dashboard card move along
+  await q.evaluate((ids) => {
+    const s = window.__homescape.getState().layout
+    s.updateDashboard((d) => ({ ...d, order: [`room:${ids.b}`, `room:${ids.a}`], hidden: [`room:${ids.b}`], rows: { [`room:${ids.b}`]: { hidden: ['x|light.y'] } } }))
+    s.select({ type: 'wall', id: ids.a, wall: ids.b })
+  }, ids)
+  await q.waitForTimeout(300)
+  const text = await q.locator('#wall-merge').innerText()
+  await q.click('#wall-merge')
+  await q.waitForTimeout(400)
+  const end = await state()
+  const one = end.layout.levels[0].rooms.find((r) => r.id === ids.a)
+  const dash = end.layout.dashboard
+  ok(/Merge the two rooms/.test(text) && /of Den/.test(text) && one.w === 7 && !one.parts?.length, `The card of the wall between two rooms merges them (${one.w} × ${one.d} m)`)
+  ok(dash.rows[`room:${ids.a}`].hidden.join() === 'x|light.y' && !dash.rows[`room:${ids.b}`] && dash.order.join() === `room:${ids.a}` && !dash.hidden.length, 'The Dashboard follows: hidden rows move to the merged card, which stays visible')
+  ok(!pageErrors.length, `No page errors while merging rooms${pageErrors.length ? `: ${pageErrors.join(' | ')}` : ''}`)
+  await context.close()
+}
+
 // Save protection: before a migration a raw copy of the old version is kept; an unreadable record is copied to the rescue key before it can be overwritten
 {
   const pre = await p.evaluate(() => localStorage.getItem('homescape-layout-v1-backup-s1') ?? '')

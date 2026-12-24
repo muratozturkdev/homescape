@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useHa } from '@/ha/store'
 import { t } from '@/i18n'
-import { rectsOf, snap } from '@/model/geometry'
+import { rectsOf, rectsTouch, snap } from '@/model/geometry'
 import { activeLevel, FLOOR_H, useLayout } from '@/model/layoutStore'
 import { dropFloors } from '@/model/apartment'
 import { usePlacement } from '@/model/placement'
@@ -40,14 +40,8 @@ type Draft = { x0: number; z0: number; x1: number; z1: number }
 
 const rectOf = (d: Draft) => ({ x: Math.min(d.x0, d.x1), z: Math.min(d.z0, d.z1), w: Math.abs(d.x1 - d.x0), d: Math.abs(d.z1 - d.z0) })
 
-/** Whether the part overlaps the room or shares at least 0.5 m of edge with it (so the union stays one piece). */
-function touchesRoom(r: Rect, room: Room) {
-  return rectsOf(room).some((p) => {
-    const ox = Math.min(r.x + r.w, p.x + p.w) - Math.max(r.x, p.x)
-    const oz = Math.min(r.z + r.d, p.z + p.d) - Math.max(r.z, p.z)
-    return (ox > 0.01 && oz > 0.01) || (Math.abs(oz) < 0.02 && ox >= 0.5) || (Math.abs(ox) < 0.02 && oz >= 0.5)
-  })
-}
+/** Whether the part overlaps or touches the room (so the union stays one piece). */
+const touchesRoom = (r: Rect, room: Room) => rectsOf(room).some((p) => rectsTouch(r, p))
 
 const selectedRoom = () => {
   const s = useLayout.getState()

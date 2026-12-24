@@ -64,5 +64,24 @@ export function stepPin(d: DashboardLayout, entityId: string, dir: -1 | 1): Dash
   return { ...d, favorites: list }
 }
 
+/** Whether the entity is left out of the side column and the summary tiles */
+export const isLeftOut = (d: DashboardLayout | undefined, entityId: string) => Boolean(d?.leftOut?.includes(entityId))
+export const toggleLeftOut = (d: DashboardLayout, entityId: string): DashboardLayout => ({ ...d, leftOut: toggleIn(d.leftOut, entityId) })
+
+/**
+ * Rooms merged into the first one (model/merge.ts): its card also gets the hidden rows of the others, whose cards are gone.
+ * It stays hidden only when all of the rooms were hidden.
+ */
+export function mergeCards(d: DashboardLayout, ids: string[]): DashboardLayout {
+  const [keep, ...gone] = ids.map(roomKey)
+  const all = [keep, ...gone]
+  const hiddenRows = all.flatMap((k) => d.rows?.[k]?.hidden ?? [])
+  const rows = Object.fromEntries(Object.entries(d.rows ?? {}).filter(([k]) => !gone.includes(k)))
+  if (hiddenRows.length) rows[keep] = { ...rows[keep], hidden: hiddenRows }
+  const hidden = (d.hidden ?? []).filter((k) => !all.includes(k))
+  if (all.every((k) => isHidden(d, k))) hidden.push(keep)
+  return { ...d, rows, hidden, order: d.order?.filter((k) => !gone.includes(k)) }
+}
+
 /** True when the layout has nothing left to keep (it is then removed from the plan) */
-export const isDefault = (d: DashboardLayout) => !d.order?.length && !d.hidden?.length && !d.favorites?.length && !Object.values(d.rows ?? {}).some((r) => r.order?.length || r.hidden?.length)
+export const isDefault = (d: DashboardLayout) => !d.order?.length && !d.hidden?.length && !d.favorites?.length && !d.leftOut?.length && !Object.values(d.rows ?? {}).some((r) => r.order?.length || r.hidden?.length)

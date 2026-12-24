@@ -204,6 +204,13 @@ export function wallRuns(room: Room, rooms: Room[], mode: 'walls' | 'house' | 'o
   return runs
 }
 
+/** Whether two rectangles overlap or share at least 0.5 m of edge, so together they are one piece (parts, merged rooms). */
+export function rectsTouch(a: Rect, b: Rect) {
+  const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)
+  const oz = Math.min(a.z + a.d, b.z + b.d) - Math.max(a.z, b.z)
+  return (ox > 0.01 && oz > 0.01) || (Math.abs(oz) < 0.02 && ox >= 0.5) || (Math.abs(ox) < 0.02 && oz >= 0.5)
+}
+
 /** Edge shared by two rectangles: which side of a and the common range (null if none). */
 export function sharedEdge(a: Rect, b: Rect): { side: Side; lo: number; hi: number } | null {
   const EPS = 0.06

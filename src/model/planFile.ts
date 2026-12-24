@@ -101,7 +101,7 @@ const level = (l: unknown) =>
 
 function dashboard(d: unknown) {
   if (d == null) return true
-  if (!isObj(d) || !texts(d.order) || !texts(d.hidden) || !texts(d.favorites)) return false
+  if (!isObj(d) || !texts(d.order) || !texts(d.hidden) || !texts(d.favorites) || !texts(d.leftOut)) return false
   return d.rows === undefined || (isObj(d.rows) && Object.values(d.rows).every((r) => isObj(r) && texts(r.order) && texts(r.hidden)))
 }
 

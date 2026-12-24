@@ -433,6 +433,8 @@ export function RoomMesh({ room, level: fixed, still: stillProp, drop = 0 }: { r
   // Inactive floor (Scene > Levels): not clickable or selectable; the component stays the same so a floor change does not rebuild it
   const still = stillProp ?? Boolean(fixed)
   const selected = useLayout((s) => !still && ((s.selection?.type === 'room' && s.selection.id === room.id) || Boolean(s.multi?.rooms.includes(room.id))))
+  // One of several selected rooms (area selection, ⌘-click): no handles, so its floor is tinted too
+  const inMulti = useLayout((s) => !still && Boolean(s.multi?.rooms.includes(room.id)))
   const plan = useView((s) => s.plan)
   const innerFull = useView((s) => s.innerWalls === 'full')
   const fps = useView((s) => s.fps)
@@ -583,6 +585,13 @@ export function RoomMesh({ room, level: fixed, still: stillProp, drop = 0 }: { r
       const s = useLayout.getState()
       if (s.tool !== 'select' || e.delta > DRAG_PX || cameraKey() || usePlacement.getState().target) return
       e.stopPropagation()
+      // In edit mode ⌘-click (Ctrl on Windows) adds the room to or removes it from the multi selection (to merge rooms), as with items
+      if ((e.nativeEvent.metaKey || e.nativeEvent.ctrlKey) && s.mode === 'edit') {
+        const sel = s.selection
+        const cur = s.multi ?? { rooms: sel?.type === 'room' ? [sel.id] : [], items: sel?.type === 'item' ? [sel.id] : [] }
+        s.setMulti({ rooms: cur.rooms.includes(room.id) ? cur.rooms.filter((x) => x !== room.id) : [...cur.rooms, room.id], items: cur.items })
+        return
+      }
       s.select({ type: 'room', id: room.id })
     },
     onDoubleClick: (e) => {
@@ -645,6 +654,12 @@ export function RoomMesh({ room, level: fixed, still: stillProp, drop = 0 }: { r
           />
         ))}
       {selected && <Outline runs={edges ?? runs} />}
+      {inMulti &&
+        rects.map((r, i) => (
+          <mesh key={`m${i}`} position={[r.x + r.w / 2, 0.015, r.z + r.d / 2]} rotation-x={-Math.PI / 2} material={mat(C.brand, { opacity: 0.22 })} raycast={noRaycast}>
+            <planeGeometry args={[r.w, r.d]} />
+          </mesh>
+        ))}
       {fps &&
         !outdoor &&
         rects.flatMap((r, i) =>

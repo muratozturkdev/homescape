@@ -29,7 +29,8 @@ export const fakeUserData = {
   },
 }
 
-export async function fakeLive(areas: HaArea[] = []) {
+/** hidden: entities the user hid in Home Assistant */
+export async function fakeLive(areas: HaArea[] = [], hidden: string[] = []) {
   fakeCalls.length = 0
   const entities: Entities = { 'light.real_lamp': { entity_id: 'light.real_lamp', state: 'off', attributes: { friendly_name: 'Real lamp' } } }
   const source: HaSource = {
@@ -43,7 +44,7 @@ export async function fakeLive(areas: HaArea[] = []) {
       fakeCalls.push({ domain, service, data })
     },
     async registry() {
-      return { areas, entityArea: {}, skip: [] }
+      return { areas, entityArea: {}, skip: [], hidden }
     },
     async lengthUnit() {
       return 'km'

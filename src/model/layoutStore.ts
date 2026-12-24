@@ -7,7 +7,8 @@ import { settleCameras } from './cameraMount'
 import { areaContents, ownsItem, rectsOf, settleWallItems, shiftRoom } from './geometry'
 import { dropLoneGroups, groupMates } from './groups'
 import { splitTvUnits } from './migrate'
-import { isDefault as isDefaultDashboard } from './dashboardLayout'
+import { isDefault as isDefaultDashboard, mergeCards } from './dashboardLayout'
+import { mergeRooms } from './merge'
 import { edgePatch, shiftItemsWithEdge, type Edge } from './resize'
 import { uid } from './ids'
 import { buildingBase, clampFloor } from './apartment'
@@ -166,6 +167,8 @@ interface LayoutState {
   updateRoom: (id: string, patch: Partial<Room>, record?: boolean) => void
   moveRoom: (id: string, dx: number, dz: number) => void
   deleteRoom: (id: string) => void
+  /** Merges touching rooms into the first one in one undo step (model/merge.ts) and selects it */
+  mergeRooms: (ids: string[]) => void
   /**
    * Moves an edge of the room (part = -1) or of one of its parts to v; items near that wall slide along, items hit by the
    * wall while shrinking are pushed (model/resize.ts). Validation (minimum size, overlap) is up to the caller.
@@ -428,6 +431,14 @@ export const useLayout = create<LayoutState>()(
             return { ...l, rooms, items: l.items.filter((it) => !gone.has(it.id)) }
           }),
         setWalls: (roomId, keys, state) => change((l) => withWalls(l, roomId, keys, state)),
+        mergeRooms: (ids) => {
+          const level = activeLevel(get())
+          if (!level || mergeRooms(level, ids) === level) return
+          change((l) => mergeRooms(l, ids))
+          // The Dashboard follows in the same undo step
+          const layout = get().layout!
+          set({ layout: layout.dashboard ? { ...layout, dashboard: mergeCards(layout.dashboard, ids) } : layout, multi: null, selection: { type: 'room', id: ids[0] } })
+        },
         // A room is deleted with everything: its items, devices, doors and doors from neighbors opening into it.
         deleteRoom: (id) => {
           change((l) => {

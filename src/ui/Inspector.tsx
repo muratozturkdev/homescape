@@ -1,10 +1,11 @@
-import { ArrowLeftRight, Building, Check, ChevronDown, ChevronUp, PanelBottomOpen, Compass, Copy, PersonStanding, Power, Fish, Group, History, House, Lightbulb, Link, Minus, Pencil, Plus, RotateCcw, RotateCw, Search, SquarePlus, Trash2, TriangleAlert, WandSparkles, X } from 'lucide-react'
+import { ArrowLeftRight, Building, Check, ChevronDown, ChevronUp, PanelBottomOpen, Combine, Compass, Copy, PersonStanding, Power, Fish, Group, History, House, Lightbulb, Link, Minus, Pencil, Plus, RotateCcw, RotateCw, Search, SquarePlus, Trash2, TriangleAlert, WandSparkles, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { canToggle, toggle, turnOffAll } from '@/ha/actions'
 import { friendlyName, isActive, relativeTime, stateLabel } from '@/ha/derive'
 import { useHa } from '@/ha/store'
 import { bindingsOf, boundAnywhere, emitsLight, isBound, ledOf, ledSource } from '@/model/bindings'
 import { localDomain } from '@/model/localDevices'
+import { mergeProblem } from '@/model/merge'
 import { BEAM, BODY_COLORS, CATALOG, CONSOLE_LEN, consoleModel, GARAGE_DOOR, gardenLightDimensions, HINGED_DOOR, isSlidingDoor, isWallOpening, ITEM_PRESETS, OPENING_DOOR_H, OPENING_FULL_H, OPTIONS, RESIZABLE, RESIZABLE2, SLIDING_DOOR, sizeOf, TOP_COLORS, WALL_OPENING } from '@/model/catalog'
 import { kindFor, modelName, variantFor } from '@/model/generate'
 import { doorSides, isOutdoor, isStreetSurface, rectsOf, openingMaxWidth, openingWallRun, ownsItem, roomArea, roomAt, WALL_IN, wallLengthAt, wallSnap, type Side } from '@/model/geometry'
@@ -23,6 +24,7 @@ import { clampFloor, DEFAULT_BUILDING_FLOOR, MAX_BUILDING_FLOOR } from '@/model/
 import { useView } from '@/scene/camera'
 import { BindingEditor, BindingSummary, itemName, itemStateLabel } from './Bindings'
 import { EntityControls } from './Controls'
+import { mergeSelected } from './mergeRooms'
 import { halfWall, removeRoom, removeRoomPart, removeWalls, restoreWalls, roomContentsCount, wallContentsCount } from './removal'
 import { roomWalls, type RoomWall } from '@/model/walls'
 import { sashSensorIds, swapSashes } from '@/model/sashes'
@@ -1653,7 +1655,16 @@ function WallEdit({ room, wall }: { room: Room; wall: RoomWall }) {
           </p>
         )}
       </div>
-      <div className="border-t border-line px-5 py-3">
+      <div className="grid gap-2 border-t border-line px-5 py-3">
+        {wall.neighbor && !mergeProblem([room, wall.neighbor]) && (
+          <button type="button" id="wall-merge" onClick={() => mergeSelected([room.id, wall.neighbor!.id])} className="flex w-full min-w-0 flex-col items-center justify-center rounded-xl bg-brand-50 px-3 py-2 font-semibold text-brand">
+            <span className="flex items-center gap-2 text-[13px]">
+              <Combine size={15} />
+              {t('Merge the two rooms')}
+            </span>
+            <span className="max-w-full truncate text-[11px] font-medium text-brand/80">{t('Keeps the name and Home Assistant area of {room}', { room: room.name })}</span>
+          </button>
+        )}
         {wall.open ? (
           <button type="button" id="wall-restore" onClick={() => restoreWalls(room.id, [wall.key])} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-50 py-2.5 text-[13px] font-semibold text-brand">
             <RotateCcw size={15} />

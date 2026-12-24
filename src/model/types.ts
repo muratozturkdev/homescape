@@ -438,6 +438,8 @@ export interface DashboardLayout {
   rows?: Record<string, { order?: string[]; hidden?: string[] }>
   /** Entities pinned to the Favorites card, in order */
   favorites?: string[]
+  /** Entities left out of the side column and the summary tiles: devices that are not part of the home (GitHub issue #29) */
+  leftOut?: string[]
 }
 
 export interface Layout {

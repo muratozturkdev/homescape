@@ -37,7 +37,7 @@ import { useHa } from '@/ha/store'
 import type { HassEntity } from '@/ha/types'
 import { t, tc, tn } from '@/i18n'
 import { bindingsOf, itemLightIds } from '@/model/bindings'
-import { arrange, isHidden, isPinned, isRowHidden, place, roomKey, rowOrder, step, stepPin, stepRow, toggleHidden, togglePin, toggleRow } from '@/model/dashboardLayout'
+import { arrange, isHidden, isLeftOut, isPinned, isRowHidden, place, roomKey, rowOrder, step, stepPin, stepRow, toggleHidden, toggleLeftOut, togglePin, toggleRow } from '@/model/dashboardLayout'
 import { inRoom, isOutdoor, isStreetSurface, ownsItem } from '@/model/geometry'
 import { activeHomeId, homesOf, levelName, useLayout } from '@/model/layoutStore'
 import type { DashboardLayout, Item, Level, Room } from '@/model/types'
@@ -546,21 +546,37 @@ export default function Dashboard({ leaving = false }: { leaving?: boolean }) {
   const bound = useMemo(() => new Set(levels.flatMap((l) => l.items.flatMap(bindingsOf))), [levels])
   const planLights = useMemo(() => [...new Set(levels.flatMap((l) => l.items.flatMap(itemLightIds)))].map((id) => entities[id]).filter((e): e is HassEntity => Boolean(e)), [levels, entities])
   const lightsOn = planLights.filter(isActive)
-  const alarm = all.find((e) => e.entity_id.startsWith('alarm_control_panel.'))
-  const scenes = all.filter((e) => e.entity_id.startsWith('scene.') || e.entity_id.startsWith('script.')).slice(0, 16)
-  const locks = all.filter((e) => e.entity_id.startsWith('lock.'))
-  const cameras = all.filter((e) => e.entity_id.startsWith('camera.'))
-  const safety = all.filter((e) => e.entity_id.startsWith('binary_sensor.') && ['smoke', 'gas', 'carbon_monoxide', 'moisture', 'safety', 'problem'].includes(deviceClass(e)))
-  const openings = all.filter((e) => e.entity_id.startsWith('binary_sensor.') && ['door', 'window', 'opening', 'garage_door'].includes(deviceClass(e)) && e.state === 'on')
-  const power = all.filter((e) => e.entity_id.startsWith('sensor.') && deviceClass(e) === 'power' && num(e.state) != null)
+  // What Home Assistant hides stays out, unless it is in the plan
+  const hiddenInHa = new Set(registry?.hidden)
+  const known = all.filter((e) => !hiddenInHa.has(e.entity_id) || bound.has(e.entity_id))
+  // Devices left out here (not part of the home): in no side card and no summary tile
+  const inHome = (e: HassEntity) => !isLeftOut(dash, e.entity_id)
+  /** Rows of a side card, at most `max`; while customizing the ones left out stay in place, dimmed */
+  const rowsOf = (list: HassEntity[], max = 60) => {
+    const shown = new Set(list.filter(inHome).slice(0, max))
+    return list.filter((e) => shown.has(e) || (editing && !inHome(e)))
+  }
+  const leaveOut = (e: HassEntity): RowTools => ({ hide: () => update((d) => toggleLeftOut(d, e.entity_id)), hidden: !inHome(e) })
+  const alarm = known.find((e) => e.entity_id.startsWith('alarm_control_panel.'))
+  const scenes = known.filter((e) => e.entity_id.startsWith('scene.') || e.entity_id.startsWith('script.')).slice(0, 16)
+  const locks = rowsOf(known.filter((e) => e.entity_id.startsWith('lock.')))
+  const cameras = rowsOf(known.filter((e) => e.entity_id.startsWith('camera.')), 6)
+  const safety = rowsOf(known.filter((e) => e.entity_id.startsWith('binary_sensor.') && ['smoke', 'gas', 'carbon_monoxide', 'moisture', 'safety', 'problem'].includes(deviceClass(e))))
+  const doorSensor = (e: HassEntity) => e.entity_id.startsWith('binary_sensor.') && ['door', 'window', 'opening', 'garage_door'].includes(deviceClass(e))
+  const openings = known.filter((e) => inHome(e) && doorSensor(e) && e.state === 'on')
+  const meters = known.filter((e) => e.entity_id.startsWith('sensor.') && deviceClass(e) === 'power' && num(e.state) != null).sort((a, b) => (num(b.state) ?? 0) - (num(a.state) ?? 0))
+  const energy = rowsOf(meters, 8)
+  const power = meters.filter(inHome)
   const totalW = power.reduce((a, e) => a + (String(e.attributes.unit_of_measurement) === 'kW' ? (num(e.state) ?? 0) * 1000 : (num(e.state) ?? 0)), 0)
-  const media = all.filter((e) => e.entity_id.startsWith('media_player.') && isActive(e))
-  const people = all.filter((e) => e.entity_id.startsWith('person.'))
+  const media = rowsOf(known.filter((e) => e.entity_id.startsWith('media_player.') && (isActive(e) || !inHome(e))))
+  const persons = known.filter((e) => e.entity_id.startsWith('person.'))
+  const people = persons.filter(inHome)
   // Average temperature of the indoor rooms (a terrace or garden sensor reads the weather, not the home)
   const temps = levels.flatMap((l) => l.rooms).filter((r) => !isOutdoor(r)).flatMap((r) => (r.areaId ? (byArea.get(r.areaId) ?? []) : [])).filter((e) => e.entity_id.startsWith('sensor.') && deviceClass(e) === 'temperature').map((e) => num(e.state)).filter((n): n is number => n != null)
   const avgTemp = temps.length ? temps.reduce((a, b) => a + b, 0) / temps.length : null
   const CONTROL = ['light', 'switch', 'fan', 'cover', 'climate', 'media_player', 'lock', 'humidifier', 'vacuum', 'lawn_mower', 'valve', 'water_heater', 'siren']
-  const unplaced = all.filter((e) => CONTROL.includes(domainOf(e.entity_id)) && !bound.has(e.entity_id) && !registry?.skip.includes(e.entity_id))
+  // Door and window sensors have no row of their own: while customizing they are listed too, so one can be left out of the count
+  const unplaced = known.filter((e) => (CONTROL.includes(domainOf(e.entity_id)) || (editing && doorSensor(e))) && !bound.has(e.entity_id) && !registry?.skip.includes(e.entity_id))
 
   const open = (item: Item, level: Level) => {
     const L = useLayout.getState()
@@ -684,7 +700,7 @@ export default function Dashboard({ leaving = false }: { leaving?: boolean }) {
       node: (
         <SideCard title={t('Locks')} Icon={Lock}>
           {locks.map((e) => (
-            <DeviceRow key={e.entity_id} e={e} Icon={Lock} />
+            <DeviceRow key={e.entity_id} e={e} Icon={Lock} tools={leaveOut(e)} />
           ))}
         </SideCard>
       ),
@@ -695,7 +711,7 @@ export default function Dashboard({ leaving = false }: { leaving?: boolean }) {
       node: (
         <SideCard title={t('Safety sensors')} Icon={Flame}>
           {safety.map((e) => (
-            <DeviceRow key={e.entity_id} e={e} Icon={e.state === 'on' ? Flame : Shield} />
+            <DeviceRow key={e.entity_id} e={e} Icon={e.state === 'on' ? Flame : Shield} tools={leaveOut(e)} />
           ))}
         </SideCard>
       ),
@@ -706,10 +722,17 @@ export default function Dashboard({ leaving = false }: { leaving?: boolean }) {
       node: (
         <SideCard title={t('Cameras')} Icon={Camera}>
           <div className="grid grid-cols-2 gap-2">
-            {cameras.slice(0, 6).map((e) => (
-              <figure key={e.entity_id} className="grid gap-1">
+            {cameras.map((e) => (
+              <figure key={e.entity_id} className={`relative grid gap-1 ${inHome(e) ? '' : 'opacity-50'}`} data-dash-row={e.entity_id}>
                 <CameraSnapshot e={e} />
                 <figcaption className="truncate text-[11.5px] text-ink-2">{friendlyName(e)}</figcaption>
+                {editing && (
+                  <span className="absolute right-1 top-1 rounded-lg bg-surface">
+                    <Tool label={inHome(e) ? t('Hide') : t('Show')} onClick={leaveOut(e).hide!} data="data-dash-row-hide">
+                      {inHome(e) ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </Tool>
+                  </span>
+                )}
               </figure>
             ))}
           </div>
@@ -722,37 +745,34 @@ export default function Dashboard({ leaving = false }: { leaving?: boolean }) {
       node: (
         <SideCard title={t('Now playing')} Icon={Play}>
           {media.map((e) => (
-            <DeviceRow key={e.entity_id} e={e} Icon={Play} />
+            <DeviceRow key={e.entity_id} e={e} Icon={Play} tools={leaveOut(e)} />
           ))}
         </SideCard>
       ),
     })
-  if (power.length)
+  if (energy.length)
     side.push({
       key: 'side:energy',
       node: (
         <SideCard title={t('Energy')} Icon={Zap}>
-          {[...power]
-            .sort((a, b) => (num(b.state) ?? 0) - (num(a.state) ?? 0))
-            .slice(0, 8)
-            .map((e) => (
-              <DeviceRow key={e.entity_id} e={e} Icon={Zap} />
-            ))}
-        </SideCard>
-      ),
-    })
-  if (people.length)
-    side.push({
-      key: 'side:people',
-      node: (
-        <SideCard title={t('People')} Icon={Users}>
-          {people.map((e) => (
-            <DeviceRow key={e.entity_id} e={e} Icon={Users} />
+          {energy.map((e) => (
+            <DeviceRow key={e.entity_id} e={e} Icon={Zap} tools={leaveOut(e)} />
           ))}
         </SideCard>
       ),
     })
-  if (unplaced.length)
+  if (rowsOf(persons).length)
+    side.push({
+      key: 'side:people',
+      node: (
+        <SideCard title={t('People')} Icon={Users}>
+          {rowsOf(persons).map((e) => (
+            <DeviceRow key={e.entity_id} e={e} Icon={Users} tools={leaveOut(e)} />
+          ))}
+        </SideCard>
+      ),
+    })
+  if (rowsOf(unplaced).length)
     side.push({
       key: 'side:unplaced',
       node: (
@@ -761,14 +781,14 @@ export default function Dashboard({ leaving = false }: { leaving?: boolean }) {
             <Plug size={15} className="text-brand" />
             {t('Devices not in the plan')}
             <span className="ml-auto flex items-center gap-1 text-[12px] font-normal text-ink-3">
-              {unplaced.length}
+              {unplaced.filter(inHome).length}
               <ChevronDown size={14} className={others ? 'rotate-180' : ''} />
             </span>
           </button>
           {others && (
             <div className="mt-3 grid grid-cols-1 gap-1">
-              {unplaced.slice(0, 60).map((e) => (
-                <DeviceRow key={e.entity_id} e={e} Icon={DOMAIN_ICON[domainOf(e.entity_id)] ?? Plug} />
+              {rowsOf(unplaced).map((e) => (
+                <DeviceRow key={e.entity_id} e={e} Icon={DOMAIN_ICON[domainOf(e.entity_id)] ?? Plug} tools={leaveOut(e)} />
               ))}
             </div>
           )}
@@ -826,7 +846,8 @@ export default function Dashboard({ leaving = false }: { leaving?: boolean }) {
 
           {editing && (
             <p id="dash-edit-hint" className="glass rounded-2xl px-4 py-3 text-[12.5px] leading-relaxed text-ink-2">
-              {t('Drag cards by the handle to change their order, hide what you do not need and pin devices with the star. The layout is saved with this home.')}
+              {t('Drag cards by the handle to change their order, hide what you do not need and pin devices with the star. The layout is saved with this home.')}{' '}
+              {t('A device hidden in the side column no longer counts in the summary tiles either.')}
             </p>
           )}
           <div className="dash-rise grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" style={rise(1)}>

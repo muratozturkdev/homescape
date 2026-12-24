@@ -1,4 +1,4 @@
-import { ArrowDown, Group, Trash2 } from 'lucide-react'
+import { ArrowDown, Combine, Group, Trash2 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { openDemoHome } from '@/demo/demoHomes'
 import { startPlanSync, withoutEdit } from '@/ha/planSync'
@@ -42,6 +42,7 @@ import RoomBar from '@/ui/RoomBar'
 import Toast from '@/ui/Toast'
 import TopBar from '@/ui/TopBar'
 import { useHomeTotals, useRoomStats } from '@/ui/useHome'
+import { mergeSelected } from '@/ui/mergeRooms'
 import { multiCounts, removeMulti, removeRoom, removeWalls } from '@/ui/removal'
 import { usePlacementInput } from '@/ui/usePlacementInput'
 import { mountY, nudgeAlongWall, setMountY } from '@/ui/mount'
@@ -322,7 +323,7 @@ function MultiBar() {
   }
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-[196px] z-40 flex justify-center px-4 lg:pr-(--panel)">
-      <div className="glass pointer-events-auto flex items-center gap-3 rounded-2xl py-2 pl-4 pr-2" role="status">
+      <div className="glass pointer-events-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-2xl py-2 pl-4 pr-2" role="status">
         <span className="text-[13px] font-semibold text-ink">{selected}</span>
         <span className="hidden text-[11.5px] text-ink-3 sm:inline">{t('rooms include their contents · ⌘ / Ctrl-click: add / remove')}</span>
         {lights.length >= 2 && (
@@ -345,6 +346,17 @@ function MultiBar() {
           >
             <Group size={14} />
             {heatLabel}
+          </button>
+        )}
+        {multi.rooms.length >= 2 && (
+          <button
+            type="button"
+            id="merge-rooms"
+            onClick={() => mergeSelected(multi.rooms)}
+            className="flex items-center gap-1.5 rounded-xl bg-brand px-3 py-1.5 text-[12.5px] font-semibold text-white hover:bg-brand-600"
+          >
+            <Combine size={14} />
+            {tn(multi.rooms.length, 'Merge {count} room', 'Merge {count} rooms')}
           </button>
         )}
         <button type="button" onClick={removeMulti} className="flex items-center gap-1.5 rounded-xl bg-miss px-3 py-1.5 text-[12.5px] font-semibold text-white hover:brightness-95">
@@ -541,7 +553,7 @@ export default function App() {
       roof: () => import('@/scene/camera').then((m) => ({ ...m.roofView })),
       weather: () => import('@/scene/weatherState').then((m) => ({ ...m.weatherDebug, light: { ...m.weatherLight } })),
       weatherPreview: (sky) => import('@/ha/weather').then((m) => m.useWeatherPref.getState().setPreview((sky ?? null) as never)),
-      fakeLive: (areas) => import('@/dev/fakeLive').then((m) => m.fakeLive(areas)),
+      fakeLive: (areas, hidden) => import('@/dev/fakeLive').then((m) => m.fakeLive(areas, hidden)),
       doorTraffic: () => import('@/scene/doorTraffic').then((m) => Object.keys(m.useDoorTraffic.getState().open)),
       fakeLiveCalls: () => import('@/dev/fakeLive').then((m) => [...m.fakeCalls]),
       sync: () => import('@/ha/planSync').then((m) => JSON.parse(JSON.stringify(m.syncDebug()))),
