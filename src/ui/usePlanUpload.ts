@@ -120,7 +120,7 @@ export function usePlanUpload(planKey: string): PlanUploadState {
   // Paste and drop work anywhere in the window while the floor plan panel is there
   useEffect(() => {
     // Until the saved draft was read, an upload could end up in conflict with it
-    const ready = () => !running.current && useDraftStatus.getState().status[planKey] !== 'loading'
+    const ready = () => !running.current && !['loading', undefined].includes(useDraftStatus.getState().status[planKey])
     const take = (files: FileList) => {
       // The question or the error must be visible, also when the side panel is closed
       usePanel.getState().setOpen(true)
