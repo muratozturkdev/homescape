@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0
+
+- **Merge rooms** ([#29](https://github.com/muratozturkdev/homescape/issues/29)): rooms that touch become one room of any
+  shape. In Edit mode ⌘-click them (Ctrl on Windows) or frame them with the area selection and choose Merge, or click the
+  wall between two rooms. The first room gives the name and the Home Assistant area, furniture stays where it is, and one
+  undo brings the rooms back.
+- **Leave devices out of the Dashboard** ([#29](https://github.com/muratozturkdev/homescape/issues/29)): Customize has a
+  hide button on every device in the side column, for devices that are not part of the home. They no longer count in the
+  summary tiles either (power, open doors, people).
+- Entities hidden in Home Assistant no longer show up on the Dashboard, unless you placed them in the plan.
+- Rooms in a multi selection are tinted, so it is clear which ones are selected.
+
 ## 0.6.1
 
 - **Install through HACS** ([#28](https://github.com/muratozturkdev/homescape/pull/28)): on Container and Core, HACS
