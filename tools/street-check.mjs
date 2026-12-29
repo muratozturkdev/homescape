@@ -33,10 +33,16 @@ const shot = (name) => p.screenshot({ path: `shots/street-${name}.png` })
 const street = () => p.evaluate(() => window.__homescape.street().then((s) => JSON.parse(JSON.stringify(s))))
 const force = (kind, via) => p.evaluate(([k, v]) => window.__homescape.street().then((s) => s.force(k, v ?? undefined)), [kind, via ?? null])
 const theme = (t) => p.evaluate((x) => window.__homescape.setTheme(x), t)
-/** Collects the state every 100 ms for the given number of ms */
-const sample = async (ms, step = 100) => {
+/**
+ * Collects the state every `step` ms for at least `least` ms, and then until `done(states)`: routes are random (one dog walk
+ * in 17 takes over 16 s to its first tree) and on a busy computer everything moves slower (at most 0.1 s per frame). What
+ * never happens still fails, after MOST. each(t): called before every sample.
+ */
+const MOST = 90000
+const sample = async (least, step = 100, done = () => true, each = () => {}) => {
   const out = []
-  for (let t = 0; t < ms; t += step) {
+  for (let t = 0; t < least || (t < MOST && !done(out)); t += step) {
+    await each(t)
     out.push(await street())
     await p.waitForTimeout(step)
   }
@@ -114,12 +120,18 @@ await p.waitForTimeout(600)
 
 // --- Car: right lane, turns at the L corner, slows down in the bend, stays on the road ---
 ok(await force('car'), 'A car passes on the road (forced to appear)')
-const carRuns = await sample(9000)
+const onHorizontal = (c) => c.z < 6 && c.x < X + 20
+const onArm = (c) => c.z > 10
+const count = (out, test = () => true) => out.flatMap((s) => s.cars).filter(test).length
+const carRuns = await sample(9000, 100, (out) => count(out) > 30 && count(out, onHorizontal) > 5 && count(out, onArm) > 5, async (t) => {
+  // Another car once the first one is through
+  if (t >= 9000 && t % 3000 === 0) await force('car')
+})
 const carPts = carRuns.flatMap((s) => s.cars)
 const offRoad = carPts.filter((c) => !roadRects.some((r) => inside(r, c.x, c.z, 0.3)))
 ok(carPts.length > 30 && offRoad.length === 0, `The car stays on the road (${carPts.length} samples, outside ${offRoad.length}${offRoad.length ? `: ${offRoad.slice(0, 2).map((c) => `${c.x.toFixed(1)},${c.z.toFixed(1)}`).join(' ')}` : ''})`)
-const onA = carPts.filter((c) => c.z < 6 && c.x < X + 20)
-const onLeg = carPts.filter((c) => c.z > 10)
+const onA = carPts.filter(onHorizontal)
+const onLeg = carPts.filter(onArm)
 ok(onA.length > 5 && onLeg.length > 5, `The car turns the corner of the L road (${onA.length} samples on the horizontal part, ${onLeg.length} on the arm)`)
 // Right lane: heading east it is south of the middle of the road (z 3.5), heading west north of it; on the arm, heading south it is west of the middle
 const wrongLane = [
@@ -146,23 +158,17 @@ ok(await force('walker', { x: tree.x, z: -1.25 }), 'Someone walking on the sidew
 ok(await force('walker', { x: X + 11.5, z: 3.5 }), 'Someone crossing at the crosswalk appears')
 // Let there be cars approaching the crosswalk too
 await force('car')
-const walkRuns = []
-let waitCar = 0
-for (let t = 0; t < 26000; t += 150) {
-  const s = await street()
-  walkRuns.push(s)
+const crossing = (s) => s.walkers.some((w) => inside(cross, w.x, w.z) && w.z > 1 && w.z < 6)
+const walkRuns = await sample(26000, 150, (out) => out.some(crossing), async (t) => {
   if (t % 4500 < 150) await force('car')
-  await p.waitForTimeout(150)
-  void waitCar
-}
+})
 const wPts = walkRuns.flatMap((s) => s.walkers)
 const offWalk = wPts.filter((w) => !walkRects.some((r) => inside(r, w.x, w.z, 0.05)))
 ok(wPts.length > 40 && offWalk.length === 0, `Pedestrians stay on the sidewalk and the crosswalk (${wPts.length} samples, outside ${offWalk.length})`)
 const near = (o, r) => wPts.filter((w) => Math.hypot(w.x - o.x, w.z - o.z) < r)
 const nearTree = wPts.filter((w) => Math.abs(w.x - tree.x) < 0.6 && Math.abs(w.z - tree.z) < 0.6)
 ok(nearTree.length === 0 && near(hydrant, 0.3).length === 0 && near(lamp, 0.3).length === 0, `Pedestrians do not pass through the tree, the hydrant or the lamp (at the tree ${nearTree.length}, at the hydrant ${near(hydrant, 0.3).length}, at the lamp ${near(lamp, 0.3).length})`)
-const crossed = walkRuns.some((s) => s.walkers.some((w) => inside(cross, w.x, w.z) && w.z > 1 && w.z < 6))
-ok(crossed, 'A pedestrian crosses at the crosswalk')
+ok(walkRuns.some(crossing), 'A pedestrian crosses at the crosswalk')
 // Safety: while a pedestrian is on the crosswalk no car is inside it (a car already in the crosswalk drives through; a new car stops)
 let clash = 0
 let yielded = 0
@@ -177,7 +183,8 @@ ok(clash === 0, `No car speeds through while a pedestrian is on the crosswalk (c
 // --- Dog walker: leashed, next to the owner, sniffs ---
 await p.evaluate(() => window.__homescape.street().then((s) => (s.sniffChance = 1)))
 ok(await force('dog', { x: hydrant.x, z: -1.25 }), 'A dog walker appears')
-const dogRuns = await sample(16000, 150)
+// Until it sniffed, or its walk is over
+const dogRuns = await sample(16000, 150, (out) => out.some((s) => s.dogs.some((d) => d.sniff)) || (out.some((s) => s.dogs.length) && !out.at(-1).dogs.length))
 const dogs = dogRuns.flatMap((s) => s.dogs)
 const owners = dogRuns.flatMap((s) => s.walkers.filter((w) => w.dog))
 const spans = dogs.map((d) => d.leash)
@@ -194,15 +201,18 @@ await shot('day')
 await p.evaluate((id) => window.__homescape.focusRoom(id), scene.rooms.park)
 await p.waitForTimeout(1200)
 ok(await force('kids'), 'Children come to the playground')
-const kidRuns = await sample(30000, 200)
+const upOnSlide = (k) => k.play === 'slide' && k.y > 1
+const inTheAir = (k) => k.play === 'trampoline' && k.y > 0.9
+const sitting = (k) => (k.play === 'sandbox' || k.play === 'swing') && k.act === 'sit'
+const kidRuns = await sample(30000, 200, (out) => out.some((s) => s.parent?.seated) && out.some((s) => s.kids.some((k) => upOnSlide(k) || inTheAir(k) || sitting(k))))
 const kids = kidRuns.flatMap((s) => s.kids)
 const ids = new Set(kids.map((k) => k.id))
 const slide = items.find((i) => i.kind === 'slide')
 const tramp = items.find((i) => i.kind === 'trampoline')
 ok(ids.size >= 1, `${ids.size} children came`)
-const onSlide = kids.filter((k) => k.play === 'slide' && k.y > 1)
-const onTramp = kids.filter((k) => k.play === 'trampoline' && k.y > 0.9)
-const seated = kids.filter((k) => (k.play === 'sandbox' || k.play === 'swing') && k.act === 'sit')
+const onSlide = kids.filter(upOnSlide)
+const onTramp = kids.filter(inTheAir)
+const seated = kids.filter(sitting)
 ok(onSlide.length + onTramp.length + seated.length > 0, `Children play: ${onSlide.length} samples up on the slide, ${onTramp.length} in the air on the trampoline, ${seated.length} sitting in the sandbox or on the swing`)
 // On the ground they do not pass through the play equipment (under the trampoline, the body of the slide)
 const through = kids.filter((k) => k.act === 'walk' && ((Math.hypot(k.x - tramp.x, k.z - tramp.z) < 1.1) || (Math.abs(k.x - slide.x) < 0.3 && Math.abs(k.z - slide.z) < 1.2)))
@@ -233,7 +243,7 @@ ok(nightVoices.has('night') && nightVoices.has('crickets') && !nightVoices.has('
 const shots = nightSound.log.map((l) => l.name)
 ok(shots.includes('owl') && shots.includes('barkFar'), `At night an owl hoots, a dog barks far away (${shots.filter((n) => n === 'owl' || n === 'barkFar').join(', ')})`)
 let gone = false
-for (let t = 0; t < 20000 && !gone; t += 500) {
+for (let t = 0; t < MOST && !gone; t += 500) {
   const s = await street()
   gone = s.kids.length === 0 && !s.parent
   if (!gone) await p.waitForTimeout(500)
@@ -310,12 +320,9 @@ ok(left === 0, 'The test deleted what it added')
   await p.waitForTimeout(1500)
   await p.evaluate(() => window.__homescape.street().then((s) => (s.auto = false)))
   const parked = { x: 763.35, z: 12.1 }
-  const runs = []
-  for (let t = 0; t < 26000; t += 100) {
+  const runs = await sample(26000, 100, (out) => count(out) > 40, async (t) => {
     if (t % 6000 === 0) await force('car')
-    runs.push(await street())
-    await p.waitForTimeout(100)
-  }
+  })
   const pts = runs.flatMap((s) => s.cars).filter((c) => c.x > 755 && c.x < 790)
   const near = Math.min(...pts.map((c) => Math.hypot(c.x - parked.x, c.z - parked.z)))
   ok(pts.length > 40 && near > 1.85, `A passing car does not drive through the parked car, it changes lanes and passes it (closest ${near.toFixed(2)} m, ${pts.length} samples)`)
@@ -372,7 +379,10 @@ ok(left === 0, 'The test deleted what it added')
   await p.evaluate(() => window.__homescape.street().then((s) => (s.auto = false)))
   const got = []
   for (const k of ['car', 'walker', 'walker', 'dog', 'kids']) got.push(await force(k))
-  const runs = await sample(10000, 200)
+  // The car may be gone by the time the others have appeared: another one follows
+  const runs = await sample(10000, 200, (out) => count(out) > 10, async (t) => {
+    if (t % 3000 === 0) await force('car')
+  })
   const cs = runs.flatMap((s) => s.cars)
   const ws = runs.flatMap((s) => s.walkers)
   const ks = runs.flatMap((s) => s.kids)

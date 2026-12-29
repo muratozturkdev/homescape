@@ -12,9 +12,18 @@ const ok = (c, m) => {
 }
 const b = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const errors = []
+/** Longest wait for something that must happen; a fast computer waits no longer than it takes */
+const LONG = 60000
+/** The app's notice (ui/Toast.tsx); other hints have the same role ("Opening the saved draft" in Edit) */
+const TOAST = 'p.glass[role="status"]'
+let last = null
+/** A new device. The one before is closed: a dozen open homes, all drawn at once, slowed the later checks down past their limits */
 const device = async () => {
+  await last?.close()
   const ctx = await b.newContext({ viewport: { width: 1280, height: 820 }, locale: 'en-US' })
+  last = ctx
   const p = await ctx.newPage()
+  p.setDefaultTimeout(LONG)
   p.on('pageerror', (e) => errors.push(e.message))
   await p.goto(BASE)
   await p.waitForSelector('body[data-ready="1"]')
@@ -182,16 +191,22 @@ const reloadWith = async (p, r) => {
 // --- Browser storage full: editing keeps working ---
 {
   const p = await device()
-  await p.evaluate(() => {
+  await p.evaluate((toast) => {
+    // The notice closes by itself after a few seconds: seen by watching for it, not by looking at the right moment
+    window.told = false
+    new MutationObserver(() => {
+      if (/storage/i.test(document.querySelector(toast)?.textContent ?? '')) window.told = true
+    }).observe(document.body, { childList: true, subtree: true, characterData: true })
     Storage.prototype.setItem = function () {
       throw new DOMException('full', 'QuotaExceededError')
     }
-  })
+  }, TOAST)
   const n = errors.length
   await addRoom(p, 'Storage full', 30)
   await p.waitForTimeout(400)
   ok(errors.length === n && (await rooms(p)).includes('Storage full'), 'With browser storage full an edit still works')
-  ok(/storage/i.test((await p.evaluate(() => document.querySelector('[role="status"]')?.textContent)) ?? ''), 'The user is told that this browser could not save')
+  const told = await p.waitForFunction(() => window.told).then(() => true, () => false)
+  ok(told, 'The user is told that this browser could not save')
 }
 
 // --- All homes can be downloaded ---
@@ -225,11 +240,11 @@ const filePlan = (extra = {}) => ({
  * toast's timer, so it waits for the last toast to close first: otherwise a repeated message can vanish before it is read.
  */
 const importFile = async (p, body) => {
-  await p.waitForSelector('[role="status"]', { state: 'detached', timeout: 6000 }).catch(() => {})
+  await p.waitForSelector(TOAST, { state: 'detached' }).catch(() => {})
   await p.setInputFiles('#layout-import', { name: 'plan.json', mimeType: 'application/json', buffer: Buffer.from(typeof body === 'string' ? body : JSON.stringify(body)) })
-  await p.waitForSelector('[role="status"]', { timeout: 3000 }).catch(() => {})
+  const said = await p.waitForSelector(TOAST).then((el) => el.textContent(), () => '')
   await p.waitForTimeout(200)
-  return p.evaluate(() => document.querySelector('[role="status"]')?.textContent ?? '')
+  return said
 }
 const itemKinds = (p) => p.evaluate(() => window.__homescape.getState().layout.layout.levels[0].items.map((i) => `${i.kind}:${i.variant ?? ''}`))
 const NOT_PLAN = 'This file is not a Homescape plan.'
@@ -293,18 +308,18 @@ const NOT_PLAN = 'This file is not a Homescape plan.'
     lay.levels[0].items.push({ id: 'it-bad', kind: 'spaceship', x: 1, z: 1, rot: 0 })
     s.setLayout(lay)
   })
-  const seen = (state, timeout) => p.waitForSelector('#recovery', { state, timeout }).then(() => true, () => false)
-  ok(await seen('visible', 5000), 'A plan the scene cannot draw shows the recovery screen instead of a blank page')
+  const seen = (state) => p.waitForSelector('#recovery', { state, timeout: LONG }).then(() => true, () => false)
+  ok(await seen('visible'), 'A plan the scene cannot draw shows the recovery screen instead of a blank page')
   await p.reload()
-  ok(await seen('visible', 15000), 'After a reload the recovery screen comes back: the saved plan was left alone')
+  ok(await seen('visible'), 'After a reload the recovery screen comes back: the saved plan was left alone')
   await p.click('#recovery-history')
   await p.waitForSelector('#plan-history')
   const restore = p.locator('[data-plan-backup] button').first()
   await restore.click()
   await restore.click()
-  const gone = await seen('detached', 10000)
+  const gone = await seen('detached')
   await p.waitForTimeout(800)
-  ok(gone && (await rooms(p)).includes('Before import'), 'Restoring the copy kept before the import from the recovery screen brings the app back')
+  ok(gone && (await p.locator('#recovery').count()) === 0 && (await rooms(p)).includes('Before import'), 'Restoring the copy kept before the import from the recovery screen brings the app back')
   // The crash above reports its own error; any other error still fails the run
   errors.push(...errors.splice(n).filter((m) => !/reading 'size'/.test(m)))
 }
@@ -341,7 +356,7 @@ const NOT_PLAN = 'This file is not a Homescape plan.'
   await host.route('**/__ha-shell', (route) => route.fulfill({ contentType: 'text/html', body: shell }))
   await host.goto(new URL('/__ha-shell', BASE).href)
   const frame = host.frameLocator('#app')
-  await frame.locator('body[data-ready="1"]').waitFor({ timeout: 30000 })
+  await frame.locator('body[data-ready="1"]').waitFor({ timeout: LONG })
   await host.waitForTimeout(1200)
   const inner = host.frames().find((f) => f !== host.mainFrame())
   const state = await inner.evaluate(() => ({ lang: document.documentElement.lang, auth: localStorage.getItem('homescape-auth'), conn: localStorage.getItem('homescape-connection'), ids: window.__homescape.entityIds() }))
@@ -362,7 +377,7 @@ const NOT_PLAN = 'This file is not a Homescape plan.'
   })
   const p = await ctx.newPage()
   await p.goto(BASE)
-  const shown = await p.waitForSelector('#recovery', { timeout: 15000 }).then(() => true, () => false)
+  const shown = await p.waitForSelector('#recovery', { timeout: LONG }).then(() => true, () => false)
   const text = shown ? await p.locator('#recovery').innerText() : ''
   ok(shown && text.includes('3D is not available in this browser'), `Without WebGL the recovery screen says that 3D is not available (${text.split('\n')[0]})`)
   await ctx.close()
@@ -371,7 +386,7 @@ const NOT_PLAN = 'This file is not a Homescape plan.'
   const q = await ctx2.newPage()
   await q.route(/\/src\/boot\.tsx/, (route) => route.abort())
   await q.goto(BASE)
-  const failed = await q.waitForSelector('#boot-failed', { timeout: 15000 }).then(() => true, () => false)
+  const failed = await q.waitForSelector('#boot-failed', { timeout: LONG }).then(() => true, () => false)
   const message = failed ? await q.locator('#boot-failed').innerText() : ''
   ok(failed && message.includes('Homescape could not start in this browser') && message.includes('Chrome 111') && /This browser: Chrome \d+/.test(message),
     `When the app's code cannot load the page says so instead of staying blank, with the browsers it needs and this one (${message.split('\n').pop()})`)

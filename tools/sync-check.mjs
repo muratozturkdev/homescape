@@ -29,7 +29,7 @@ const remote = (p) => H(p, 'fakeRemote')
 const put = (p, v) => p.evaluate((v) => window.__homescape.fakeRemote(v), v)
 const sync = (p) => H(p, 'sync')
 const rooms = (p) => p.evaluate(() => window.__homescape.getState().layout.layout.levels[0].rooms.map((r) => r.name))
-const toast = (p) => p.evaluate(() => document.querySelector('[role="status"]')?.textContent ?? '')
+const toast = (p) => p.evaluate(() => document.querySelector('p.glass[role="status"]')?.textContent ?? '')
 const addRoom = (p, name, x) => p.evaluate(([name, x]) => window.__homescape.getState().layout.addRoom({ name, x, z: 40, w: 2, d: 2, floor: 'wood', areaId: null }), [name, x])
 const remoteRooms = (r) => r?.homes?.[0]?.layout?.levels?.[0]?.rooms?.map((x) => x.name) ?? []
 
