@@ -1,8 +1,8 @@
 import { useThree } from '@react-three/fiber'
 import type CameraControlsImpl from 'camera-controls'
 import { useEffect } from 'react'
-import { activeLevel, FLOOR_H, useLayout } from '@/model/layoutStore'
-import { dropFloors } from '@/model/apartment'
+import { activeLevel, useLayout } from '@/model/layoutStore'
+import { dropDepth } from '@/model/apartment'
 import { usePanel } from '@/ui/panelState'
 import { cameraApi, homeFlight, registerControls, useView } from './camera'
 
@@ -15,7 +15,7 @@ function apply() {
   if (focus.kind === 'room') {
     const room = level.rooms.find((r) => r.id === focus.id)
     // A room on a flat's street is framed down there (model/apartment.ts)
-    if (room) return cameraApi.frame([room], 0.6, -dropFloors(s.layout, level, room) * FLOOR_H)
+    if (room) return cameraApi.frame([room], 0.6, -dropDepth(s.layout, level, room))
   }
   cameraApi.frame(level.rooms, 0.4)
 }

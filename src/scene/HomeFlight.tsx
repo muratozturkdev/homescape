@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { bounds } from '@/model/geometry'
 import { buildingBase } from '@/model/apartment'
 import { activeHomeId, activeLevel, FLOOR_H, useLayout } from '@/model/layoutStore'
+import { levelHeight, levelY } from '@/model/levels'
 import type { Layout } from '@/model/types'
 import { registerHomeFlight, type FlightRequest } from '@/ui/homeSwitch'
 import { cameraApi, flightDebug, homeFlight, useView } from './camera'
@@ -83,10 +84,10 @@ const v1 = new THREE.Vector3()
 function homeBox(layout: Layout | null, out: THREE.Box3) {
   const levels = layout?.levels ?? []
   const b = bounds(levels.flatMap((l) => l.rooms))
-  const elev = Math.max(0, ...levels.map((l) => l.elevation ?? 0))
-  const top = (elev + 1) * FLOOR_H + 4
+  const high = Math.max(0, ...levels.map((l) => levelY(levels, l)))
+  const top = Math.max(FLOOR_H, ...levels.map((l) => levelY(levels, l) + levelHeight(l))) + 4
   const pad = 2 + top * 0.3
-  return out.set(v0.set(b.minX - pad, -(elev + buildingBase(layout)) * FLOOR_H - 0.5, b.minZ - pad), v1.set(b.maxX + pad, top, b.maxZ + pad))
+  return out.set(v0.set(b.minX - pad, -(high + buildingBase(layout) * FLOOR_H) - 0.5, b.minZ - pad), v1.set(b.maxX + pad, top, b.maxZ + pad))
 }
 
 /** Whether the camera sees the box in this pose (without focus offset) */

@@ -1,4 +1,5 @@
 import { isUStairs, stairsSize, uSecondSide } from './stairs'
+import { levelBelow } from './levels'
 import type { Item, Level, Rect } from './types'
 
 /*
@@ -44,10 +45,13 @@ export function stairFootprint(it: Item): Stairwell {
   return { id: it.id, r, open, openSeg: { a: at(0, hl), b: at(sx * hw, hl) } }
 }
 
-/** Holes in this level's floor opened by the stairs on the level right below */
+/**
+ * Holes in this level's floor opened by the stairs on the level right below. "Right below" is the next lower level by
+ * elevation (model/levels.ts), not elevation - 1: stairs on that level rise to this floor whatever the gap between them
+ * (custom storey height or a fractional elevation difference).
+ */
 export function stairwellsOf(levels: Level[], level: Level): Stairwell[] {
-  const e = level.elevation ?? 0
-  const below = levels.find((l) => (l.elevation ?? 0) === e - 1)
+  const below = levelBelow(levels, level)
   return below ? below.items.filter((it) => it.kind === 'stairs').map(stairFootprint) : []
 }
 

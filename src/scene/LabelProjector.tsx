@@ -3,20 +3,22 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import { labelYOf } from '@/model/catalog'
 import { labelPoint, rectBounds } from '@/model/geometry'
-import { activeLevel, FLOOR_H, useLayout } from '@/model/layoutStore'
-import { dropFloors } from '@/model/apartment'
+import { activeLevel, useLayout } from '@/model/layoutStore'
+import { dropDepth } from '@/model/apartment'
+import { ceilingLift } from '@/model/levels'
 import { presetRects, usePlacement } from '@/model/placement'
 import { DEFAULT_Y } from './kit/registry'
 import { labelEntries } from './labels'
 
 /**
  * Label id → 3D point; read from the current plan every frame (the label follows a moved room or item). On a flat's street
- * the point is as far down as the room or item is drawn (model/apartment.ts > dropFloors).
+ * the point is as far down as the room or item is drawn (model/apartment.ts > dropDepth), and as high as the ceiling an
+ * item hangs from (model/levels.ts > ceilingLift).
  */
 function anchorFor(id: string, out: THREE.Vector3) {
   const s = useLayout.getState()
   const level = activeLevel(s)
-  const drop = (what: Parameters<typeof dropFloors>[2]) => dropFloors(s.layout, level, what) * FLOOR_H
+  const drop = (what: Parameters<typeof dropDepth>[2]) => dropDepth(s.layout, level, what) - ('kind' in what && level && s.layout ? ceilingLift(s.layout.levels, level, what) : 0)
   if (id === 'ghost') {
     const { target, result } = usePlacement.getState()
     if (!target || !result) return false

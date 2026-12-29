@@ -48,11 +48,12 @@ entities; you shape it further directly in 3D.
   own 3D look and state animation. Day and night follow the sun.
 - **Control everything**: quick actions on hover or tap, a detailed card per device, a dashboard view you can arrange
   (reorder and hide cards, rooms and devices, pin favorites), and search (⌘K).
-- **Build your plan in 3D**: draw rooms and wall segments, add floors and roofs, place more than 150 kinds of furniture,
-  devices and outdoor items, bind them to entities. Leave walls out, make them half walls or cut doorless openings into
-  them for open-plan spaces: each room keeps its own name and Home Assistant area. Straight or U-shaped stairs (walls
-  along them if you like), L-shaped sofas and counters, tall kitchen cabinets, garage doors as wide as two cars. The
-  item search matches types and English names in any language. Several homes, each with its own floors.
+- **Build your plan in 3D**: draw rooms and wall segments, add floors (each with its own storey height) and roofs, place
+  more than 150 kinds of furniture, devices and outdoor items, bind them to entities. Leave walls out, make them half
+  walls or cut doorless openings into them for open-plan spaces: each room keeps its own name and Home Assistant area.
+  Straight or U-shaped stairs (walls along them if you like), L-shaped sofas and counters, tall kitchen cabinets, garage
+  doors as wide as two cars. The item search matches types and English names in any language. Several homes, each with
+  its own floors.
 - **Start from a floor plan** (beta): turn a picture, PDF or SVG of your floor plan into rooms, walls, doors and windows. You
   correct and check the result before anything is added, and the file never leaves your browser. See
   [importing a floor plan](docs/floor-plan-import.md).

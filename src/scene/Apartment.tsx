@@ -2,7 +2,8 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { isOutdoor, rectsOf, WALL_IN, wallRuns, type Side, type WallRun } from '@/model/geometry'
 import { activeLevel, FLOOR_H, useLayout } from '@/model/layoutStore'
-import { streetFloors } from '@/model/apartment'
+import { streetDepth } from '@/model/apartment'
+import { levelY } from '@/model/levels'
 import type { Level } from '@/model/types'
 import { useView } from './camera'
 
@@ -62,19 +63,18 @@ export function ApartmentFacade() {
   const lower = useView((s) => s.lowerFloors)
   const fps = useView((s) => s.fps)
   const base = active && layout ? lowestDrawn(layout.levels, active, lower, fps) : null
-  const floors = layout && base ? streetFloors(layout, base) : 0
+  const height = layout && base ? streetDepth(layout, base) : 0
   // Top of the facade: the lowest drawn floor's level relative to the active floor (drawn at y = 0)
-  const top = base && active ? ((base.elevation ?? 0) - (active.elevation ?? 0)) * FLOOR_H : 0
+  const top = layout && base && active ? levelY(layout.levels, base) - levelY(layout.levels, active) : 0
   const rooms = base?.rooms
   const sides = useMemo(() => {
-    if (!rooms || floors <= 0) return []
+    if (!rooms || height <= 0) return []
     const rects = rooms.filter((r) => !isOutdoor(r)).flatMap(rectsOf)
     if (!rects.length) return []
     // One room made of all indoor rectangles: its edges are the outline of the building (joints between rooms vanish)
     const [main, ...parts] = rects
     return wallRuns({ id: 'building', name: '', floor: 'concrete', ...main, parts }, [], 'edges')
-  }, [rooms, floors])
-  const height = floors * FLOOR_H
+  }, [rooms, height])
   const planes = useMemo(() => sides.map((run) => facadePlane(run, height)), [sides, height])
   useEffect(() => {
     facadeDebug.sides = planes.length

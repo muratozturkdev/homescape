@@ -97,7 +97,15 @@ function item(i: unknown) {
 }
 
 const level = (l: unknown) =>
-  isObj(l) && typeof l.id === 'string' && typeof l.name === 'string' && optNum(l.elevation) && Array.isArray(l.rooms) && l.rooms.every(room) && Array.isArray(l.items) && l.items.every(item)
+  isObj(l) &&
+  typeof l.id === 'string' &&
+  typeof l.name === 'string' &&
+  optNum(l.elevation) &&
+  (l.height === undefined || (num(l.height) && l.height > 0)) &&
+  Array.isArray(l.rooms) &&
+  l.rooms.every(room) &&
+  Array.isArray(l.items) &&
+  l.items.every(item)
 
 function dashboard(d: unknown) {
   if (d == null) return true

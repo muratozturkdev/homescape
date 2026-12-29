@@ -4,9 +4,10 @@ import * as THREE from 'three'
 import { play } from '@/audio/engine'
 import { currentWeather, useWeatherPref } from '@/ha/weather'
 import { useHa } from '@/ha/store'
-import { bounds, isOutdoor, rectsOf, WALL_H } from '@/model/geometry'
-import { activeHomeId, activeLevel, FLOOR_H, useLayout } from '@/model/layoutStore'
-import { streetFloors } from '@/model/apartment'
+import { bounds, isOutdoor, rectsOf } from '@/model/geometry'
+import { activeHomeId, activeLevel, useLayout } from '@/model/layoutStore'
+import { storeyWallHeight } from '@/model/levels'
+import { streetDepth } from '@/model/apartment'
 import type { Level } from '@/model/types'
 import { roofView, useView } from './camera'
 import { useAmbient } from './kit/effects'
@@ -159,8 +160,8 @@ function regionOf(level: Level) {
 }
 type Region = ReturnType<typeof regionOf>
 
-/** Ground height texture (per cell): R wall top (roof lifted), G roof surface; both the ground (bottom) outdoors */
-function floorTexture(region: Region, style: 'tile' | 'concrete', bottom: number) {
+/** Ground height texture (per cell): R wall top (roof lifted), G roof surface; both the ground (bottom) outdoors. walls: wall height */
+function floorTexture(region: Region, style: 'tile' | 'concrete', bottom: number, walls: number) {
   const data = new Float32Array(region.nx * region.nz * 2)
   for (let k = 0; k < region.nx * region.nz; k++) {
     const dc = region.dist[k]
@@ -168,8 +169,8 @@ function floorTexture(region: Region, style: 'tile' | 'concrete', bottom: number
       data[k * 2] = data[k * 2 + 1] = bottom
       continue
     }
-    data[k * 2] = WALL_H + 0.05
-    data[k * 2 + 1] = style === 'concrete' ? WALL_H + 0.25 : WALL_H + ROOF_LIFT + ROOF_PITCH * Math.min((dc - 0.5) * CELL, ROOF_MAX / ROOF_PITCH) + 0.05
+    data[k * 2] = walls + 0.05
+    data[k * 2 + 1] = style === 'concrete' ? walls + 0.25 : walls + ROOF_LIFT + ROOF_PITCH * Math.min((dc - 0.5) * CELL, ROOF_MAX / ROOF_PITCH) + 0.05
   }
   const t = new THREE.DataTexture(data, region.nx, region.nz, THREE.RGFormat, THREE.FloatType)
   t.minFilter = t.magFilter = THREE.NearestFilter
@@ -177,7 +178,7 @@ function floorTexture(region: Region, style: 'tile' | 'concrete', bottom: number
   return t
 }
 
-function Precip({ kind, density, region, style, levelId, wind, night, bottom }: { kind: Kind; density: number; region: Region; style: 'tile' | 'concrete'; levelId: string; wind: [number, number]; night: boolean; bottom: number }) {
+function Precip({ kind, density, region, style, levelId, wind, night, bottom, walls }: { kind: Kind; density: number; region: Region; style: 'tile' | 'concrete'; levelId: string; wind: [number, number]; night: boolean; bottom: number; walls: number }) {
   const k = KIND[kind]
   // Under a flat the fall is longer: as many more drops, so the rain around the flat stays as dense (within the cap)
   const n = Math.min(k.cap, Math.round(region.w * region.d * k.perM2 * ((TOP - bottom) / TOP)))
@@ -195,7 +196,7 @@ function Precip({ kind, density, region, style, levelId, wind, night, bottom }: 
     return g
   }, [n, k.flake])
   useEffect(() => () => geo.dispose(), [geo])
-  const floorTex = useMemo(() => floorTexture(region, style, bottom), [region, style, bottom])
+  const floorTex = useMemo(() => floorTexture(region, style, bottom, walls), [region, style, bottom, walls])
   useEffect(() => () => floorTex.dispose(), [floorTex])
   const mat = useMemo(
     () =>
@@ -267,7 +268,8 @@ export function Weather() {
   const lite = useView((s) => s.lite)
   const night = useNight()
   // Under a flat high in a building the drops fall on down to the street (apartment mode, model/apartment.ts)
-  const bottom = useLayout((s) => -streetFloors(s.layout, activeLevel(s)) * FLOOR_H)
+  const bottom = useLayout((s) => -streetDepth(s.layout, activeLevel(s)))
+  const walls = useLayout((s) => storeyWallHeight(activeLevel(s)))
   // The area is rebuilt only when rooms change (not on every frame while an item is dragged)
   const roomsSig = useLayout((s) => JSON.stringify(activeLevel(s)?.rooms.map((r) => [r.x, r.z, r.w, r.d, r.parts ?? null, isOutdoor(r)]) ?? []))
   const region = useMemo(
@@ -330,9 +332,9 @@ export function Weather() {
   return (
     <>
       <ambientLight ref={amb} color="#e3e9ff" intensity={0} />
-      {region && level && !lite && f.rain > 0 && <Precip kind="rain" density={f.rain} region={region} style={style} levelId={level.id} wind={wind} night={night} bottom={bottom} />}
-      {region && level && !lite && f.snow > 0 && <Precip kind="snow" density={f.snow} region={region} style={style} levelId={level.id} wind={[wind[0] * 0.35, wind[1] * 0.35]} night={night} bottom={bottom} />}
-      {region && level && !lite && f.hail > 0 && <Precip kind="hail" density={f.hail} region={region} style={style} levelId={level.id} wind={wind} night={night} bottom={bottom} />}
+      {region && level && !lite && f.rain > 0 && <Precip kind="rain" density={f.rain} region={region} style={style} levelId={level.id} wind={wind} night={night} bottom={bottom} walls={walls} />}
+      {region && level && !lite && f.snow > 0 && <Precip kind="snow" density={f.snow} region={region} style={style} levelId={level.id} wind={[wind[0] * 0.35, wind[1] * 0.35]} night={night} bottom={bottom} walls={walls} />}
+      {region && level && !lite && f.hail > 0 && <Precip kind="hail" density={f.hail} region={region} style={style} levelId={level.id} wind={wind} night={night} bottom={bottom} walls={walls} />}
     </>
   )
 }

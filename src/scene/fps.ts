@@ -143,18 +143,19 @@ export function resolve(x: number, z: number, segs: Seg[], boxes: Box2[], r = RA
 }
 
 /**
- * Foot height on stairs (m, from the floor of the level): the stairs start at the local +z end and reach the floor height
- * at the -z end (kit/outdoor.tsx > Stairs). null outside the stairs.
+ * Foot height on stairs (m, from the floor of the level): the stairs start at the local +z end and reach the floor above
+ * at the -z end (kit/outdoor.tsx > Stairs). `rise` is that floor height (model/levels.ts > stairsRise; 2.8 m default).
+ * null outside the stairs.
  */
-export function stairHeight(it: Item, x: number, z: number): number | null {
+export function stairHeight(it: Item, x: number, z: number, rise?: number): number | null {
   const c = Math.cos(it.rot)
   const s = Math.sin(it.rot)
   const dx = x - it.x
   const dz = z - it.z
   const lx = dx * c - dz * s
   const lz = dx * s + dz * c
-  // Straight or U-shaped (model/stairs.ts): STAIRS_H equals FLOOR_H
-  return stairsHeightLocal(it, lx, lz)
+  // Straight or U-shaped (model/stairs.ts)
+  return stairsHeightLocal(it, lx, lz, rise)
 }
 
 /**

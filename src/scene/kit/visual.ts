@@ -71,6 +71,10 @@ export interface ItemOpts {
   dishwasher?: Item['dishwasher']
   /** Stairs: walls along the long sides (Item.walls; model/stairs.ts) */
   walls?: 'left' | 'right' | 'both'
+  /** Stairs: height the flight rises to the floor above in metres (model/levels.ts > stairsRise; default 2.8) */
+  rise?: number
+  /** Column, stove flue: height of the room's ceiling in metres (model/levels.ts > roomWallHeight; default 2.6) */
+  ceiling?: number
   /** Garden light: spotlight tilt and power source (a solar panel on top) */
   tilt?: number
   powerSource?: Item['powerSource']

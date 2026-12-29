@@ -4,9 +4,12 @@ import { AMERICAN_NAME, americanLayout } from '@/demo/american'
 import { findAmericanHome, openAmericanHome } from '@/demo/demoHomes'
 import { homeDir, homeLayout, switchHomeAnimated } from './homeSwitch'
 import { blockText, useSync } from '@/ha/planSync'
+import { LengthField } from './LengthField'
 import { usePlanHistory } from './planHistoryState'
 import { useHa } from '@/ha/store'
 import { activeHomeId, activeLevel, homesOf, levelName, useLayout } from '@/model/layoutStore'
+import { MAX_STOREY_H, MIN_STOREY_H, stairsRise } from '@/model/levels'
+import type { Level } from '@/model/types'
 import { type RoofMode, type RoofStyle, useView } from '@/scene/camera'
 import { floorNumber, t, tn } from '@/i18n'
 import { buildingBase, isApartment } from '@/model/apartment'
@@ -35,7 +38,11 @@ function useDismiss(open: boolean, close: () => void) {
   useEffect(() => {
     if (!open) return
     const onDown = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) close()
+      if (!ref.current || ref.current.contains(e.target as Node)) return
+      // A name or height being typed is kept, as when leaving its field
+      const field = document.activeElement
+      if (field instanceof HTMLElement && ref.current.contains(field)) field.blur()
+      close()
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close()
@@ -58,22 +65,71 @@ const iconBtn = 'grid size-7 shrink-0 place-items-center rounded-lg text-ink-3 h
 /** Button waiting for confirmation (deletes on the second click): red. A separate class because the hover colors of iconBtn overrode the red and left a white icon on white. */
 const confirmBtn = 'grid size-7 shrink-0 place-items-center rounded-lg bg-miss text-white'
 
-/** Inline name editing: Enter saves, Esc cancels. */
-function NameInput({ initial, onDone }: { initial: string; onDone: (name: string | null) => void }) {
+/** Inline name editing: Enter saves, Esc cancels, leaving the field saves too (left: the focus went elsewhere). */
+function NameInput({ initial, onDone }: { initial: string; onDone: (name: string | null, left: boolean) => void }) {
   const [v, setV] = useState(initial)
   return (
     <input
       autoFocus
+      aria-label={t('Name')}
       value={v}
       onChange={(e) => setV(e.target.value)}
       onKeyDown={(e) => {
         e.stopPropagation()
-        if (e.key === 'Enter') onDone(v)
-        if (e.key === 'Escape') onDone(null)
+        if (e.key === 'Enter') onDone(v, false)
+        if (e.key === 'Escape') onDone(null, false)
       }}
-      onBlur={() => onDone(v)}
+      onBlur={() => onDone(v, true)}
       className="min-h-9 min-w-0 flex-1 rounded-lg border border-brand bg-surface px-2 text-[13px] outline-none"
     />
+  )
+}
+
+/**
+ * Name and storey height of a floor, in place of its row in the menu. Moving between the two fields keeps them open; Enter,
+ * Esc or leaving both closes them (a height that cannot be used stays, with the reason).
+ */
+function FloorEdit({ level, onClose }: { level: Level; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  // The height as it is drawn: an elevation between two floor numbers makes it other than usual too
+  const height = useLayout((s) => stairsRise(s.layout?.levels ?? [], level))
+  return (
+    <div
+      ref={box}
+      data-floor-edit
+      className="grid gap-2 rounded-xl bg-surface-2 p-2"
+      onKeyDown={(e) => {
+        // The menu itself stays open and the app's shortcuts stay out of it
+        e.stopPropagation()
+        if (e.key === 'Escape') onClose()
+      }}
+      onBlur={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget)) return
+        // After the field had its say: a refused height keeps the row open
+        requestAnimationFrame(() => {
+          const el = box.current
+          if (el && !el.contains(document.activeElement) && !el.querySelector('[aria-invalid="true"]')) onClose()
+        })
+      }}
+    >
+      <div className="flex">
+        <NameInput
+          initial={levelName(level)}
+          onDone={(name, left) => {
+            if (name?.trim() && name.trim() !== levelName(level)) useLayout.getState().renameLevel(level.id, name)
+            if (!left) onClose()
+          }}
+        />
+      </div>
+      <LengthField
+        id="storey-height"
+        label={t('Storey height: distance from this floor to the floor above')}
+        value={height}
+        min={MIN_STOREY_H}
+        max={MAX_STOREY_H}
+        onCommit={(height) => useLayout.getState().setLevelHeight(level.id, height)}
+      />
+    </div>
   )
 }
 
@@ -304,15 +360,7 @@ export function FloorSwitcher() {
           <p className="px-2 pb-1 pt-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-ink-3">{t('Floors')}</p>
           {sorted.map((l) =>
             editing === l.id ? (
-              <div key={l.id} className="flex items-center gap-1 px-1">
-                <NameInput
-                  initial={levelName(l)}
-                  onDone={(name) => {
-                    if (name) L().renameLevel(l.id, name)
-                    setEditing(null)
-                  }}
-                />
-              </div>
+              <FloorEdit key={l.id} level={l} onClose={() => setEditing(null)} />
             ) : (
               <div key={l.id} className={row(l.id === active.id)}>
                 <button
@@ -329,7 +377,7 @@ export function FloorSwitcher() {
                   <span className="ml-auto shrink-0 text-[11px] font-normal text-ink-3">{tn(l.rooms.length, '{count} room', '{count} rooms')}</span>
                 </button>
                 {mode === 'edit' && (
-                  <button type="button" className={iconBtn} title={t('Rename')} onClick={() => setEditing(l.id)}>
+                  <button type="button" className={iconBtn} title={t('Name and storey height')} onClick={() => setEditing(l.id)}>
                     <Pencil size={13} />
                   </button>
                 )}

@@ -8,6 +8,7 @@ import type { Item, ItemKind, Level, Rect, Room } from '@/model/types'
 import { openNeighbors } from '@/model/walls'
 import { isStreetRoom, onStreet } from '@/model/apartment'
 import { STREET_LAMP_AUTO } from './kit/palette'
+import { ceilingLift, roomWallHeight } from '@/model/levels'
 import { DEFAULT_Y } from './kit/registry'
 import { localEntity } from '@/model/localDevices'
 
@@ -427,9 +428,11 @@ function outdoorRegion(level: Level, cx: number, cz: number, range: number, open
 /**
  * Room light list from the plan's lamps that are on (the HS_MAX brightest). With sky (walk mode, daytime) windows and open
  * exterior doors give daylight. street: how far below the level its street is drawn (m; a flat, model/apartment.ts): lamps
- * standing on the street (onStreet) shine from down there, on the street only, with their height range lowered too.
+ * standing on the street (onStreet) shine from down there, on the street only, with their height range lowered too. levels:
+ * all floors, for the height of this one's ceilings (model/levels.ts): lamps on a higher ceiling shine from there, as far
+ * as before.
  */
-export function computeRoomLights(level: Level, entities: Record<string, HassEntity>, night: boolean, sky?: SkyLight, street = 0, local: Record<string, true> = {}): RoomLight[] {
+export function computeRoomLights(level: Level, entities: Record<string, HassEntity>, night: boolean, sky?: SkyLight, street = 0, local: Record<string, true> = {}, levels: Level[] = [level]): RoomLight[] {
   // drop: how far below the level the light is (m)
   const out: (RoomLight & { power: number; drop?: number })[] = []
   const dropOf = (it: Item) => (street && onStreet(level.rooms, it) ? street : 0)
@@ -438,7 +441,7 @@ export function computeRoomLights(level: Level, entities: Record<string, HassEnt
     const c = Math.cos(it.rot)
     const s = Math.sin(it.rot)
     const y = it.y ?? DEFAULT_Y[it.kind] ?? 0
-    return [it.x + at[0] * c + at[2] * s, y + at[1], it.z - at[0] * s + at[2] * c]
+    return [it.x + at[0] * c + at[2] * s, y + at[1] + ceilingLift(levels, level, it), it.z - at[0] * s + at[2] * c]
   }
   const roomOf = (x: number, z: number) => roomAt(level.rooms, x, z)
   // Rooms joined by a wall left out or a half wall (model/walls.ts) are one space: a lamp lights them too, as far as the shader's
@@ -464,7 +467,7 @@ export function computeRoomLights(level: Level, entities: Record<string, HassEnt
     const axis: [number, number, number, number] | undefined = type === 3 ? [Math.cos(it.rot), 0, -Math.sin(it.rot), half] : type === 1 ? spotCone(it.beam) : undefined
     const room = roomOf(type === 2 ? it.x : pos[0], type === 2 ? it.z : pos[2])
     let rects = room ? rectsOf(room) : []
-    let r = typeof range === 'number' ? range : 6
+    let r = typeof range === 'number' ? range + Math.max(0, ceilingLift(levels, level, it)) : 6
     if (range === 'room' && room) r = roomReach(rects)
     if (room && !isOutdoor(room)) rects = space(room)
     // Outdoors: all open areas within range (road, crosswalk, sidewalk...). If the fixture is above no room (a lamp whose
@@ -640,7 +643,7 @@ export function computeRoomLights(level: Level, entities: Record<string, HassEnt
     const r = roomOf(l.pos[0], l.pos[2])
     const indoor = l.type === 4 || l.alarm || (r ? !isOutdoor(r) : false)
     const d = l.drop ?? 0
-    l.y = indoor ? [-0.05 - d, WALL_H + 0.05 - d] : [-0.6 - d, 1e5]
+    l.y = indoor ? [-0.05 - d, (r && !isOutdoor(r) ? roomWallHeight(levels, level, r) : WALL_H) + 0.05 - d] : [-0.6 - d, 1e5]
     delete l.drop
   }
   return all

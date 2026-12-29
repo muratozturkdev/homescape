@@ -56,7 +56,7 @@ const VIRTUAL_STEP = 0.1
 
 /**
  * Type and floor of a generated room. A patio lies on the ground: a terrace would get a railing. In a flat above the
- * street, rooms of type 'garden' are drawn down on the street (apartment.ts > dropFloors), so there it is a terrace.
+ * street, rooms of type 'garden' are drawn down on the street (apartment.ts > dropDepth), so there it is a terrace.
  */
 function roomLook(space: DetectedSpaceType, name = '', aboveStreet = false): Pick<Room, 'type' | 'floor'> {
   switch (space) {

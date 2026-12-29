@@ -8,7 +8,8 @@ import { t } from '@/i18n'
 import { toggle } from '@/ha/actions'
 import type { HassEntity } from '@/ha/types'
 import { roomAt } from '@/model/geometry'
-import { activeLevel, FLOOR_H, levelName, useLayout } from '@/model/layoutStore'
+import { activeLevel, levelName, useLayout } from '@/model/layoutStore'
+import { levelAbove, levelBelow, stairsRise } from '@/model/levels'
 import { isApartment } from '@/model/apartment'
 import { itemName, itemStateLabel } from '@/ui/Bindings'
 import { cameraApi, useView } from './camera'
@@ -264,24 +265,26 @@ function FpsRig() {
       }
     }
 
-    // Stairs: climbs on stairs of this floor, descends when above stairs of the floor below; the floor changes past the halfway point
-    const e0 = lv.elevation ?? 0
+    // Stairs: climbs on stairs of this floor, descends when above stairs of the floor below; the floor changes past the halfway point.
+    // The flight's height is the gap to the next level (custom storey height or a fractional elevation gap), not a fixed 2.8 m.
     const levels = L.layout?.levels ?? []
-    const up = levels.find((l) => (l.elevation ?? 0) === e0 + 1)
-    const down = levels.find((l) => (l.elevation ?? 0) === e0 - 1)
+    const up = levelAbove(levels, lv)
+    const down = levelBelow(levels, lv)
+    const riseUp = stairsRise(levels, lv)
+    const riseDown = down ? stairsRise(levels, down) : 0
     let target = 0
-    for (const it of lv.items) if (it.kind === 'stairs') target = Math.max(target, stairHeight(it, s.x, s.z) ?? 0)
+    for (const it of lv.items) if (it.kind === 'stairs') target = Math.max(target, stairHeight(it, s.x, s.z, riseUp) ?? 0)
     if (!target && down) for (const it of down.items) if (it.kind === 'stairs') {
-      const hh = stairHeight(it, s.x, s.z)
-      if (hh != null) target = hh - FLOOR_H
+      const hh = stairHeight(it, s.x, s.z, riseDown)
+      if (hh != null) target = hh - riseDown
     }
-    if (target > FLOOR_H - 0.35 && up) {
+    if (up && target > riseUp - 0.35) {
       L.setLevel(up.id)
-      s.h -= FLOOR_H
+      s.h -= riseUp
       useHa.setState({ notice: `${levelName(up)}` })
-    } else if (target < -0.35 && down) {
+    } else if (down && target < -0.35) {
       L.setLevel(down.id)
-      s.h += FLOOR_H
+      s.h += riseDown
       useHa.setState({ notice: `${levelName(down)}` })
     }
     const dh = target - s.h

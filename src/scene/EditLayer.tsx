@@ -5,8 +5,8 @@ import * as THREE from 'three'
 import { useHa } from '@/ha/store'
 import { t } from '@/i18n'
 import { rectsOf, rectsTouch, snap } from '@/model/geometry'
-import { activeLevel, FLOOR_H, useLayout } from '@/model/layoutStore'
-import { dropFloors } from '@/model/apartment'
+import { activeLevel, useLayout } from '@/model/layoutStore'
+import { dropDepth } from '@/model/apartment'
 import { usePlacement } from '@/model/placement'
 import { magnetEdge, overlapsRoom } from '@/model/rules'
 import type { Rect, Room } from '@/model/types'
@@ -267,7 +267,7 @@ export function RoomHandles() {
     const id = s.selection.id
     return activeLevel(s)?.rooms.find((r) => r.id === id) ?? null
   })
-  const drop = useLayout((s) => (room ? dropFloors(s.layout, activeLevel(s), room) * FLOOR_H : 0))
+  const drop = useLayout((s) => (room ? dropDepth(s.layout, activeLevel(s), room) : 0))
   if (!room) return null
   // Four edge handles for the main rectangle and for every extra part.
   const parts = [-1, ...(room.parts ?? []).map((_, i) => i)]

@@ -4,7 +4,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { SoundScape } from '@/audio/SoundScape'
 import { useHa } from '@/ha/store'
-import { activeLevel, FLOOR_H, useLayout } from '@/model/layoutStore'
+import { activeLevel, useLayout } from '@/model/layoutStore'
+import { ceilingLift, levelY, levelYMap } from '@/model/levels'
 import { localEntity, useLocalDevices } from '@/model/localDevices'
 import { usePlacement } from '@/model/placement'
 import type { HassEntity } from '@/ha/types'
@@ -16,7 +17,7 @@ import { cameraApi, FOV, useView } from './camera'
 import { CameraRig } from './CameraRig'
 import { Ground, RoomHandles } from './EditLayer'
 import { ApartmentFacade } from './Apartment'
-import { dropFloors, isApartment, isStreetRoom, streetFloors } from '@/model/apartment'
+import { dropDepth, isApartment, isStreetRoom, streetDepth } from '@/model/apartment'
 import { HomeFlight } from './HomeFlight'
 import { QuickAnchor } from './QuickAnchor'
 import { ItemNode } from './ItemNode'
@@ -487,17 +488,19 @@ function SunDisc({ dir, at, warmth }: { dir: [number, number, number]; at: { x: 
 /** Computes the room lights from the lamps that are on (when the plan, HA state or day/night changes); daylight too in walk mode. */
 function RoomLightSync({ night, real }: { night: boolean; real: RealSun | null }) {
   const level = useLayout((s) => activeLevel(s))
+  // All floors: how high this one's ceilings are (model/levels.ts)
+  const levels = useLayout((s) => s.layout?.levels)
   // A flat's street lamps and garden lights are down on the street (model/apartment.ts)
-  const street = useLayout((s) => streetFloors(s.layout, activeLevel(s)) * FLOOR_H)
+  const street = useLayout((s) => streetDepth(s.layout, activeLevel(s)))
   const entities = useHa((s) => s.entities)
   // Unbound items switched on here (model/localDevices.ts)
   const local = useLocalDevices((s) => s.on)
   const invalidate = useThree((s) => s.invalidate)
   useEffect(() => {
     const sky = real && !night ? { level: real.level, sun: real.dir, strength: real.strength } : undefined
-    setRoomLights(level ? computeRoomLights(level, entities, night, sky, street, local) : [])
+    setRoomLights(level ? computeRoomLights(level, entities, night, sky, street, local, levels) : [])
     invalidate()
-  }, [level, entities, night, real, street, local, invalidate])
+  }, [level, levels, entities, night, real, street, local, invalidate])
   return null
 }
 
@@ -514,9 +517,10 @@ const relatedOf = (it: Item, entities: Record<string, HassEntity>) =>
  * flag: a floor change (on the stairs in walk mode) rebuilds nothing, only the group heights and the flag change (drawing
  * lower floors with separate components rebuilt hundreds of items on every switch and froze walk mode). The active floor's
  * group is named `level-active` (aiming in walk mode only looks at it).
- * A flat's street (model/apartment.ts > dropFloors): street rooms sit in the `street` group at street level, items standing
+ * A flat's street (model/apartment.ts > dropDepth): street rooms sit in the `street` group at street level, items standing
  * on them are lowered by their own `drop` (an item dragged off the street is not remounted, which would end the drag). In a
- * house the drop is 0, so switching House / Apartment or the building floor only moves them.
+ * house the drop is 0, so switching House / Apartment or the building floor only moves them. What hangs from the ceiling is
+ * raised with it the same way (a negative drop) when the storey is higher than usual (model/levels.ts > ceilingLift).
  */
 function Levels({ night }: { night: boolean }) {
   const layout = useLayout((s) => s.layout)
@@ -526,19 +530,20 @@ function Levels({ night }: { night: boolean }) {
   const entities = useHa((s) => s.entities)
   const local = useLocalDevices((s) => s.on)
   if (!layout || !level) return null
-  const e0 = level.elevation ?? 0
+  const ys = levelYMap(layout.levels)
+  const y0 = ys.get(level.id) ?? 0
   const shown = layout.levels.filter((l) => {
     const e = l.elevation ?? 0
-    return l.id === level.id || fps || (lower && e < e0 && e >= 0)
+    return l.id === level.id || fps || (lower && e < (level.elevation ?? 0) && e >= 0)
   })
   return (
     <>
       {shown.map((l) => {
         const active = l.id === level.id
-        const street = streetFloors(layout, l) * FLOOR_H
-        const room = (r: Room) => <RoomMesh key={r.id} room={r} rooms={l.rooms} level={active ? undefined : l} still={!active} drop={dropFloors(layout, l, r) * FLOOR_H} />
+        const street = streetDepth(layout, l)
+        const room = (r: Room) => <RoomMesh key={r.id} room={r} rooms={l.rooms} level={active ? undefined : l} still={!active} drop={dropDepth(layout, l, r)} />
         return (
-          <group key={l.id} name={active ? ACTIVE_LEVEL : undefined} position-y={((l.elevation ?? 0) - e0) * FLOOR_H}>
+          <group key={l.id} name={active ? ACTIVE_LEVEL : undefined} position-y={(ys.get(l.id) ?? 0) - y0}>
             {l.rooms.filter((r) => !isStreetRoom(r)).map(room)}
             <group name="street" position-y={-street}>
               {l.rooms.filter(isStreetRoom).map(room)}
@@ -552,7 +557,7 @@ function Levels({ night }: { night: boolean }) {
                 night={night}
                 levelId={l.id}
                 still={!active}
-                drop={street && dropFloors(layout, l, it) * FLOOR_H}
+                drop={(street && dropDepth(layout, l, it)) - ceilingLift(layout.levels, l, it)}
               />
             ))}
           </group>
@@ -571,9 +576,10 @@ function Contents() {
   // its height in the building below (model/apartment.ts)
   const lower = useView((s) => s.lowerFloors)
   const fps = useView((s) => s.fps)
-  const flat = useLayout((s) => streetFloors(s.layout, activeLevel(s)))
+  const street = useLayout((s) => streetDepth(s.layout, activeLevel(s)))
+  const height = useLayout((s) => levelY(s.layout?.levels ?? [], activeLevel(s)))
   const apartment = useLayout((s) => isApartment(s.layout))
-  const groundY = apartment ? -flat * FLOOR_H : lower || fps ? -Math.max(0, level?.elevation ?? 0) * FLOOR_H : 0
+  const groundY = apartment ? -street : lower || fps ? -Math.max(0, height) : 0
   const edit = useLayout((s) => s.mode === 'edit')
 
   if (!level) return null

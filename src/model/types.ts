@@ -420,6 +420,12 @@ export interface Level {
   name: string
   /** Floor number: 0 ground, 1 first floor, -1 basement (0 when not given). Lower levels are drawn below in the scene. */
   elevation?: number
+  /**
+   * Storey height in metres: distance from this level's floor to the floor of the next level above (when not given
+   * 2.8 m, or elevation difference * 2.8 m for a gap other than one floor). Stairs on this level rise this far
+   * (model/levels.ts).
+   */
+  height?: number
   rooms: Room[]
   items: Item[]
 }

@@ -565,6 +565,157 @@ await p.keyboard.press('Escape')
   await shot('stairs-u-upper')
 }
 
+// --- Storey heights (Level.height, model/levels.ts): walls, ceilings and what hangs from them, stairs, roof, ground ---
+{
+  const q = await b.newPage({ viewport: { width: 1400, height: 900 }, locale: 'en-GB' })
+  q.setDefaultTimeout(8000)
+  q.on('pageerror', (e) => errors.push(e.message))
+  await q.goto(BASE)
+  await q.waitForSelector('body[data-ready="1"]')
+  const Q = (fn, ...a) => q.evaluate(([f, args]) => window.__homescape[f](...args), [fn, a])
+  const L = (fn, ...a) => q.evaluate(([f, args]) => void window.__homescape.getState().layout[f](...args), [fn, a])
+  const levels = () => q.evaluate(() => window.__homescape.getState().layout.layout.levels.map((l) => ({ id: l.id, elevation: l.elevation ?? 0, height: l.height })))
+  const heightOf = async (id) => (await levels()).find((l) => l.id === id)?.height
+  // What is seen looking straight down at a point, and looking up from eye height (the ceiling in the walk)
+  const top = async (x, z) => (await Q('pick', x, 14, z, 0, -1, 0))?.y
+  const near = (a, w, e = 0.02) => typeof a === 'number' && Math.abs(a - w) < e
+  /** Waits until a value is reached (walls and roofs move) and returns the last one read */
+  const until = async (read, w, e = 0.02) => {
+    let v
+    for (let i = 0; i < 40; i++) {
+      v = await read()
+      if (near(v, w, e)) break
+      await q.waitForTimeout(100)
+    }
+    return v
+  }
+  await Q('loadDemo', 'american', true)
+  await q.waitForTimeout(1500)
+  const [g, u] = (await levels()).sort((x, y) => x.elevation - y.elevation).map((l) => l.id)
+  const lampId = await q.evaluate(([gid]) => window.__homescape.getState().layout.layout.levels.find((l) => l.id === gid).items.find((i) => i.kind === 'pendant').id, [g])
+  // West wall of the house, both floors; the camera looks from the other side, so it is not cut
+  const west = () => top(-7, 7.2)
+  const ground = async () => (await Q('pick', 60, 5, 60, 0, -1, 0))?.y
+
+  // The field in the floor menu
+  await L('setMode', 'edit')
+  await q.click('#floor-switcher')
+  const row = q.locator('[data-floor-edit]')
+  const field = q.locator('#storey-height')
+  const open = async () => {
+    await q.locator('button[title="Name and storey height"]').last().click()
+    await row.waitFor()
+  }
+  await open()
+  await field.click()
+  await q.waitForTimeout(150)
+  ok((await field.isVisible()) && (await field.inputValue()).startsWith('2.8'), `Storey height: the field in the floor menu can be clicked and shows the height (${await field.inputValue()})`)
+  await field.fill('3.2')
+  await q.keyboard.press('Escape')
+  await row.waitFor({ state: 'detached' })
+  ok((await heightOf(g)) === undefined && (await q.locator('#floor-add-up').isVisible()), 'Storey height: Esc leaves it unchanged and the menu open')
+  await open()
+  await field.fill('1.2')
+  await q.keyboard.press('Tab')
+  await q.waitForTimeout(150)
+  ok((await field.getAttribute('aria-invalid')) === 'true' && (await heightOf(g)) === undefined, `Storey height: one below a door's height is refused and says why (${await q.locator('#storey-height-hint').textContent()})`)
+  await field.fill('3.2')
+  await q.keyboard.press('Enter')
+  await row.waitFor({ state: 'detached' })
+  ok((await heightOf(g)) === 3.2, 'Storey height: Enter saves it')
+  await L('undo')
+  ok((await heightOf(g)) === undefined, 'Storey height: one undo step takes it back')
+  await open()
+  await field.fill(`10' 6"`)
+  await q.mouse.click(700, 500)
+  await q.waitForFunction((id) => window.__homescape.getState().layout.layout.levels.find((l) => l.id === id).height, g).catch(() => {})
+  ok(near(await heightOf(g), 3.2, 0.001) && (await row.count()) === 0, `Storey height: feet and inches work, and a click outside keeps what was typed (${await heightOf(g)} m)`)
+
+  // 3.2 m on the ground floor
+  await L('setLevelHeight', g, null)
+  await L('setMode', 'view')
+  await L('select', null)
+  const w0 = await until(west, 2.6)
+  await L('setLevelHeight', g, 3.2)
+  const w1 = await until(west, 3)
+  const lamp = await until(async () => (await Q('itemObject', lampId))?.y, 0.4)
+  ok(near(w0, 2.6) && near(w1, 3) && near(lamp, 0.4), `A 3.2 m storey has 3 m walls and its ceiling lamps 0.4 m higher (walls ${w0} -> ${w1}, lamp +${lamp?.toFixed(2)})`)
+  await L('setLevel', u)
+  const down = await until(async () => (await Q('itemObject', lampId))?.y, -2.8)
+  const g1 = await until(ground, -3.325)
+  ok(near(down, -2.8) && near(g1, -3.325), `Seen from the floor above, the storey and the ground below are 3.2 m down (lamp ${down?.toFixed(2)}, ground ${g1?.toFixed(2)})`)
+
+  // The walk: ceiling, and up the stairs
+  await L('setLevel', g)
+  await q.click('#fps-toggle')
+  await q.waitForSelector('#fps-hud')
+  const ceiling = () => Q('pick', -4.2, 1.5, 8.6, 0, 1, 0).then((h) => h?.y)
+  const c1 = await until(ceiling, 3)
+  ok(near(c1, 3), `In the walk its ceiling is at 3 m (${c1?.toFixed(2)})`)
+  const st = await q.evaluate((id) => window.__homescape.getState().layout.layout.levels.find((l) => l.id === id).items.find((i) => i.kind === 'stairs'), g)
+  await Q('fpsTeleport', st.x + Math.sin(st.rot) * 1.75, st.z + Math.cos(st.rot) * 1.75, st.rot, 0)
+  await q.waitForTimeout(300)
+  await q.keyboard.down('KeyW')
+  const climbed = await q.waitForFunction((id) => window.__homescape.getState().layout.levelId === id, u, { timeout: 8000 }).then(() => true, () => false)
+  await q.waitForTimeout(500)
+  await q.keyboard.up('KeyW')
+  const foot = (await Q('fps')).h ?? 0
+  ok(climbed && Math.abs(foot) < 0.05, `The stairs reach the floor 3.2 m up (standing ${foot.toFixed(2)} m above it)`)
+  await q.keyboard.press('Escape')
+  await q.keyboard.press('Escape')
+  await q.waitForSelector('#fps-hud', { state: 'detached' })
+
+  // The top floor's own height, a basement, a flat's street
+  await L('setLevelHeight', g, null)
+  await L('setLevel', u)
+  await L('setLevelHeight', u, 3.4)
+  await q.evaluate(() => window.__homescape.setMode('edit'))
+  const w2 = await until(west, 3.2)
+  ok(near(w2, 3.2), `The top floor can be higher too, with nothing above it (walls ${w2?.toFixed(2)} m)`)
+  await L('setLevelHeight', u, null)
+  await L('setLevel', g)
+  await L('addLevel', { below: true, copyRooms: true })
+  const base = (await levels()).find((l) => l.elevation === -1).id
+  await L('setLevel', g)
+  const g2 = await until(ground, -0.125)
+  await L('setLevelHeight', base, 3.4)
+  await q.waitForTimeout(600)
+  const g3 = await ground()
+  ok(near(g2, -0.125) && near(g3, -0.125), `A deeper basement goes down and leaves the ground where it is (${g2?.toFixed(2)} -> ${g3?.toFixed(2)})`)
+  await L('deleteLevel', base)
+  await L('setLevel', u)
+  await L('setApartment', { floor: 3 })
+  await q.waitForTimeout(600)
+  const s0 = await ground()
+  await L('setLevelHeight', g, 3.2)
+  const s1 = await until(ground, s0 - 0.4)
+  ok(s0 < -8 && near(s1, s0 - 0.4), `A flat on two floors: its street is as much further down as its lower floor is higher (${s0?.toFixed(2)} -> ${s1?.toFixed(2)})`)
+
+  // Split level: a living room 0.4 m below the rest, one floor over both
+  await q.evaluate(() => {
+    const s = window.__homescape.getState().layout
+    const room = (id, x, w) => ({ id, name: id, x, z: 0, w, d: 5, floor: 'wood' })
+    const lamp = (id, x) => ({ id, kind: 'pendant', x, z: 4, rot: 0 })
+    s.setApartment(null)
+    s.setLayout({
+      ...s.layout,
+      levels: [
+        { id: 'low', name: 'Low', elevation: 0, height: 0.4, rooms: [room('living', 0, 6)], items: [lamp('lamp-low', 3)] },
+        { id: 'mid', name: 'Mid', elevation: 0.14, rooms: [room('hall', 6, 4)], items: [lamp('lamp-mid', 8)] },
+        { id: 'high', name: 'High', elevation: 1.14, rooms: [room('bed', 0, 6), room('landing', 6, 4)], items: [] },
+      ],
+    })
+    s.setLevel('low')
+  })
+  const w3 = await until(() => top(0, 2.5), 3)
+  const l3 = await until(async () => (await Q('itemObject', 'lamp-low'))?.y, 0.4)
+  await L('setLevel', 'mid')
+  const w4 = await until(() => top(0, 2.5), 2.6)
+  const l4 = await until(async () => (await Q('itemObject', 'lamp-mid'))?.y, 0)
+  ok(near(w3, 3) && near(l3, 0.4) && near(w4, 2.6) && near(l4, 0), `Split level: a room 0.4 m lower has 3 m walls and ends level with the others (${w3?.toFixed(2)}, lamp +${l3?.toFixed(2)}; from the next level ${w4?.toFixed(2)}, lamp +${l4?.toFixed(2)})`)
+  await q.close()
+}
+
 // --- Cleanup ---
 await p.evaluate(
   ([prevId, id]) => {

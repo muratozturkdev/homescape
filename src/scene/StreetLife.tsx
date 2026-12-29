@@ -7,8 +7,8 @@ import { play } from '@/audio/engine'
 import { stepAt } from '@/audio/floor'
 import { domainOf } from '@/ha/derive'
 import { useHa } from '@/ha/store'
-import { activeLevel, FLOOR_H, useLayout } from '@/model/layoutStore'
-import { streetFloors, streetPart } from '@/model/apartment'
+import { activeLevel, useLayout } from '@/model/layoutStore'
+import { streetDepth, streetPart } from '@/model/apartment'
 import type { Activity } from '@/model/people'
 import type { Item, Level } from '@/model/types'
 import { type StreetKinds, useView } from './camera'
@@ -243,7 +243,7 @@ export function StreetLife() {
   const mode = useLayout((s) => s.mode)
   const active = useLayout((s) => activeLevel(s))
   // A flat's street is that far below it (model/apartment.ts): only its rooms and what stands on them, drawn down there
-  const street = useLayout((s) => streetFloors(s.layout, activeLevel(s)) * FLOOR_H)
+  const street = useLayout((s) => streetDepth(s.layout, activeLevel(s)))
   const level = useMemo(() => (active && street ? streetPart(active) : active), [active, street])
   const night = useNight()
   const weather = useHa((s) => Object.values(s.entities).find((e) => domainOf(e.entity_id) === 'weather')?.state)

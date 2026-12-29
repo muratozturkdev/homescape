@@ -4,10 +4,11 @@ import * as THREE from 'three'
 import { t } from '@/i18n'
 import { CATALOG, sizeOf } from '@/model/catalog'
 import { ceilingFit, isAperture, rectBounds, roomAt, snap, wallRuns, wallSnap } from '@/model/geometry'
-import { activeLevel, FLOOR_H, useLayout } from '@/model/layoutStore'
-import { dropFloors, isStreetRoom, streetFloors } from '@/model/apartment'
+import { activeLevel, useLayout } from '@/model/layoutStore'
+import { dropDepth, isStreetRoom, streetDepth } from '@/model/apartment'
 import { presetRects, usePlacement, type RoomPreset } from '@/model/placement'
 import { findCameraMount } from '@/model/cameraMount'
+import { ceilingLift } from '@/model/levels'
 import { APPLIANCE_STACK, checkItem, FREE_SNAP, FREESTANDING, magnetRoom, overlapsRoom, snapsToWall, STACKABLE, surfaceAt, wallTop } from '@/model/rules'
 import { stairsWallRuns } from '@/model/stairs'
 import { shelfAt } from '@/model/containers'
@@ -50,7 +51,7 @@ function itemPoint(camera: THREE.Camera, canvas: HTMLCanvasElement) {
   const s = useLayout.getState()
   const level = activeLevel(s)
   const p = floorPoint(camera, canvas)
-  const street = streetFloors(s.layout, level) * FLOOR_H
+  const street = streetDepth(s.layout, level)
   if (!p || !level || !street) return p
   const room = roomAt(level.rooms, p.x, p.z)
   if (room && !isStreetRoom(room)) return p
@@ -143,8 +144,9 @@ function ItemGhost({ kind, extra }: { kind: ItemKind; extra?: Partial<Item> }) {
       g.scale.set(fit.len / 3, 1, fit.len2 / 3)
     } else g.scale.set(1, 1, 1)
     g.visible = true
-    // Drawn where the item will be: down on a flat's street when it lands there
-    g.position.set(x, -dropFloors(useLayout.getState().layout, level, { kind, x, z }) * FLOOR_H, z)
+    // Drawn where the item will be: down on a flat's street when it lands there, at the ceiling when it hangs from it
+    const plan = useLayout.getState().layout
+    g.position.set(x, (plan ? ceilingLift(plan.levels, level, { kind, x, z }) : 0) - dropDepth(plan, level, { kind, x, z }), z)
     g.rotation.y = rot
     inner.current?.position.set(0, (y ?? DEFAULT_Y[kind] ?? 0) + Math.sin(clock.elapsedTime * 5) * 0.015 + 0.02, 0)
     plate.current?.color.copy(chk.ok ? OK : BAD)
@@ -180,7 +182,7 @@ function RoomGhost({ preset }: { preset: RoomPreset }) {
     const s = useLayout.getState()
     const level = activeLevel(s)
     // A garden, road or sidewalk goes onto a flat's street, down below (model/apartment.ts)
-    const y = -dropFloors(s.layout, level, preset) * FLOOR_H
+    const y = -dropDepth(s.layout, level, preset)
     const p = floorPoint(camera, gl.domElement, y)
     if (!g.current || !level || !p) {
       if (g.current) g.current.visible = false

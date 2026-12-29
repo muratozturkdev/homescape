@@ -30,14 +30,14 @@ export const stairsSize = (it: Pick<Item, 'len' | 'len2'>) => {
 
 /**
  * Foot height (m above the floor) at a local point of the stairs, null outside. Straight: a ramp from the +z end up to
- * STAIRS_H at the -z end. U: the first flight from the +z end up to the landing (half height), the landing, then the
- * second flight from the landing up to STAIRS_H at the +z end.
+ * `rise` (the floor above; default STAIRS_H) at the -z end. U: the first flight from the +z end up to the landing (half
+ * height), the landing, then the second flight from the landing up to `rise` at the +z end.
  */
-export function stairsHeightLocal(it: Pick<Item, 'variant' | 'len' | 'len2'>, lx: number, lz: number): number | null {
+export function stairsHeightLocal(it: Pick<Item, 'variant' | 'len' | 'len2'>, lx: number, lz: number, rise = STAIRS_H): number | null {
   const { w, l } = stairsSize(it)
   if (Math.abs(lx) > w / 2 + 0.05 || Math.abs(lz) > l / 2 + 0.05) return null
-  if (!isUStairs(it)) return Math.max(0, Math.min(1, (l / 2 - lz) / l)) * STAIRS_H
-  const half = STAIRS_H / 2
+  if (!isUStairs(it)) return Math.max(0, Math.min(1, (l / 2 - lz) / l)) * rise
+  const half = rise / 2
   const landing = -l / 2 + U_LANDING
   if (lz <= landing) return half
   const run = l / 2 - landing

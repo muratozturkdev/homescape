@@ -368,6 +368,7 @@ export function PortableAc({ v }: P) {
 export function WoodStove({ v }: P) {
   const body = bodyOf(v, '#2b2d33')
   const heating = v.on && (v.domain !== 'climate' || v.state !== 'off')
+  const top = v.opts.ceiling ?? WALL_H
   return (
     <group>
       {[-0.23, 0.23].flatMap((x) => [-0.18, 0.18].map((z) => <Box key={`${x}${z}`} size={[0.04, 0.14, 0.04]} position={[x, 0.07, z]} color={body} />))}
@@ -383,7 +384,7 @@ export function WoodStove({ v }: P) {
         <Cyl key={x} r={0.025} h={0.3} position={[x, 0.29, 0.18]} rotation={[0, 0, Math.PI / 2 + x * 2]} color="#6b4a34" segments={8} />
       ))}
       <Box size={[0.36, 0.28, 0.006]} position={[0, 0.4, 0.237]} material={clear(heating ? '#ffb27a' : '#9aa0b8', heating ? 0.25 : 0.22, 0.1)} shadow={false} />
-      <Cyl r={0.07} h={WALL_H - 0.66} position={[0, 0.66 + (WALL_H - 0.66) / 2, -0.08]} color={body} segments={16} />
+      <Cyl r={0.07} h={top - 0.66} position={[0, 0.66 + (top - 0.66) / 2, -0.08]} color={body} segments={16} />
       {heating && (
         <group position={[0, 0, 0.17]} scale={0.75}>
           <Flames y={0.38} night={v.night} />
@@ -2023,19 +2024,20 @@ export function Skylight({ v }: P) {
 /** Column or pillar from the floor to the ceiling: round or square (Item.variant), in Item.body. */
 export function Column({ v }: P) {
   const color = v.opts.body ?? '#ffffff'
+  const top = v.opts.ceiling ?? WALL_H
   if (v.opts.variant === 'square')
     return (
       <group>
         <Box size={[0.35, 0.08, 0.35]} position={[0, 0.04, 0]} color={color} />
-        <Box size={[0.28, WALL_H - 0.16, 0.28]} position={[0, WALL_H / 2, 0]} color={color} />
-        <Box size={[0.35, 0.08, 0.35]} position={[0, WALL_H - 0.04, 0]} color={color} />
+        <Box size={[0.28, top - 0.16, 0.28]} position={[0, top / 2, 0]} color={color} />
+        <Box size={[0.35, 0.08, 0.35]} position={[0, top - 0.04, 0]} color={color} />
       </group>
     )
   return (
     <group>
       <Cyl r={0.17} h={0.08} position={[0, 0.04, 0]} color={color} segments={24} />
-      <Cyl r={0.13} h={WALL_H - 0.16} position={[0, WALL_H / 2, 0]} color={color} segments={24} />
-      <Cyl r={0.17} h={0.08} position={[0, WALL_H - 0.04, 0]} color={color} segments={24} />
+      <Cyl r={0.13} h={top - 0.16} position={[0, top / 2, 0]} color={color} segments={24} />
+      <Cyl r={0.17} h={0.08} position={[0, top - 0.04, 0]} color={color} segments={24} />
     </group>
   )
 }

@@ -1,4 +1,5 @@
 import { isAperture, roomAt } from './geometry'
+import { FLOOR_H, levelY } from './levels'
 import type { Item, Layout, Level, Room } from './types'
 
 /*
@@ -8,7 +9,7 @@ import type { Item, Layout, Level, Room } from './types'
  * home is empty, people coming home appear just inside it (model/people.ts), outdoor visitors do not pass by
  * (scene/Pets.tsx) and walk mode cannot leave the flat through it (scene/fps.ts > buildColliders). The plan's ground
  * outdoor rooms (gardens, roads, sidewalks, parking) are that street: they and what stands on them are drawn down there
- * (dropFloors); balconies and terraces stay with the flat.
+ * (dropDepth); balconies and terraces stay with the flat.
  */
 
 /** Highest building floor the card offers */
@@ -28,6 +29,15 @@ export const buildingBase = (layout: Pick<Layout, 'apartment'> | null | undefine
 export function streetFloors(layout: Pick<Layout, 'apartment'> | null | undefined, level: Pick<Level, 'elevation'> | null | undefined) {
   if (!layout?.apartment) return 0
   return Math.max(0, buildingBase(layout) + (level?.elevation ?? 0))
+}
+
+/**
+ * How far the street is below this level (m): the building's floors under the home are 2.8 m each, the home's own floors as
+ * high as they are (model/levels.ts); 0 in a house.
+ */
+export function streetDepth(layout: Pick<Layout, 'apartment' | 'levels'> | null | undefined, level: Pick<Level, 'id' | 'elevation'> | null | undefined) {
+  if (!layout?.apartment) return 0
+  return Math.max(0, buildingBase(layout) * FLOOR_H + levelY(layout.levels, level))
 }
 
 /** A valid building floor (whole number, 0 to MAX_BUILDING_FLOOR) */
@@ -50,13 +60,12 @@ export function onStreet(rooms: Room[], item: Pick<Item, 'kind' | 'x' | 'z'>) {
 }
 
 /**
- * How many floors below its level a room or an item of that level is drawn (times FLOOR_H for meters; FLOOR_H is not
- * imported here, layoutStore imports this file): in a flat its street rooms and what stands on them are at street level,
- * streetFloors below; the rest stays at the level, and everything does in a house. Drawing, labels, room lights, drag
- * planes and camera framing all go through it.
+ * How far below its level a room or an item of that level is drawn (m): in a flat its street rooms and what stands on them
+ * are at street level, streetDepth below; the rest stays at the level, and everything does in a house. Drawing, labels, room
+ * lights, drag planes and camera framing all go through it.
  */
-export function dropFloors(layout: Pick<Layout, 'apartment'> | null | undefined, level: Level | null | undefined, what: Pick<Room, 'type'> | Pick<Item, 'kind' | 'x' | 'z'>) {
-  const n = streetFloors(layout, level)
+export function dropDepth(layout: Pick<Layout, 'apartment' | 'levels'> | null | undefined, level: Level | null | undefined, what: Pick<Room, 'type'> | Pick<Item, 'kind' | 'x' | 'z'>) {
+  const n = streetDepth(layout, level)
   if (!n || !level) return 0
   return ('kind' in what ? onStreet(level.rooms, what) : isStreetRoom(what)) ? n : 0
 }
