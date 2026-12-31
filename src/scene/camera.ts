@@ -64,6 +64,10 @@ function readStreet(): StreetKinds {
   }
 }
 const RESIDENTS_KEY = 'homescape-residents'
+const readResidents = () => {
+  const n = Number(readPref(RESIDENTS_KEY))
+  return n >= 1 ? Math.min(4, Math.round(n)) : 'auto'
+}
 const LOWER_KEY = 'homescape-lower-floors'
 // v2: the old roof button switched to "Always" (which turned off lifting on approach); the new button toggles between Auto and Hidden
 const ROOF_KEY = 'homescape-roof-v2'
@@ -112,8 +116,11 @@ interface ViewState {
    * pedestrians and dog walkers on the sidewalk, children on the playground. Remembered.
    */
   street: StreetKinds
-  /** Household: number of people at home when there is no motion (1-4, default 2). Remembered. */
-  residents: number
+  /**
+   * Household: number of people at home when there is no motion (1-4), or 'auto': the people Home Assistant says are at
+   * home (model/people.ts > personsHome), 2 when it does not know. Remembered.
+   */
+  residents: number | 'auto'
   /** Whether lower floors are drawn below the active floor (building view in a multi-storey home). Remembered. */
   lowerFloors: boolean
   /** Room names on the 3D view in view mode (remembered); edit mode always shows them with their size */
@@ -137,7 +144,7 @@ interface ViewState {
   setInnerWalls: (v: InnerWalls) => void
   setPeople: (on: boolean) => void
   setStreet: (kind: keyof StreetKinds, on: boolean) => void
-  setResidents: (n: number) => void
+  setResidents: (n: number | 'auto') => void
   setLowerFloors: (on: boolean) => void
   setLabels: (on: boolean) => void
   setRoof: (mode: RoofMode) => void
@@ -156,7 +163,7 @@ export const useView = create<ViewState>()((set, get) => ({
   innerWalls: readPref(INNER_KEY) === 'low' ? 'low' : 'full',
   people: readPref(PEOPLE_KEY) !== '0',
   street: readStreet(),
-  residents: Math.min(4, Math.max(1, Number(readPref(RESIDENTS_KEY)) || 2)),
+  residents: readResidents(),
   lowerFloors: readPref(LOWER_KEY) !== '0',
   labels: readPref(LABELS_KEY) !== '0',
   roof: (['auto', 'on', 'off'] as const).find((m) => m === readPref(ROOF_KEY)) ?? 'auto',

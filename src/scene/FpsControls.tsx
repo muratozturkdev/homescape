@@ -17,7 +17,7 @@ import { useBins } from './bins'
 import { OPENS } from '@/model/containers'
 import { railEdges, stairwellsOf } from '@/model/stairwell'
 import { ACTIVE_LEVEL, buildColliders, EYE, indoorAt, resolve, RUN, spawnPoint, stairHeight, touchInput, useFps, WALK } from './fps'
-import { quickTarget } from '@/ui/quickState'
+import { cabinetLight, quickTarget } from '@/ui/quickState'
 import { isLocalOn, localDomain, toggleLocal } from '@/model/localDevices'
 
 /*
@@ -128,7 +128,9 @@ function FpsRig() {
       const it = lv?.items.find((i) => i.id === aim.itemId)
       if (!it) return
       const ents = useHa.getState().entities
-      const target = quickTarget(it.entityId ? ents[it.entityId] : undefined, (it.extras ?? []).map((id) => ents[id]).filter((e): e is HassEntity => Boolean(e)))
+      const main = it.entityId ? ents[it.entityId] : undefined
+      const extras = (it.extras ?? []).map((id) => ents[id]).filter((e): e is HassEntity => Boolean(e))
+      const target = cabinetLight(it, main, extras) ?? quickTarget(main, extras)
       if (target) void toggle(target)
       // Cabinet, drawer: opens and closes the door
       else if (OPENS(it.kind)) useBins.getState().toggle(it.id)
@@ -319,7 +321,7 @@ function FpsRig() {
       const ents = useHa.getState().entities
       const e = it?.entityId ? ents[it.entityId] : undefined
       const related = (it?.extras ?? []).map((x) => ents[x]).filter((x): x is HassEntity => Boolean(x))
-      const shown = e ?? quickTarget(undefined, related)
+      const shown = (it && cabinetLight(it, e, related)) ?? e ?? quickTarget(undefined, related)
       if (it && shown) useFps.getState().setAim({ itemId: it.id, name: itemName(it, e), state: itemStateLabel(it, shown), toggle: Boolean(quickTarget(e, related)) })
       else if (bin && first!.distance < 2.5) useFps.getState().setAim({ itemId: bin.id, name: itemName(bin, undefined), state: useBins.getState().open[bin.id] ? t('Open') : t('Closed'), toggle: true })
       else if (it && localDomain(it)) useFps.getState().setAim({ itemId: it.id, name: itemName(it, undefined), state: isLocalOn(it) ? t('On') : t('Off'), toggle: true })

@@ -6,7 +6,7 @@ import { passDoors } from './doorTraffic'
 import { useHa } from '@/ha/store'
 import { isApartment } from '@/model/apartment'
 import { activeLevel, useLayout } from '@/model/layoutStore'
-import { arrivalPoint, planPeople, route, type Activity, type PeoplePlan, type Pose, type Spot } from '@/model/people'
+import { arrivalPoint, DEFAULT_RESIDENTS, personsHome, planPeople, route, type Activity, type PeoplePlan, type Pose, type Spot } from '@/model/people'
 import type { Level } from '@/model/types'
 import { useView } from './camera'
 import { markShadows } from './frame'
@@ -366,7 +366,10 @@ function Crowd({ plan, level, apartment }: { plan: PeoplePlan; level: Level; apa
   )
 }
 
-/** The people plan (alarm mode, motion sensors, household, time). Used by the scene and the People panel in the toolbar. */
+/**
+ * The people plan (alarm mode, motion sensors, household, time). Used by the scene and the People panel in the toolbar.
+ * persons: who is home according to Home Assistant (null when it does not know).
+ */
 export function usePeoplePlan() {
   const residents = useView((s) => s.residents)
   const level = useLayout((s) => activeLevel(s))
@@ -380,8 +383,14 @@ export function usePeoplePlan() {
   }, [])
   const alarm = useMemo(() => Object.values(entities).find((e) => e.entity_id.startsWith('alarm_control_panel.'))?.state, [entities])
   const apartment = useLayout((s) => isApartment(s.layout))
-  const plan = useMemo(() => (level ? planPeople({ level, entities, registry, alarm, now, residents, apartment }) : null), [level, entities, registry, alarm, now, residents, apartment])
-  return { plan, level, apartment }
+  const leftOut = useLayout((s) => s.layout?.dashboard?.leftOut)
+  const persons = useMemo(() => personsHome(entities, registry?.hidden, leftOut), [entities, registry, leftOut])
+  const auto = residents === 'auto'
+  const plan = useMemo(
+    () => (level ? planPeople({ level, entities, registry, alarm, now, residents: auto ? DEFAULT_RESIDENTS : residents, persons: auto ? persons : null, apartment }) : null),
+    [level, entities, registry, alarm, now, auto, residents, persons, apartment],
+  )
+  return { plan, level, apartment, persons }
 }
 
 /** Draws the people (in view mode, when enabled). */

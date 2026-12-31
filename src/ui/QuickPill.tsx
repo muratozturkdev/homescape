@@ -11,7 +11,7 @@ import { kick } from '@/scene/frame'
 import { itemName, itemStateLabel, quickReadings } from './Bindings'
 import { t } from '@/i18n'
 import { QuickExtras, QuickMain } from './QuickActions'
-import { quickPill, quickTarget, resetPill, useQuick, useQuickId } from './quickState'
+import { cabinetLight, quickPill, quickTarget, resetPill, useQuick, useQuickId } from './quickState'
 
 /*
  * Quick pill (ui/quickState.ts): a single instance in the app, in the #quick-layer layer (outside the scene's event
@@ -59,8 +59,10 @@ export default function QuickPill() {
   if (!item || !shownId || !entities) return null
   const entity = item.entityId ? entities[item.entityId] : undefined
   const related = (item.extras ?? []).map((x) => entities[x]).filter((e): e is HassEntity => Boolean(e))
-  const target = quickTarget(entity, related)
-  const shown = entity ?? target
+  // A cabinet's pill is about its light: the button and the state belong to the same entity
+  const light = cabinetLight(item, entity, related)
+  const target = light ?? quickTarget(entity, related)
+  const shown = light ?? entity ?? target
   if (!shown) return null
   const readings = quickReadings(item, entities)
   const details = () => {
@@ -111,8 +113,8 @@ export default function QuickPill() {
 }
 
 /**
- * Cabinet doors (counter, wardrobe, dresser): on a cabinet with a linked light (under-counter LED) this button sits next to
- * the power button in the pill, so pressing the cabinet does not only open the doors and the light stays reachable
+ * Cabinet doors (counter, wardrobe, dresser): on a cabinet with a linked light (under-counter LED) a press switches the
+ * light, so the doors open with this button next to the power button in the pill
  */
 function DoorsButton({ id }: { id: string }) {
   const open = useBins((s) => Boolean(s.open[id]))

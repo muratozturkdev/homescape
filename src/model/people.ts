@@ -601,6 +601,21 @@ function roamSpot(cands: { s: Spot; w: number }[], used: Set<string>, k: number,
   return free[free.length - 1].s
 }
 
+/** Household size when neither Home Assistant nor the setting says how many people live here */
+export const DEFAULT_RESIDENTS = 2
+
+/**
+ * Who is home according to Home Assistant (person.*): how many are at home (state "home"; a zone such as "Work" is away)
+ * out of how many. People hidden there or left out of the Dashboard do not count, nor does someone whose place is not
+ * known (a person without a tracker). null when it knows nobody's place.
+ */
+export function personsHome(entities: Entities, hidden: string[] = [], leftOut: string[] = []): { home: number; total: number } | null {
+  const known = Object.values(entities).filter(
+    (e) => e.entity_id.startsWith('person.') && !['unknown', 'unavailable'].includes(e.state) && !hidden.includes(e.entity_id) && !leftOut.includes(e.entity_id),
+  )
+  return known.length ? { home: known.filter((e) => e.state === 'home').length, total: known.length } : null
+}
+
 export interface PeopleInput {
   level: Level
   entities: Entities
@@ -610,6 +625,8 @@ export interface PeopleInput {
   now: number
   /** Household size (from the settings; default 2) */
   residents: number
+  /** Who is home according to Home Assistant (personsHome): that many people, whatever the sensors say. Household size when absent */
+  persons?: { home: number; total: number } | null
   /**
    * A flat (Layout.apartment): its entrance door opens onto the stairwell, so nobody waits outside it while the home is
    * empty (they are simply not home).
@@ -618,7 +635,7 @@ export interface PeopleInput {
 }
 
 /** Plan of the people: mode, how many, who is where. */
-export function planPeople({ level, entities, registry, alarm, now, residents, apartment = false }: PeopleInput): PeoplePlan {
+export function planPeople({ level, entities, registry, alarm, now, residents, persons, apartment = false }: PeopleInput): PeoplePlan {
   const signals = roomSignals(level, entities, registry, now)
   const anchorOf = new Map(signals.map((s) => [s.roomId, s.anchor]))
   // Someone sits at a computer that is on: strong activity; that room's motion and light are the same person
@@ -627,9 +644,11 @@ export function planPeople({ level, entities, registry, alarm, now, residents, a
   const moved = signals.filter((s) => s.strong && !desk.includes(s.roomId)).map((s) => s.roomId)
   const active = [...desk, ...moved]
   const lit = signals.filter((s) => !s.strong && !desk.includes(s.roomId)).map((s) => s.roomId)
-  const mode = peopleMode(alarm, now, active.length > 0)
+  const mode = persons?.home === 0 ? 'away' : peopleMode(alarm, now, active.length > 0)
   // Every room with motion at the same time and every computer on is at least one person: more than the household (guests) up to 3 or the household size
-  const count = mode === 'away' ? residents : Math.min(Math.max(3, residents), Math.max(residents, desks.length + moved.length))
+  // (not when Home Assistant knows who is home: motion can come from a pet or the vacuum)
+  const size = persons?.total ?? residents
+  const count = mode === 'away' ? size : persons ? persons.home : Math.min(Math.max(3, residents), Math.max(residents, desks.length + moved.length))
   if (mode === 'away' || !level.rooms.length) return { mode, count, active, lit, desk, spots: apartment ? [] : outsideSpots(level, count) }
   const used = new Set<string>()
   const spots: Spot[] = []

@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { canToggle } from '@/ha/actions'
 import type { HassEntity } from '@/ha/types'
+import { itemLightIds } from '@/model/bindings'
+import { OPENS } from '@/model/containers'
 import { useLayout } from '@/model/layoutStore'
 import type { Item } from '@/model/types'
 import { panelSpace, WIDE_PX } from './panelState'
@@ -143,6 +145,18 @@ export function hasQuick(item: Item, entities: Record<string, HassEntity>) {
 export function quickTarget(entity: HassEntity | undefined, related: HassEntity[]) {
   if (entity && canToggle(entity)) return entity
   return related.find((e) => canToggle(e))
+}
+
+/**
+ * The light of a cabinet (counter, wardrobe, dresser...): its LED (bindings.ts > itemLightIds), else a linked light. A press
+ * on the cabinet switches it like a lamp, and the doors open from the pill; undefined on items without doors and on
+ * cabinets without a light, where a press opens the doors.
+ */
+export function cabinetLight(item: Item, entity: HassEntity | undefined, related: HassEntity[]) {
+  if (!OPENS(item.kind)) return undefined
+  const linked = [entity, ...related].filter((e): e is HassEntity => canToggle(e))
+  const led = itemLightIds(item)
+  return linked.find((e) => led.includes(e.entity_id)) ?? linked.find((e) => e.entity_id.startsWith('light.'))
 }
 
 /** DOM element of the pill (registered by ui/QuickPill.tsx); the scene writes its position */

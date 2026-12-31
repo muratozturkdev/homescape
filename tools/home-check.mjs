@@ -1711,6 +1711,43 @@ await p.evaluate(() => window.__homescape.select(null))
   pp = await p.evaluate(() => window.__homescape.people())
   const status = await p.locator('#people-status').innerText()
   ok(pp.plan.count === 4 && /Out · 4 people/.test(status), `The household can be set to 4 from the panel (${status})`)
+  // Automatic household: as many people as Home Assistant says are at home, whatever the sensors say (issue #31: "the people at
+  // home count does not match the state in Home Assistant": four people, one at home, two shown)
+  {
+    const alarmTo = (state) => p.evaluate((state) => window.__homescape.setEntity({ entity_id: 'alarm_control_panel.house_alarm', state, attributes: { friendly_name: 'Home Alarm', supported_features: 14 } }), state)
+    const persons = (states) => p.evaluate((states) => states.forEach((state, k) => window.__homescape.setEntity({ entity_id: `person.t_${k}`, state, attributes: { friendly_name: `Person ${k}` } })), states)
+    const look = async () => {
+      await p.waitForTimeout(300)
+      const plan = (await p.evaluate(() => window.__homescape.people())).plan
+      return { n: plan.count, mode: plan.mode, inside: plan.spots.filter((x) => x.roomId).length, text: `${await p.locator('#people-status').innerText()} | ${await p.locator('#residents-source').innerText().catch(() => '')}` }
+    }
+    await alarmTo('disarmed')
+    await p.evaluate(() => {
+      for (let k = 0; k < 3; k++) window.__homescape.setEntity({ entity_id: `binary_sensor.t_motion_${k}`, state: 'on', attributes: { device_class: 'motion' }, last_changed: new Date().toISOString() })
+    })
+    await p.click('#residents-auto')
+    const none = await look()
+    await persons(['Work', 'Insurance office', 'not_home', 'home'])
+    const one = await look()
+    ok(none.n === 3 && one.n === 1 && one.inside === 1 && one.mode === 'home' && /At home · 1 person/.test(one.text) && /1 of 4/.test(one.text), `One of four people is at home in Home Assistant: one is shown, even with motion in three rooms (${none.n} -> ${one.n}; ${one.text})`)
+    await persons(['home', 'home', 'home', 'home'])
+    const all = await look()
+    await persons(['Work', 'not_home', 'not_home', 'unknown'])
+    const out = await look()
+    ok(all.n === 4 && all.inside === 4 && out.mode === 'away' && out.n === 3 && out.inside === 0 && /0 of 3/.test(out.text), `Everyone at home: four people; everyone away: nobody inside, also without an alarm, and someone whose place is not known does not count (${all.text}; ${out.text})`)
+    await persons(['home', 'home', 'not_home', 'home'])
+    await p.evaluate(() => window.__homescape.getState().layout.updateDashboard(() => ({ leftOut: ['person.t_0', 'person.t_2'] })))
+    const left = await look()
+    await p.evaluate(() => window.__homescape.getState().layout.updateDashboard(() => null))
+    ok(left.n === 2 && /2 of 2/.test(left.text), `Someone left out of the Dashboard does not count here either (${left.text})`)
+    await p.click('#people-panel button:text-is("3")')
+    const set = await look()
+    ok(set.n === 3 && set.mode === 'home' && (await p.evaluate(() => localStorage.getItem('homescape-residents'))) === '3', `A number picked in the panel stays as it is (${set.text})`)
+    await persons(['unknown', 'unknown', 'unknown', 'unknown'])
+    await p.evaluate(() => {
+      for (let k = 0; k < 3; k++) window.__homescape.setEntity({ entity_id: `binary_sensor.t_motion_${k}`, state: 'off', attributes: { device_class: 'motion' }, last_changed: '2020-01-01T00:00:00Z' })
+    })
+  }
   await p.click('#people-panel button:text-is("2")')
   await p.click('button[title^="People:"]')
   // Light: someone goes to the room of a light that is turned on and leaves when it is turned off (even without a motion sensor)

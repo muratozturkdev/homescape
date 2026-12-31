@@ -1910,7 +1910,8 @@ function Overview({ stats }: { stats: Record<string, RoomStats> }) {
         })}
         {(level?.rooms.length ?? 0) > 0 && <BearingPicker />}
         <p className="text-[12px] leading-relaxed text-ink-3">
-          {t('Hover over an item: its button turns it on or off, a click shows the details. Click the door of a cabinet or drawer to open it, click again to close it. Dashboard at the top for all controls, Edit to shape the home.')}
+          {t('Hover over an item: its button turns it on or off, a click shows the details. Click the door of a cabinet or drawer to open it, click again to close it. Dashboard at the top for all controls, Edit to shape the home.')}{' '}
+          {t('On a cabinet with a light a click switches the light; the button next to it opens the doors.')}
         </p>
       </div>}
     </div>

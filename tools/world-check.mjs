@@ -619,15 +619,21 @@ let L = await level()
     const w1 = (await w.evaluate((id) => window.__homescape.entity(id), lamp.entityId))?.state
     const wsel = await w.evaluate(() => window.__homescape.getState().layout.selection)
     ok(w1 !== w0 && wsel === null && (await w.isVisible('[data-quick]')), `Even if the click is reported as "mouse" like on iPad, the tap toggles, the pill shows, nothing is selected (${w0} -> ${w1})`)
-    // On a cabinet bound to a light (under-counter LED) a tap does not open the doors, it opens the pill: the LED and the doors are controlled from there
-    // (user feedback, 9 Oct 2026: "when I press the counter cabinet its doors open directly, how will I turn on the under-counter LED")
+    // On a cabinet bound to a light (under-counter LED) a tap switches the light like a lamp and leaves the doors closed; the
+    // pill has buttons for both (user feedback, 9 Oct 2026: "when I press the counter cabinet its doors open directly, how
+    // will I turn on the under-counter LED"; issue #31)
     const WL = await w.evaluate(() => window.__homescape.getState().layout.layout.levels[0])
     const counter = WL.items.find((i) => i.kind === 'kitchenCounter')
     const led = WL.items.find((i) => i.kind === 'wallLight' && i.entityId?.startsWith('light.'))?.entityId
-    await w.evaluate(([id, e]) => window.__homescape.getState().layout.updateItem(id, { entityId: e, led: 'cabinet' }), [counter.id, led])
+    // The LED's light is picked on the card (an extra) next to another linked device: the press belongs to the light
+    await w.evaluate(([id, e]) => {
+      window.__homescape.setEntity({ entity_id: 'switch.t_socket', state: 'off', attributes: { friendly_name: 'Socket' } })
+      window.__homescape.getState().layout.updateItem(id, { entityId: 'switch.t_socket', extras: [e], ledEntity: e, led: 'cabinet' })
+    }, [counter.id, led])
     await w.evaluate((id) => window.__homescape.focusRoom(id), roomAt(WL, counter.x, counter.z).id)
     await w.waitForTimeout(1700)
     const cp = await w.evaluate(([x, z]) => window.__homescape.project(x, 0.5, z), [counter.x, counter.z])
+    const lBefore = (await w.evaluate((id) => window.__homescape.entity(id), led))?.state
     await w.touchscreen.tap(cp.x, cp.y)
     await w.waitForTimeout(500)
     const doors0 = (await w.evaluate(() => window.__homescape.bins()))[counter.id] ?? false
@@ -641,8 +647,51 @@ let L = await level()
     if (dr) await w.touchscreen.tap(dr.x + dr.width / 2, dr.y + dr.height / 2)
     await w.waitForTimeout(400)
     const doors1 = (await w.evaluate(() => window.__homescape.bins()))[counter.id] ?? false
-    ok(!doors0 && hasDoors && l1 !== l0 && doors1, `Tapping a counter bound to a light does not open the doors, the pill shows: LED (${l0} -> ${l1}) and doors (opened ${doors1}) on the pill`)
+    const socket = (await w.evaluate(() => window.__homescape.entity('switch.t_socket')))?.state
+    ok(!doors0 && l0 !== lBefore && hasDoors && l1 === lBefore && doors1 && socket === 'off', `Tapping a counter bound to a light switches the light, not its other device (socket ${socket}) (${lBefore} -> ${l0}) and leaves the doors closed; the pill has the LED (-> ${l1}) and the doors (opened ${doors1})`)
     await ictx.close()
+  }
+  // The same with a mouse in a live home, with the light picked on the card as the LED's source (issue #31:
+  // "tapping the cabinet in the UI does not turn the light on, the cabinet door opens but the light remains off")
+  {
+    const mctx = await b.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-US' })
+    const w = await mctx.newPage()
+    w.on('pageerror', (e) => errors.push(e.message))
+    await w.goto(BASE)
+    await w.waitForSelector('body[data-ready="1"]')
+    await w.evaluate(() => window.__homescape.fakeLive())
+    await w.waitForTimeout(1200)
+    const S = await w.evaluate(() => {
+      const s = window.__homescape.getState().layout
+      s.setMode('edit')
+      const room = s.addRoom({ name: 'Cabinets', floor: 'wood', x: 60, z: 60, w: 6, d: 4, type: 'kitchen', areaId: null })
+      const lit = s.addItem('kitchenCounter', 61.5, 60.36, 0, null, undefined, { len: 1.8 })
+      s.updateItem(lit, { extras: ['light.real_lamp'], ledEntity: 'light.real_lamp', led: 'cabinet' })
+      const plain = s.addItem('kitchenCounter', 64.5, 60.36, 0, null, undefined, { len: 1.8 })
+      s.select(null)
+      s.setMode('view')
+      return { room, lit, plain }
+    })
+    await w.evaluate((id) => window.__homescape.focusRoom(id), S.room)
+    await w.waitForTimeout(1700)
+    const press = async (x) => {
+      const at = await w.evaluate(([x, z]) => window.__homescape.project(x, 0.5, z), [x, 60.66])
+      await w.mouse.move(at.x, at.y)
+      await w.waitForTimeout(300)
+      await w.mouse.click(at.x, at.y)
+      await w.waitForTimeout(400)
+      return { bins: await w.evaluate(() => window.__homescape.bins()), calls: await w.evaluate(() => window.__homescape.fakeLiveCalls()), sel: await w.evaluate(() => window.__homescape.getState().layout.selection) }
+    }
+    const one = await press(61.5)
+    const toggled = one.calls.filter((c) => c.service === 'toggle').map((c) => c.data.entity_id)
+    ok(toggled.join() === 'light.real_lamp' && !one.bins[S.lit] && one.sel === null && (await w.isVisible('[data-quick-doors]')), `In a live home a mouse click on a counter with an LED switches its light and leaves the doors closed (${toggled.join(', ') || 'nothing'}, doors ${one.bins[S.lit] ? 'open' : 'closed'})`)
+    await w.screenshot({ path: 'shots/world-cabinet-light.png' })
+    await w.click('[data-quick-doors]')
+    await w.waitForTimeout(300)
+    const opened = (await w.evaluate(() => window.__homescape.bins()))[S.lit]
+    const two = await press(64.5)
+    ok(opened && two.bins[S.plain] && two.calls.length === one.calls.length, 'The button in its pill opens the doors, and a cabinet without a light still opens with a click')
+    await mctx.close()
   }
   await ctx.close()
 }

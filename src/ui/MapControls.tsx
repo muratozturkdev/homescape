@@ -82,8 +82,8 @@ const STREET_ROWS: [keyof StreetKinds, string][] = [
 ]
 
 /**
- * People in the home (scene/People.tsx, model/people.ts): show / hide, household size (people at home when there is no
- * motion) and the current state: mode, how many people, rooms with motion.
+ * People in the home (scene/People.tsx, model/people.ts): show / hide, household size (automatic: who Home Assistant says
+ * is at home; else people at home when there is no motion) and the current state: mode, how many people, rooms with motion.
  */
 function PeoplePanel({ onClose }: { onClose: () => void }) {
   const show = useView((s) => s.people)
@@ -92,7 +92,7 @@ function PeoplePanel({ onClose }: { onClose: () => void }) {
   const setResidents = useView((s) => s.setResidents)
   const street = useView((s) => s.street)
   const setStreet = useView((s) => s.setStreet)
-  const { plan, level } = usePeoplePlan()
+  const { plan, level, persons } = usePeoplePlan()
   const nameOf = (id: string) => level?.rooms.find((r) => r.id === id)?.name
   const names = (plan?.active ?? []).map((id) => nameOf(id) && (plan?.desk.includes(id) ? t('{room} (at the computer)', { room: nameOf(id)! }) : nameOf(id))).filter(Boolean)
   const litNames = (plan?.lit ?? []).map(nameOf).filter(Boolean)
@@ -116,12 +116,20 @@ function PeoplePanel({ onClose }: { onClose: () => void }) {
       <div className="grid gap-1.5">
         <span className="text-[12px] font-semibold text-ink-2">{t('Household')}</span>
         <div className="flex gap-1.5">
+          <button type="button" id="residents-auto" className={`${seg(residents === 'auto')} px-2.5`} onClick={() => setResidents('auto')}>
+            {t('Automatic')}
+          </button>
           {[1, 2, 3, 4].map((n) => (
             <button key={n} type="button" className={seg(residents === n)} onClick={() => setResidents(n)}>
               {n}
             </button>
           ))}
         </div>
+        {residents === 'auto' && (
+          <span className="text-[11px] leading-relaxed text-ink-3" id="residents-source">
+            {persons ? t('At home in Home Assistant: {home} of {count}', { home: persons.home, count: persons.total }) : t('Home Assistant does not know who is at home, so 2 people are shown.')}
+          </span>
+        )}
       </div>
       {plan && (
         <p className="rounded-xl bg-surface-2 px-3 py-2 text-[12px] leading-relaxed text-ink-2" id="people-status">
@@ -133,7 +141,7 @@ function PeoplePanel({ onClose }: { onClose: () => void }) {
       )}
       <p className="text-[11px] leading-relaxed text-ink-3">
         {t(
-          'With the alarm set to Away everyone is out; set to Night (or with no motion between 23:00 and 07:00) everyone is in bed. Someone is in every room with motion or a light just turned on (20 min) and leaves when the light goes off. Someone sits at a computer that is on (Ping). With activity in more rooms at once the number of people grows up to 3. Shown in view mode.',
+          'With the alarm set to Away everyone is out; set to Night (or with no motion between 23:00 and 07:00) everyone is in bed. Someone is in every room with motion or a light just turned on (20 min) and leaves when the light goes off. Someone sits at a computer that is on (Ping). Unless the number comes from Home Assistant, activity in more rooms at once raises it up to 3. Shown in view mode.',
         )}
       </p>
       <div className="grid gap-2 border-t border-line pt-3" id="street-panel">
