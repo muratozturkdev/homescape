@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0
+
+- **People follow Home Assistant** ([#31](https://github.com/muratozturkdev/homescape/issues/31)): as many people are in
+  the home as Home Assistant says are at home, and nobody inside when everyone is away. The People panel shows the
+  number and has "Automatic" for it; a number you pick there yourself stays.
+- **Press a cabinet to switch its light** ([#31](https://github.com/muratozturkdev/homescape/issues/31)): a cabinet with
+  a light, such as an LED under the wall cabinets, now switches it with a click or a tap. The button next to the power
+  button opens the doors. Cabinets without a light still open with a click.
+- **Storey heights** ([#30](https://github.com/muratozturkdev/homescape/pull/30)): every floor can have its own height.
+  Stairs, stairwells, walls, ceilings, lamps and roofs follow it. Set it with the pencil next to the floor in the floor
+  menu, in meters or feet. Plans without it look as before.
+
 ## 0.7.0
 
 - **Merge rooms** ([#29](https://github.com/muratozturkdev/homescape/issues/29)): rooms that touch become one room of any
