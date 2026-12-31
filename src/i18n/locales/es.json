@@ -870,7 +870,7 @@
  "Home Assistant bindings": "Vínculos de Home Assistant",
  "Home Assistant can't reach the device right now; the settings may change when it is back.": "Home Assistant no puede comunicarse con el dispositivo ahora; los ajustes pueden cambiar cuando vuelva.",
  "Home Assistant connection": "Conexión con Home Assistant",
- "Home Assistant does not know who is at home, so 2 people are shown.": "Home Assistant no sabe quién está en casa, así que se muestran 2 personas.",
+ "Home Assistant does not know who is at home, so the number is estimated from the activity in the rooms.": "Home Assistant no sabe quién está en casa, así que el número se estima según la actividad en las habitaciones.",
  "Home Assistant has a home plan saved from another device ({date}). Which one should stay? The other one is backed up in this browser.": "Home Assistant tiene un plano de casa guardado desde otro dispositivo ({date}). ¿Cuál debe quedarse? El otro se guarda como copia de seguridad en este navegador.",
  "Home Assistant has a home plan saved from another device. Which one should stay? The other one is backed up in this browser.": "Home Assistant tiene un plano de casa guardado desde otro dispositivo. ¿Cuál debe quedarse? El otro se guarda como copia de seguridad en este navegador.",
  "Home Assistant has a plan saved by a newer version of Homescape. Update Homescape on this device; until then changes stay on this device.": "Home Assistant tiene un plano guardado por una versión más reciente de Homescape. Actualiza Homescape en este dispositivo; hasta entonces los cambios se quedan aquí.",

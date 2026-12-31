@@ -870,7 +870,7 @@
  "Home Assistant bindings": "Home Assistant bağlantıları",
  "Home Assistant can't reach the device right now; the settings may change when it is back.": "Cihaz şu an Home Assistant'a ulaşılamıyor; ayarlar o gelince değişebilir.",
  "Home Assistant connection": "Home Assistant bağlantısı",
- "Home Assistant does not know who is at home, so 2 people are shown.": "Home Assistant kimin evde olduğunu bilmiyor, bu yüzden 2 kişi gösteriliyor.",
+ "Home Assistant does not know who is at home, so the number is estimated from the activity in the rooms.": "Home Assistant kimin evde olduğunu bilmiyor, bu yüzden sayı odalardaki hareketten tahmin ediliyor.",
  "Home Assistant has a home plan saved from another device ({date}). Which one should stay? The other one is backed up in this browser.": "Home Assistant'ta başka bir cihazdan kaydedilmiş bir ev planı var ({date}). Hangisi kalsın? Seçilmeyen bu tarayıcıda yedeklenir.",
  "Home Assistant has a home plan saved from another device. Which one should stay? The other one is backed up in this browser.": "Home Assistant'ta başka bir cihazdan kaydedilmiş bir ev planı var. Hangisi kalsın? Seçilmeyen bu tarayıcıda yedeklenir.",
  "Home Assistant has a plan saved by a newer version of Homescape. Update Homescape on this device; until then changes stay on this device.": "Home Assistant'ta Homescape'in daha yeni bir sürümüyle kaydedilmiş bir plan var. Bu cihazda Homescape'i güncelle; o zamana kadar değişiklikler bu cihazda kalır.",

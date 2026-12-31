@@ -870,7 +870,7 @@
  "Home Assistant bindings": "Home Assistant कनेक्शन",
  "Home Assistant can't reach the device right now; the settings may change when it is back.": "Home Assistant अभी डिवाइस तक नहीं पहुँच पा रहा; डिवाइस वापस आने पर सेटिंग बदल सकती हैं।",
  "Home Assistant connection": "Home Assistant कनेक्शन",
- "Home Assistant does not know who is at home, so 2 people are shown.": "Home Assistant को नहीं पता कि घर पर कौन है, इसलिए 2 लोग दिखाए जाते हैं।",
+ "Home Assistant does not know who is at home, so the number is estimated from the activity in the rooms.": "Home Assistant को नहीं पता कि घर पर कौन है, इसलिए संख्या का अनुमान कमरों की गतिविधि से लगाया जाता है।",
  "Home Assistant has a home plan saved from another device ({date}). Which one should stay? The other one is backed up in this browser.": "Home Assistant में किसी दूसरे डिवाइस से सहेजा हुआ घर का नक्शा है ({date})। कौन-सा रखना है? दूसरा इस ब्राउज़र में बैकअप के रूप में रखा जाएगा।",
  "Home Assistant has a home plan saved from another device. Which one should stay? The other one is backed up in this browser.": "Home Assistant में किसी दूसरे डिवाइस से सहेजा हुआ घर का नक्शा है। कौन-सा रखना है? दूसरा इस ब्राउज़र में बैकअप के रूप में रखा जाएगा।",
  "Home Assistant has a plan saved by a newer version of Homescape. Update Homescape on this device; until then changes stay on this device.": "Home Assistant में Homescape के नए संस्करण से सहेजा गया प्लान है। इस डिवाइस पर Homescape अपडेट करें; तब तक बदलाव इसी डिवाइस पर रहेंगे।",

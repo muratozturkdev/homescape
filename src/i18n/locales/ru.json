@@ -870,7 +870,7 @@
  "Home Assistant bindings": "Привязки Home Assistant",
  "Home Assistant can't reach the device right now; the settings may change when it is back.": "Home Assistant сейчас не может связаться с устройством; настройки могут измениться, когда оно вернётся.",
  "Home Assistant connection": "Подключение к Home Assistant",
- "Home Assistant does not know who is at home, so 2 people are shown.": "Home Assistant не знает, кто дома, поэтому показаны 2 человека.",
+ "Home Assistant does not know who is at home, so the number is estimated from the activity in the rooms.": "Home Assistant не знает, кто дома, поэтому число оценивается по активности в комнатах.",
  "Home Assistant has a home plan saved from another device ({date}). Which one should stay? The other one is backed up in this browser.": "В Home Assistant сохранён план дома с другого устройства ({date}). Какой оставить? Другой будет сохранён в резервной копии в этом браузере.",
  "Home Assistant has a home plan saved from another device. Which one should stay? The other one is backed up in this browser.": "В Home Assistant сохранён план дома с другого устройства. Какой оставить? Другой будет сохранён в резервной копии в этом браузере.",
  "Home Assistant has a plan saved by a newer version of Homescape. Update Homescape on this device; until then changes stay on this device.": "В Home Assistant есть план, сохранённый более новой версией Homescape. Обновите Homescape на этом устройстве; до тех пор изменения остаются здесь.",

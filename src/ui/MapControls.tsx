@@ -127,7 +127,7 @@ function PeoplePanel({ onClose }: { onClose: () => void }) {
         </div>
         {residents === 'auto' && (
           <span className="text-[11px] leading-relaxed text-ink-3" id="residents-source">
-            {persons ? t('At home in Home Assistant: {home} of {count}', { home: persons.home, count: persons.total }) : t('Home Assistant does not know who is at home, so 2 people are shown.')}
+            {persons ? t('At home in Home Assistant: {home} of {count}', { home: persons.home, count: persons.total }) : t('Home Assistant does not know who is at home, so the number is estimated from the activity in the rooms.')}
           </span>
         )}
       </div>

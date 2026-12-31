@@ -870,7 +870,7 @@
  "Home Assistant bindings": "Home Assistant-koppelingen",
  "Home Assistant can't reach the device right now; the settings may change when it is back.": "Home Assistant kan het apparaat nu niet bereiken; de instellingen kunnen veranderen zodra het weer bereikbaar is.",
  "Home Assistant connection": "Verbinding met Home Assistant",
- "Home Assistant does not know who is at home, so 2 people are shown.": "Home Assistant weet niet wie er thuis is, daarom worden 2 personen getoond.",
+ "Home Assistant does not know who is at home, so the number is estimated from the activity in the rooms.": "Home Assistant weet niet wie er thuis is, daarom wordt het aantal geschat op basis van de activiteit in de kamers.",
  "Home Assistant has a home plan saved from another device ({date}). Which one should stay? The other one is backed up in this browser.": "Home Assistant heeft een plattegrond van een ander apparaat opgeslagen ({date}). Welke moet blijven? De andere wordt als back-up bewaard in deze browser.",
  "Home Assistant has a home plan saved from another device. Which one should stay? The other one is backed up in this browser.": "Home Assistant heeft een plattegrond van een ander apparaat opgeslagen. Welke moet blijven? De andere wordt als back-up bewaard in deze browser.",
  "Home Assistant has a plan saved by a newer version of Homescape. Update Homescape on this device; until then changes stay on this device.": "Home Assistant bevat een plattegrond van een nieuwere versie van Homescape. Werk Homescape op dit apparaat bij; tot die tijd blijven wijzigingen hier.",

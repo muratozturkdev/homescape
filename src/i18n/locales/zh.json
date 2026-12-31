@@ -870,7 +870,7 @@
  "Home Assistant bindings": "Home Assistant 绑定",
  "Home Assistant can't reach the device right now; the settings may change when it is back.": "Home Assistant 暂时无法连接该设备；设备恢复后设置可能会改变。",
  "Home Assistant connection": "Home Assistant 连接",
- "Home Assistant does not know who is at home, so 2 people are shown.": "Home Assistant 不知道谁在家，因此显示 2 人。",
+ "Home Assistant does not know who is at home, so the number is estimated from the activity in the rooms.": "Home Assistant 不知道谁在家，因此人数根据各房间的活动估算。",
  "Home Assistant has a home plan saved from another device ({date}). Which one should stay? The other one is backed up in this browser.": "Home Assistant 中保存有来自另一台设备的住宅平面图（{date}）。保留哪一个？另一个会备份在此浏览器中。",
  "Home Assistant has a home plan saved from another device. Which one should stay? The other one is backed up in this browser.": "Home Assistant 中保存有来自另一台设备的住宅平面图。保留哪一个？另一个会备份在此浏览器中。",
  "Home Assistant has a plan saved by a newer version of Homescape. Update Homescape on this device; until then changes stay on this device.": "Home Assistant 中有由较新版本 Homescape 保存的平面图。请更新此设备上的 Homescape；在此之前更改只保留在此设备上。",
