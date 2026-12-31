@@ -79,6 +79,12 @@ To choose yourself, select the room in **Edit** and switch the sensors on or off
 sensors are listed there too: one that is off no longer brings people into the room in the 3D view. **Back to automatic**
 undoes your choice. After changing an area in Home Assistant, reload Homescape.
 
+## The device list of a room
+
+Selecting a room in **View** lists its devices. Each device is there once, also when you placed it several times, like one
+light drawn as four spots. To take a device off the list, open the Dashboard, choose **Customize** and use the eye button
+in its row on the room's card: it is then hidden in both places, and its items stay in the 3D view.
+
 ## People who are away
 
 While someone is away, the home card on the right and the **People** card of the Dashboard show the zone they are in

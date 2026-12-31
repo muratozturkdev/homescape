@@ -368,6 +368,64 @@ await p.screenshot({ path: 'shots/dashboard-customize.png' })
   await c.close()
 }
 
+// --- The device list of a room (GitHub issue #33): each device once, and what is hidden on its card is hidden there too ---
+{
+  const c = await b.newContext({ viewport: { width: 1280, height: 860 }, locale: 'en-US' })
+  const q = await c.newPage()
+  const pageErrors = []
+  q.on('pageerror', (e) => pageErrors.push(e.message))
+  await q.goto(BASE)
+  await q.waitForSelector('body[data-ready="1"]')
+  await q.evaluate(() => {
+    const H = window.__homescape
+    const put = (id, state, name) => H.setEntity({ entity_id: id, state, attributes: { friendly_name: name } })
+    put('light.hall', 'on', 'Hall light')
+    put('light.mirror', 'off', 'Mirror light')
+    put('media_player.hall_tv', 'off', 'Hall TV')
+    put('light.tv_strip', 'off', 'TV strip')
+    const layout = JSON.parse(JSON.stringify(H.getState().layout.layout))
+    layout.levels[0].rooms.push({ id: 'hall', name: 'Hall', x: 40, z: 40, w: 6, d: 4, floor: 'wood' })
+    const item = (id, kind, x, more) => layout.levels[0].items.push({ id, kind, x, z: 41, rot: 0, ...more })
+    item('h-pic', 'painting', 40.5, { entityId: 'light.hall' })
+    for (const n of [1, 2, 3, 4]) item(`h-spot${n}`, 'downlight', 40.5 + n, { entityId: 'light.hall' })
+    item('h-mirror', 'wallLight', 45.5, { entityId: 'light.mirror' })
+    item('h-tv', 'tv', 42, { entityId: 'media_player.hall_tv', extras: ['light.tv_strip'] })
+    H.getState().layout.setLayout(layout)
+  })
+  const open = async () => {
+    await q.click('button[role="tab"][aria-label="View"]')
+    await q.evaluate(() => window.__homescape.select({ type: 'room', id: 'hall' }))
+    await q.waitForSelector('#room-walk')
+    await q.waitForTimeout(300)
+    return q.$$eval('[data-room-device]', (els) => els.map((e) => e.querySelector('.truncate').textContent).join(', '))
+  }
+  const list = await open()
+  ok(list === 'Hall light, Mirror light, Hall TV', `A light placed four times is one row in the room's list, under its own name (${list})`)
+  await q.screenshot({ path: 'shots/room-devices.png' })
+  await q.click('[data-room-device="light.hall"] button[aria-label="Turn on or off"]')
+  await q.waitForTimeout(400)
+  const after = await q.evaluate(async () => (await import('/src/ha/store.ts')).useHa.getState().entities['light.hall'].state)
+  ok(after === 'off', `Its button still switches the light (${after})`)
+  const card = async (id) => {
+    await q.click('button[role="tab"][aria-label="Dashboard"]')
+    await q.click('#dash-customize')
+    await q.locator(`[data-dash-room="Hall"] [data-dash-row="${id}"] [data-dash-row-hide]`).click()
+    await q.click('#dash-customize')
+  }
+  await card('light.mirror')
+  const hid = await open()
+  ok(hid === 'Hall light, Hall TV', `A device hidden on the room's card is not in the list either (${hid})`)
+  await card('light.mirror')
+  const back = await open()
+  ok(back === list, `Shown again on the card, it is back in the list (${back})`)
+  await card('light.hall')
+  const gone = await open()
+  const spots = await q.evaluate(() => window.__homescape.getState().layout.layout.levels[0].items.filter((i) => i.entityId === 'light.hall').length)
+  ok(gone === 'Mirror light, Hall TV' && spots === 5, `Hiding the light placed several times hides its one row; the items stay in the plan (${gone}; ${spots} items)`)
+  ok(!pageErrors.length, `No page errors with the room's list${pageErrors.length ? `: ${pageErrors.join(' | ')}` : ''}`)
+  await c.close()
+}
+
 ok(errors.length === 0, `No page errors${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`)
 await b.close()
 console.log(failures ? `${failures} checks failed` : 'All checks passed')

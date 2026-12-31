@@ -38,8 +38,9 @@ import type { HassEntity } from '@/ha/types'
 import { t, tc, tn } from '@/i18n'
 import { bindingsOf, itemLightIds } from '@/model/bindings'
 import { arrange, isHidden, isLeftOut, isPinned, isRowHidden, place, roomKey, rowOrder, step, stepPin, stepRow, toggleHidden, toggleLeftOut, togglePin, toggleRow } from '@/model/dashboardLayout'
-import { inRoom, isOutdoor, isStreetSurface, ownsItem } from '@/model/geometry'
+import { inRoom, isOutdoor, isStreetSurface } from '@/model/geometry'
 import { activeHomeId, homesOf, levelName, useLayout } from '@/model/layoutStore'
+import { deviceRowKey, roomDevices } from '@/model/roomDevices'
 import { roomReading } from '@/model/roomSensors'
 import type { DashboardLayout, Item, Level, Room } from '@/model/types'
 import { formatDistance, useUnits } from '@/model/units'
@@ -334,34 +335,13 @@ function DeviceRow({ e, item, Icon, onOpen, tools }: { e: HassEntity; item?: Ite
   )
 }
 
-/** Main entities of the room's items (controllable ones first) and the room's lights. */
-function roomDevices(room: Room, level: Level, entities: Record<string, HassEntity>) {
-  const items = level.items.filter((it) => ownsItem(room, it, level.rooms))
-  const seen = new Set<string>()
-  const rows: { e: HassEntity; item: Item }[] = []
-  for (const it of items) {
-    for (const id of bindingsOf(it)) {
-      const e = entities[id]
-      if (!e || seen.has(id)) continue
-      // Sensors among the extras (temperature, humidity, battery...) go to the room header; rows only for main or controllable entities
-      if (id !== it.entityId && !canToggle(e)) continue
-      seen.add(id)
-      rows.push({ e, item: it })
-    }
-  }
-  rows.sort((a, b) => Number(isReading(a.e)) - Number(isReading(b.e)))
-  const lights = [...new Set(items.flatMap(itemLightIds))].map((id) => entities[id]).filter((e): e is HassEntity => Boolean(e))
-  return { rows, lights }
-}
-
 function RoomCard({ room, level, entities, onOpen }: { room: Room; level: Level; entities: Record<string, HassEntity>; onOpen: (item: Item) => void }) {
   const { editing, dash } = useContext(DashEdit)
   const registry = useHa((s) => s.registry)
   const { rows: all, lights } = useMemo(() => roomDevices(room, level, entities), [room, level, entities])
   const card = roomKey(room.id)
-  const keyOf = (r: { e: HassEntity; item: Item }) => `${r.item.id}|${r.e.entity_id}`
-  const keys = all.map(keyOf)
-  const at = new Map(all.map((r) => [keyOf(r), r]))
+  const keys = all.map(deviceRowKey)
+  const at = new Map(all.map((r) => [deviceRowKey(r), r]))
   const rows = arrange(keys, rowOrder(dash, card))
     .filter((k) => editing || !isRowHidden(dash, card, k))
     .map((k) => at.get(k)!)
@@ -408,7 +388,7 @@ function RoomCard({ room, level, entities, onOpen }: { room: Room; level: Level;
       ) : (
         <div className="grid grid-cols-1 gap-0.5">
           {rows.map((r) => {
-            const k = keyOf(r)
+            const k = deviceRowKey(r)
             const tools: RowTools = {
               up: () => update((d) => stepRow(d, card, keys, k, -1)),
               down: () => update((d) => stepRow(d, card, keys, k, 1)),

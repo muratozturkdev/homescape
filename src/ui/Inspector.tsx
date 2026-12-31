@@ -1,6 +1,6 @@
 import { ArrowLeftRight, Building, Check, ChevronDown, ChevronUp, PanelBottomOpen, Combine, Compass, Copy, PersonStanding, Power, Fish, Group, History, House, Lightbulb, Link, Minus, Pencil, Plus, RotateCcw, RotateCw, Search, SquarePlus, Trash2, TriangleAlert, WandSparkles, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { canToggle, toggle, turnOffAll } from '@/ha/actions'
+import { toggle, turnOffAll } from '@/ha/actions'
 import { friendlyName, isActive, relativeTime, stateLabel } from '@/ha/derive'
 import { useHa } from '@/ha/store'
 import { bindingsOf, boundAnywhere, emitsLight, isBound, ledOf, ledSource } from '@/model/bindings'
@@ -29,6 +29,7 @@ import { mergeSelected } from './mergeRooms'
 import { halfWall, removeRoom, removeRoomPart, removeWalls, restoreWalls, roomContentsCount, wallContentsCount } from './removal'
 import { roomWalls, type RoomWall } from '@/model/walls'
 import { sashSensorIds, swapSashes } from '@/model/sashes'
+import { roomPanelRows } from '@/model/roomDevices'
 import { RoomSensors } from './RoomSensors'
 import { rotateRoom } from './rotateRoom'
 import { regenerateFromHa } from './regenerate'
@@ -1396,7 +1397,10 @@ function RoomView({ room, stats }: { room: Room; stats?: RoomStats }) {
   const level = useLayout((s) => activeLevel(s))
   const entities = useHa((s) => s.entities)
   const select = useLayout((s) => s.select)
-  const items = (level?.items ?? []).filter((it) => bindingsOf(it).some((id) => entities[id]) && level && ownsItem(room, it, level.rooms))
+  const dash = useLayout((s) => s.layout?.dashboard)
+  const rows = useMemo(() => (level ? roomPanelRows(room, level, entities, dash) : []), [room, level, entities, dash])
+  // Hiding every device of the room is not the same as having none
+  const empty = !(level?.items ?? []).some((it) => bindingsOf(it).some((id) => entities[id]) && level && ownsItem(room, it, level.rooms))
   return (
     <div className={panel}>
       <Header eyebrow={t('Room')} title={room.name} onClose={() => select(null)} />
@@ -1424,14 +1428,11 @@ function RoomView({ room, stats }: { room: Room; stats?: RoomStats }) {
           {t('Walk this room (first person)')}
         </button>
         <div className="grid gap-1">
-          {items.length === 0 && <p className="text-[13px] text-ink-3">{t('No bound devices in this room.')}</p>}
-          {items.map((it) => {
-            const e = entities[bindingsOf(it).find((id) => entities[id])!]
+          {empty && <p className="text-[13px] text-ink-3">{t('No bound devices in this room.')}</p>}
+          {rows.map(({ item: it, e, tog }) => {
             const Icon = KIND_ICON[it.kind]
-            // On / off right in the row
-            const tog = canToggle(e) ? e : bindingsOf(it).map((id) => entities[id]).find((x) => x && canToggle(x))
             return (
-              <div key={it.id} className="flex items-center gap-1 rounded-xl hover:bg-surface-2">
+              <div key={it.id} data-room-device={e.entity_id} className="flex items-center gap-1 rounded-xl hover:bg-surface-2">
                 <button type="button" onClick={() => select({ type: 'item', id: it.id })} className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2 text-left">
                   <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${isActive(e) ? 'bg-sun-50 text-sun' : 'bg-surface-2 text-ink-3'}`}>
                     <Icon size={16} />
@@ -1439,6 +1440,7 @@ function RoomView({ room, stats }: { room: Room; stats?: RoomStats }) {
                   <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{itemName(it, it.entityId ? entities[it.entityId] : undefined)}</span>
                   <span className="shrink-0 text-[12px] text-ink-2">{stateLabel(e)}</span>
                 </button>
+                {/* On / off right in the row */}
                 {tog && (
                   <button type="button" aria-label={t('Turn on or off')} onClick={() => void toggle(tog)} className={`mr-1.5 grid size-8 shrink-0 place-items-center rounded-full ${isActive(tog) ? 'bg-sun text-white' : 'bg-surface-2 text-ink-2 hover:text-brand'}`}>
                     <Power size={14} />
