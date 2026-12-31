@@ -3,6 +3,7 @@ import type { Camera } from 'three'
 import { create } from 'zustand'
 import { bounds } from '@/model/geometry'
 import { useLayout } from '@/model/layoutStore'
+import { onPrefDefaults, prefDefault, readOwnPref, readPref, writePref } from '@/model/prefs'
 import type { Room } from '@/model/types'
 import { panelSpace, sheetSpace } from '@/ui/panelState'
 
@@ -43,15 +44,16 @@ export interface StreetKinds {
   walkers: boolean
   kids: boolean
 }
-/** Saved roof types (by home id) */
-function readRoofStyle(): Record<string, RoofStyle> {
+function parseRoofStyle(saved: string | null): Record<string, RoofStyle> {
   try {
-    const v = JSON.parse(readPref(ROOF_STYLE_KEY) ?? '{}') as Record<string, RoofStyle>
+    const v = JSON.parse(saved ?? '{}') as Record<string, RoofStyle>
     return v && typeof v === 'object' ? v : {}
   } catch {
     return {}
   }
 }
+/** Roof types (by home id): the ones chosen here, and the defaults of the other homes */
+const readRoofStyle = () => ({ ...parseRoofStyle(prefDefault(ROOF_STYLE_KEY)), ...parseRoofStyle(readOwnPref(ROOF_STYLE_KEY)) })
 
 /** Saved street life choice (all on when missing) */
 function readStreet(): StreetKinds {
@@ -64,7 +66,7 @@ function readStreet(): StreetKinds {
   }
 }
 const RESIDENTS_KEY = 'homescape-residents'
-const readResidents = () => {
+const readResidents = (): number | 'auto' => {
   const n = Number(readPref(RESIDENTS_KEY))
   return n >= 1 ? Math.min(4, Math.round(n)) : 'auto'
 }
@@ -81,20 +83,6 @@ export type RoofStyle = 'tile' | 'concrete'
 const ROOF_STYLE_KEY = 'homescape-roof-style'
 /** Interior walls: full height (default, hides what is behind) or low (like a floor plan). */
 export type InnerWalls = 'full' | 'low'
-function readPref(key: string) {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-function writePref(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value)
-  } catch {
-    /* storage unavailable: valid for this session only */
-  }
-}
 const readLeftDrag = (): LeftDrag => (readPref(LEFT_KEY) === 'pan' ? 'pan' : 'rotate')
 
 interface ViewState {
@@ -154,13 +142,10 @@ interface ViewState {
   request: (focus: FocusTarget) => void
 }
 
-export const useView = create<ViewState>()((set, get) => ({
-  plan: false,
-  panKey: false,
-  rotateKey: false,
+/** The settings Home Assistant keeps as defaults (model/prefs.ts) */
+const savedView = () => ({
   leftDrag: readLeftDrag(),
-  lite: readPref(LITE_KEY) === '1',
-  innerWalls: readPref(INNER_KEY) === 'low' ? 'low' : 'full',
+  innerWalls: (readPref(INNER_KEY) === 'low' ? 'low' : 'full') as InnerWalls,
   people: readPref(PEOPLE_KEY) !== '0',
   street: readStreet(),
   residents: readResidents(),
@@ -168,6 +153,14 @@ export const useView = create<ViewState>()((set, get) => ({
   labels: readPref(LABELS_KEY) !== '0',
   roof: (['auto', 'on', 'off'] as const).find((m) => m === readPref(ROOF_KEY)) ?? 'auto',
   roofStyle: readRoofStyle(),
+})
+
+export const useView = create<ViewState>()((set, get) => ({
+  ...savedView(),
+  plan: false,
+  panKey: false,
+  rotateKey: false,
+  lite: readPref(LITE_KEY) === '1',
   fps: false,
   dashboard: false,
   focus: { kind: 'house' },
@@ -213,14 +206,14 @@ export const useView = create<ViewState>()((set, get) => ({
     set({ roof })
   },
   setRoofStyle: (homeId, style) => {
-    const roofStyle = { ...get().roofStyle, [homeId]: style }
-    writePref(ROOF_STYLE_KEY, JSON.stringify(roofStyle))
-    set({ roofStyle })
+    writePref(ROOF_STYLE_KEY, JSON.stringify({ ...parseRoofStyle(readOwnPref(ROOF_STYLE_KEY)), [homeId]: style }))
+    set({ roofStyle: { ...get().roofStyle, [homeId]: style } })
   },
   setFps: (fps) => set({ fps, ...(fps ? { plan: false, dashboard: false } : { nonce: get().nonce + 1 }) }),
   setDashboard: (dashboard) => set({ dashboard }),
   request: (focus) => set({ focus, nonce: get().nonce + 1 }),
 }))
+onPrefDefaults(() => useView.setState(savedView()))
 
 /** Whether a camera key is held (Space pans, ⌥/⇧ rotates): items and rooms cannot be dragged or selected meanwhile. */
 export const cameraKey = () => {

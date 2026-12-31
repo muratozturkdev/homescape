@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { msg, t } from '@/i18n'
+import { onPrefDefaults, readPref, writePref } from '@/model/prefs'
 import { num } from './derive'
 import { useHa } from './store'
 import type { Entities, HassEntity } from './types'
@@ -96,13 +97,8 @@ const FX: Record<Sky, WeatherFx> = {
 }
 
 const ENTITY_KEY = 'homescape-weather-entity'
-const readPick = () => {
-  try {
-    return localStorage.getItem(ENTITY_KEY)
-  } catch {
-    return null
-  }
-}
+/** Empty: automatic was chosen */
+const readPick = () => readPref(ENTITY_KEY) || null
 
 interface WeatherPref {
   /** Preview: this weather instead of Home Assistant's (session only; null: from Home Assistant) */
@@ -117,15 +113,11 @@ export const useWeatherPref = create<WeatherPref>((set) => ({
   entity: readPick(),
   setPreview: (preview) => set({ preview }),
   setEntity: (entity) => {
-    try {
-      if (entity) localStorage.setItem(ENTITY_KEY, entity)
-      else localStorage.removeItem(ENTITY_KEY)
-    } catch {
-      /* storage unavailable */
-    }
+    writePref(ENTITY_KEY, entity ?? '')
     set({ entity })
   },
 }))
+onPrefDefaults(() => useWeatherPref.setState({ entity: readPick() }))
 
 /** Weather entities of the home (listed in the picker) */
 export const weatherEntities = (entities: Entities) => Object.values(entities).filter((e) => e.entity_id.startsWith('weather.'))

@@ -5,8 +5,10 @@ import { CATALOG, sizeOf } from './catalog'
 import { counterSink } from './counter'
 import { APERTURE_INSET, besideDoor, doorSides, exteriorSide, frontDoor, inRoom, isOutdoor, rectsOf, roomAt } from './geometry'
 import { buildPetGrid, findPath, gridRoom, isFree, nearestFree, type PetGrid } from './pets'
+import { roomSensors, sensorKind, sensorRoom } from './roomSensors'
 import { isSectional, sofaSeats } from './sofa'
 import type { Item, ItemKind, Level, Room } from './types'
+import { knownPersons } from './whereabouts'
 
 /*
  * People in the house, following the modes: a person is wherever motion was detected; there can be 2-3 people, reasoned
@@ -52,22 +54,12 @@ export interface PeoplePlan {
   spots: Spot[]
 }
 
-/** Motion and presence sensors */
-const PRESENCE = ['motion', 'occupancy', 'presence']
 /** After motion ends the person stays in that room this long (so brief motion does not make them leave at once) */
 export const HOLD_MS = 3 * 60_000
 /** Sleeping hours (without motion people are in bed at these hours even when night mode is not set) */
 const lateNight = (now: number) => {
   const h = new Date(now).getHours()
   return h >= 23 || h < 7
-}
-
-/** The sensor's room: the room of the item it is bound to in the plan, else its HA area (if a room is linked to it). */
-function sensorRoom(level: Level, registry: HaRegistry | null | undefined, id: string) {
-  const it = level.items.find((i) => bindingsOf(i).includes(id))
-  if (it) return roomAt(level.rooms, it.x, it.z)?.id
-  const area = registry?.entityArea[id]
-  return area ? level.rooms.find((r) => r.areaId === area)?.id : undefined
 }
 
 /**
@@ -149,13 +141,19 @@ export function roomSignals(level: Level, entities: Entities, registry: HaRegist
       if (it && !['pendant', 'downlight', 'ceilingStrip'].includes(it.kind) && at >= (anchors.get(room)?.at ?? -1)) anchors.set(room, { at, x: it.x, z: it.z })
     }
   }
+  // Motion sensors that count for a room (model/roomSensors.ts)
+  const counted = new Map<string, Set<string>>()
+  const counts = (room: string, id: string) => {
+    if (!counted.has(room)) counted.set(room, new Set(roomSensors(level, level.rooms.find((r) => r.id === room)!, entities, registry, ['presence']).filter((s) => s.used).map((s) => s.e.entity_id)))
+    return counted.get(room)!.has(id)
+  }
   for (const e of Object.values(entities)) {
-    if (!e.entity_id.startsWith('binary_sensor.') || !PRESENCE.includes(String(e.attributes.device_class))) continue
+    if (sensorKind(e) !== 'presence') continue
     if (e.state !== 'on' && e.state !== 'off') continue
     const changed = changedAt(e.entity_id)
     if (e.state === 'off' && now - changed > HOLD_MS) continue
     const room = sensorRoom(level, registry, e.entity_id)
-    if (!room) continue
+    if (!room || !counts(room, e.entity_id)) continue
     // Switched the light off after the motion ended and left
     if (e.state === 'off' && lastOff(room) >= changed && ![...(lights.get(room) ?? [])].some((id) => entities[id]?.state === 'on')) continue
     add(room, e.state === 'on' ? now : changed, true, changed)
@@ -610,9 +608,7 @@ export const DEFAULT_RESIDENTS = 2
  * known (a person without a tracker). null when it knows nobody's place.
  */
 export function personsHome(entities: Entities, hidden: string[] = [], leftOut: string[] = []): { home: number; total: number } | null {
-  const known = Object.values(entities).filter(
-    (e) => e.entity_id.startsWith('person.') && !['unknown', 'unavailable'].includes(e.state) && !hidden.includes(e.entity_id) && !leftOut.includes(e.entity_id),
-  )
+  const known = knownPersons(entities, hidden, leftOut)
   return known.length ? { home: known.filter((e) => e.state === 'home').length, total: known.length } : null
 }
 

@@ -2,6 +2,7 @@ import { ArrowDown, Combine, Group, Trash2 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { openDemoHome } from '@/demo/demoHomes'
 import { startPlanSync, withoutEdit } from '@/ha/planSync'
+import { startSettingsSync } from '@/ha/settingsSync'
 import { useHa } from '@/ha/store'
 import { t, tn } from '@/i18n'
 import { groupFamily, HEATING, heatingSummary } from '@/model/groups'
@@ -485,6 +486,8 @@ export default function App() {
 
   // The home plan is kept in the live Home Assistant and synced between devices (ha/planSync.ts)
   useEffect(() => startPlanSync(), [])
+  // The user's settings are kept there too, as defaults for other browsers (ha/settingsSync.ts)
+  useEffect(() => startSettingsSync(), [])
 
   // The right panel's width and open state live in CSS variables (the tool column, middle bands and bottom card follow them)
   useEffect(() => {
@@ -553,13 +556,15 @@ export default function App() {
       roof: () => import('@/scene/camera').then((m) => ({ ...m.roofView })),
       weather: () => import('@/scene/weatherState').then((m) => ({ ...m.weatherDebug, light: { ...m.weatherLight } })),
       weatherPreview: (sky) => import('@/ha/weather').then((m) => m.useWeatherPref.getState().setPreview((sky ?? null) as never)),
-      fakeLive: (areas, hidden) => import('@/dev/fakeLive').then((m) => m.fakeLive(areas, hidden)),
+      fakeLive: (areas, hidden, home) => import('@/dev/fakeLive').then((m) => m.fakeLive(areas, hidden, home)),
       doorTraffic: () => import('@/scene/doorTraffic').then((m) => Object.keys(m.useDoorTraffic.getState().open)),
       fakeLiveCalls: () => import('@/dev/fakeLive').then((m) => [...m.fakeCalls]),
       sync: () => import('@/ha/planSync').then((m) => JSON.parse(JSON.stringify(m.syncDebug()))),
       fakeUser: (patch) => import('@/dev/fakeLive').then((m) => void Object.assign(m.fakeUserData, patch)),
       fakeBackups: () => import('@/dev/fakeLive').then((m) => m.fakeUserData.get('homescape-plan-backups')),
       fakeRemote: (value) => import('@/dev/fakeLive').then((m) => (value === undefined ? m.fakeUserData.get('homescape-plan') : (m.fakeUserData.put('homescape-plan', value), m.fakeUserData.get('homescape-plan')))),
+      // Any key of the fake Home Assistant's user data (value: writes it first)
+      fakeData: (key, value) => import('@/dev/fakeLive').then((m) => (value === undefined || m.fakeUserData.put(key, value), m.fakeUserData.get(key))),
       demo: () => useHa.getState().connectDemo(),
       pick: (x, y, z, dx, dy, dz) => import('@/dev/sceneProbe').then((m) => m.pick(x, y, z, dx, dy, dz)),
       itemObject: (id) => import('@/dev/sceneProbe').then((m) => m.itemObject(id)),

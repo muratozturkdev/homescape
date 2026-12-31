@@ -240,6 +240,134 @@ await p.screenshot({ path: 'shots/dashboard-customize.png' })
   await c.close()
 }
 
+// --- Sensors of a room (GitHub issue #33): the area's sensor in Home Assistant, no plug or fridge temperatures, picked by hand ---
+{
+  const c = await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-US' })
+  const q = await c.newPage()
+  const pageErrors = []
+  q.on('pageerror', (e) => pageErrors.push(e.message))
+  await q.goto(BASE)
+  await q.waitForSelector('body[data-ready="1"]')
+  await q.evaluate(async () => {
+    const at = new Date().toISOString()
+    const sensor = (id, dc, state, name) => ({ entity_id: id, state, last_changed: at, attributes: { device_class: dc, friendly_name: name, unit_of_measurement: dc === 'humidity' ? '%' : '°C' } })
+    const motion = (id, name) => ({ entity_id: id, state: 'on', last_changed: at, attributes: { device_class: 'motion', friendly_name: name } })
+    const entities = [
+      sensor('sensor.lab_air', 'temperature', '22', 'Lab air'), sensor('sensor.lab_shelf', 'temperature', '24', 'Lab shelf'), sensor('sensor.lab_plug', 'temperature', '41', 'Lab plug'), sensor('sensor.lab_fridge', 'temperature', '4', 'Lab fridge'),
+      sensor('sensor.lab_humidity', 'humidity', '45', 'Lab humidity'), motion('binary_sensor.lab_motion', 'Lab motion'),
+      sensor('sensor.den_air', 'temperature', '20', 'Den air'), sensor('sensor.den_window', 'temperature', '9', 'Den window'),
+    ]
+    const H = window.__homescape
+    const layout = JSON.parse(JSON.stringify(H.getState().layout.layout))
+    layout.levels[0].rooms.push({ id: 'lab', name: 'Lab', x: 40, z: 40, w: 4, d: 4, floor: 'wood', areaId: 'lab' }, { id: 'den', name: 'Den', x: 50, z: 40, w: 4, d: 4, floor: 'wood', areaId: 'den' })
+    layout.levels[0].items.push({ id: 'lab-fridge', kind: 'fridge', x: 41, z: 41, rot: 0, entityId: 'sensor.lab_fridge' })
+    H.getState().layout.setLayout(layout)
+    await H.fakeLive([{ area_id: 'lab', name: 'Lab' }, { area_id: 'den', name: 'Den', temperature_entity_id: 'sensor.den_air' }], [], {
+      entities,
+      entityArea: Object.fromEntries(entities.map((e) => [e.entity_id, e.entity_id.includes('lab_') ? 'lab' : 'den'])),
+      skip: ['sensor.lab_plug'],
+    })
+  })
+  await q.waitForTimeout(500)
+  /** Temperature the room shows (as the room bar does) and whether its motion brings someone */
+  const room = (id) =>
+    q.evaluate(async (id) => {
+      const s = await import('/src/model/roomSensors.ts')
+      const { entities, registry } = (await import('/src/ha/store.ts')).useHa.getState()
+      const level = window.__homescape.getState().layout.layout.levels[0]
+      const r = level.rooms.find((x) => x.id === id)
+      const read = (k) => s.roomReading(level, r, entities, registry, k)
+      return { temp: read('temperature'), hum: read('humidity'), motion: (await import('/src/model/people.ts')).activeRooms(level, entities, registry, Date.now()).includes(id), picked: r.sensors ?? null }
+    }, id)
+  const lab = await room('lab')
+  ok(lab.temp === 23 && lab.hum === 45 && lab.motion, `A smart plug's inside (diagnostic) and a fridge do not count for the room (${lab.temp}°, ${lab.hum}%)`)
+  const den = await room('den')
+  ok(den.temp === 20, `The sensor set for the area in Home Assistant is the room's only one (${den.temp}°)`)
+
+  const pick = async (id) => {
+    await q.evaluate((id) => (window.__homescape.setMode('edit'), window.__homescape.select({ type: 'room', id })), id)
+    await q.waitForSelector('[data-room-sensors]')
+  }
+  const rows = () => q.$$eval('[data-sensor]', (els) => els.map((e) => `${e.dataset.sensor.split('.')[1]}:${e.getAttribute('aria-checked') === 'true' ? 1 : 0}`).join(' '))
+  await pick('lab')
+  const listed = await rows()
+  ok(listed === 'lab_air:1 lab_fridge:0 lab_plug:0 lab_shelf:1 lab_humidity:1 lab_motion:1' && !(await q.$('#sensors-auto')), `The room's sensors are listed with the ones that count (${listed})`)
+  await q.locator('[data-room-sensors]').scrollIntoViewIfNeeded()
+  await q.screenshot({ path: 'shots/room-sensors.png' })
+  await q.click('[data-sensor="sensor.lab_shelf"]')
+  await q.click('[data-sensor="binary_sensor.lab_motion"]')
+  const off = await room('lab')
+  ok(off.temp === 22 && !off.motion && off.hum === 45 && off.picked.temperature.join() === 'sensor.lab_air' && off.picked.presence.length === 0 && !off.picked.humidity, `Switched off by hand: the temperature sensor and the motion sensor no longer count (${JSON.stringify(off.picked)})`)
+  const bar = await q.evaluate(() => (window.__homescape.setMode('view'), new Promise((r) => setTimeout(() => r([...document.querySelectorAll('button')].map((b) => b.textContent).filter((t) => /^Lab/.test(t ?? ''))), 500))))
+  ok(bar.some((t) => /22[.,]0/.test(t)), `The room shows it (${bar.join(' | ')})`)
+  await q.click('button[role="tab"][aria-label="Dashboard"]')
+  await q.waitForSelector('[data-dash-room="Lab"]')
+  const card = await q.textContent('[data-dash-room="Lab"]')
+  ok(/22[.,]0°/.test(card), 'The Dashboard card shows the same temperature')
+  await q.click('button[role="tab"][aria-label="Edit"]')
+  await pick('lab')
+  await q.click('#sensors-auto')
+  const back = await room('lab')
+  ok(back.temp === 23 && back.motion && back.picked === null && !(await q.$('#sensors-auto')), 'Back to automatic: the choice is gone')
+  await q.click('[data-sensor="sensor.lab_shelf"]')
+  await q.click('[data-sensor="sensor.lab_shelf"]')
+  ok((await room('lab')).picked === null, 'Switching a sensor off and on again is automatic too')
+  await q.click('[data-sensor="sensor.lab_plug"]')
+  await q.selectOption('#area-lab', 'den')
+  const moved = await room('lab')
+  ok(moved.picked === null && moved.temp === 20, `Linking another area drops the choice made for the old one (${moved.temp}°)`)
+  await pick('den')
+  const hint = await q.textContent('[data-room-sensors]')
+  await q.click('[data-sensor="sensor.den_window"]')
+  ok(/Home Assistant has a sensor set/.test(hint) && (await room('den')).temp === 14.5, 'The sensor from Home Assistant is explained, and can be changed here')
+  ok(!pageErrors.length, `No page errors while picking sensors${pageErrors.length ? `: ${pageErrors.join(' | ')}` : ''}`)
+  await c.close()
+}
+
+// --- People who are away (GitHub issue #33): zone and distance on the home card and the Dashboard ---
+{
+  const c = await b.newContext({ viewport: { width: 1180, height: 820 }, locale: 'en-GB' })
+  const q = await c.newPage()
+  const pageErrors = []
+  q.on('pageerror', (e) => pageErrors.push(e.message))
+  await q.goto(BASE)
+  await q.waitForSelector('body[data-ready="1"]')
+  const put = (id, state, attributes) => q.evaluate((e) => window.__homescape.setEntity(e), { entity_id: id, state, attributes })
+  const list = () => q.$$eval('[data-away]', (els) => els.map((e) => [...e.querySelectorAll('span')].map((s) => s.textContent).join(' / ')))
+  const none = await q.$('#away-people')
+  // Greenwich; one degree of latitude is 111.2 km
+  await put('zone.home', '0', { friendly_name: 'Home', latitude: 51.4779, longitude: 0 })
+  await put('person.ada', 'home', { friendly_name: 'Ada', latitude: 51.478, longitude: 0 })
+  await q.waitForTimeout(300)
+  ok(!none && !(await q.$('#away-people')), 'With everyone at home the home card has no list of people')
+  await put('person.ben', 'Work', { friendly_name: 'Ben', latitude: 51.5067, longitude: 0 })
+  await put('person.cleo', 'not_home', { friendly_name: 'Cleo', latitude: 52.4779, longitude: 0 })
+  await put('person.dan', 'not_home', { friendly_name: 'Dan' })
+  await put('person.eve', 'unknown', { friendly_name: 'Eve' })
+  await q.waitForTimeout(400)
+  const away = await list()
+  ok(away.join(' | ') === 'Ben / Work / 3.2 km | Cleo / Away / 111 km | Dan / Away', `The home card lists who is away: zone and distance, the nearest first, no distance without a location (${away.join(' | ')})`)
+  await q.screenshot({ path: 'shots/away-people.png' })
+  const text = await q.evaluate(async () => {
+    const { formatDistance: f } = await import('/src/model/units.ts')
+    return [f(84, 'metric'), f(994, 'metric'), f(996, 'metric'), f(9960, 'metric'), f(100, 'imperial'), f(5150, 'imperial')].join(', ')
+  })
+  ok(text === '80 m, 990 m, 1 km, 10 km, 330 ft, 3.2 mi', `Distances are rounded to what matters (${text})`)
+  await q.click('button[role="tab"][aria-label="Dashboard"]')
+  await q.waitForSelector('[data-dash-row="person.ben"]')
+  const row = async (id) => (await q.locator(`[data-dash-row="${id}"]`).innerText()).replace(/\s*\n\s*/g, ' / ')
+  const people = [await row('person.ada'), await row('person.ben')]
+  ok(people.join(' | ') === 'Ada / At home / At home | Ben / Work / 3.2 km', `The Dashboard shows the distance next to the person (${people.join(' | ')})`)
+  await q.click('#dash-customize')
+  await q.locator('[data-dash-row="person.cleo"] [data-dash-row-hide]').click()
+  await q.click('#dash-customize')
+  await q.click('button[role="tab"][aria-label="View"]')
+  await q.waitForTimeout(500)
+  ok((await list()).length === 2 && !(await q.$('[data-away="person.cleo"]')), 'Someone left out of the Dashboard is not on the home card either')
+  ok(!pageErrors.length, `No page errors with people away${pageErrors.length ? `: ${pageErrors.join(' | ')}` : ''}`)
+  await c.close()
+}
+
 ok(errors.length === 0, `No page errors${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`)
 await b.close()
 console.log(failures ? `${failures} checks failed` : 'All checks passed')

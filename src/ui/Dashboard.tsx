@@ -40,7 +40,10 @@ import { bindingsOf, itemLightIds } from '@/model/bindings'
 import { arrange, isHidden, isLeftOut, isPinned, isRowHidden, place, roomKey, rowOrder, step, stepPin, stepRow, toggleHidden, toggleLeftOut, togglePin, toggleRow } from '@/model/dashboardLayout'
 import { inRoom, isOutdoor, isStreetSurface, ownsItem } from '@/model/geometry'
 import { activeHomeId, homesOf, levelName, useLayout } from '@/model/layoutStore'
+import { roomReading } from '@/model/roomSensors'
 import type { DashboardLayout, Item, Level, Room } from '@/model/types'
+import { formatDistance, useUnits } from '@/model/units'
+import { awayDistance } from '@/model/whereabouts'
 import { useView } from '@/scene/camera'
 import { AlarmControl, alarmTone } from './AlarmControl'
 import { itemName } from './Bindings'
@@ -175,6 +178,13 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: () => void; la
 
 const small = 'grid size-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-ink-2 hover:text-ink'
 
+/** How far away a person is (the zone is in the row already); their state when they are at home or the distance is not known */
+function PersonDistance({ e }: { e: HassEntity }) {
+  const units = useUnits()
+  const distance = useHa((s) => awayDistance(e, s.entities))
+  return <span className="max-w-32 truncate text-right font-mono text-[12.5px] tabular-nums text-ink-2">{distance != null ? formatDistance(distance, units) : stateLabel(e)}</span>
+}
+
 /** Control at the end of a row, by entity domain. */
 function RowControl({ e }: { e: HassEntity }) {
   const d = domainOf(e.entity_id)
@@ -251,6 +261,7 @@ function RowControl({ e }: { e: HassEntity }) {
     )
   }
   if (canToggle(e)) return <Switch on={on} onChange={() => void toggle(e)} label={t('Turn on or off')} />
+  if (d === 'person') return <PersonDistance e={e} />
   return <span className="max-w-32 truncate text-right font-mono text-[12.5px] tabular-nums text-ink-2">{stateLabel(e)}</span>
 }
 
@@ -343,8 +354,9 @@ function roomDevices(room: Room, level: Level, entities: Record<string, HassEnti
   return { rows, lights }
 }
 
-function RoomCard({ room, level, entities, areaEnts, onOpen }: { room: Room; level: Level; entities: Record<string, HassEntity>; areaEnts: HassEntity[]; onOpen: (item: Item) => void }) {
+function RoomCard({ room, level, entities, onOpen }: { room: Room; level: Level; entities: Record<string, HassEntity>; onOpen: (item: Item) => void }) {
   const { editing, dash } = useContext(DashEdit)
+  const registry = useHa((s) => s.registry)
   const { rows: all, lights } = useMemo(() => roomDevices(room, level, entities), [room, level, entities])
   const card = roomKey(room.id)
   const keyOf = (r: { e: HassEntity; item: Item }) => `${r.item.id}|${r.e.entity_id}`
@@ -353,13 +365,8 @@ function RoomCard({ room, level, entities, areaEnts, onOpen }: { room: Room; lev
   const rows = arrange(keys, rowOrder(dash, card))
     .filter((k) => editing || !isRowHidden(dash, card, k))
     .map((k) => at.get(k)!)
-  const pool = [...areaEnts, ...rows.map((r) => r.e)]
-  const reading = (dc: string) => {
-    const xs = pool.filter((e) => e.entity_id.startsWith('sensor.') && deviceClass(e) === dc).map((e) => num(e.state)).filter((n): n is number => n != null)
-    return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null
-  }
-  const temp = reading('temperature')
-  const hum = reading('humidity')
+  const temp = roomReading(level, room, entities, registry, 'temperature')
+  const hum = roomReading(level, room, entities, registry, 'humidity')
   const lightsOn = lights.filter(isActive)
   return (
     <section className={cardCls} data-dash-room={room.name}>
@@ -477,7 +484,7 @@ function SideCard({ title, Icon, children }: { title: string; Icon: LucideIcon; 
 }
 
 /** The room cards of one floor, in the saved order; they move among themselves */
-function LevelRooms({ level, entities, byArea, onOpen }: { level: Level; entities: Record<string, HassEntity>; byArea: Map<string, HassEntity[]>; onOpen: (item: Item) => void }) {
+function LevelRooms({ level, entities, onOpen }: { level: Level; entities: Record<string, HassEntity>; onOpen: (item: Item) => void }) {
   const { editing, dash } = useContext(DashEdit)
   // Street surfaces and outdoor areas without devices (garden, neighbor's lot) are not on the Dashboard
   const rooms = level.rooms.filter((r) => !isStreetSurface(r) && (!isOutdoor(r) || roomDevices(r, level, entities).rows.length > 0))
@@ -494,7 +501,7 @@ function LevelRooms({ level, entities, byArea, onOpen }: { level: Level; entitie
           node: (
             <div className="dash-rise" style={rise(3 + i)} data-dash-pos={i}>
               <CardFrame k={k} section={`level:${level.id}`} keys={keys}>
-                <RoomCard room={r} level={level} entities={entities} areaEnts={r.areaId ? (byArea.get(r.areaId) ?? []) : []} onOpen={onOpen} />
+                <RoomCard room={r} level={level} entities={entities} onOpen={onOpen} />
               </CardFrame>
             </div>
           ),
@@ -533,16 +540,6 @@ export default function Dashboard({ leaving = false }: { leaving?: boolean }) {
   const levels = useMemo(() => [...(layout?.levels ?? [])].sort((a, b) => (a.elevation ?? 0) - (b.elevation ?? 0)), [layout])
   const all = useMemo(() => Object.values(entities), [entities])
 
-  const byArea = useMemo(() => {
-    const m = new Map<string, HassEntity[]>()
-    for (const [id, area] of Object.entries(registry?.entityArea ?? {})) {
-      if (!area || !entities[id]) continue
-      if (!m.has(area)) m.set(area, [])
-      m.get(area)!.push(entities[id])
-    }
-    return m
-  }, [registry, entities])
-
   const bound = useMemo(() => new Set(levels.flatMap((l) => l.items.flatMap(bindingsOf))), [levels])
   const planLights = useMemo(() => [...new Set(levels.flatMap((l) => l.items.flatMap(itemLightIds)))].map((id) => entities[id]).filter((e): e is HassEntity => Boolean(e)), [levels, entities])
   const lightsOn = planLights.filter(isActive)
@@ -572,7 +569,7 @@ export default function Dashboard({ leaving = false }: { leaving?: boolean }) {
   const persons = known.filter((e) => e.entity_id.startsWith('person.'))
   const people = persons.filter(inHome)
   // Average temperature of the indoor rooms (a terrace or garden sensor reads the weather, not the home)
-  const temps = levels.flatMap((l) => l.rooms).filter((r) => !isOutdoor(r)).flatMap((r) => (r.areaId ? (byArea.get(r.areaId) ?? []) : [])).filter((e) => e.entity_id.startsWith('sensor.') && deviceClass(e) === 'temperature').map((e) => num(e.state)).filter((n): n is number => n != null)
+  const temps = levels.flatMap((l) => l.rooms.filter((r) => !isOutdoor(r)).map((r) => roomReading(l, r, entities, registry, 'temperature'))).filter((n): n is number => n != null)
   const avgTemp = temps.length ? temps.reduce((a, b) => a + b, 0) / temps.length : null
   const CONTROL = ['light', 'switch', 'fan', 'cover', 'climate', 'media_player', 'lock', 'humidifier', 'vacuum', 'lawn_mower', 'valve', 'water_heater', 'siren']
   // Door and window sensors have no row of their own: while customizing they are listed too, so one can be left out of the count
@@ -874,7 +871,7 @@ export default function Dashboard({ leaving = false }: { leaving?: boolean }) {
                   {l.rooms.length === 0 ? (
                     <p className={`${cardCls} text-[13px] text-ink-3`}>{t('No rooms on this floor. Draw rooms in edit mode.')}</p>
                   ) : (
-                    <LevelRooms level={l} entities={entities} byArea={byArea} onOpen={(it) => open(it, l)} />
+                    <LevelRooms level={l} entities={entities} onOpen={(it) => open(it, l)} />
                   )}
                 </div>
               ))}

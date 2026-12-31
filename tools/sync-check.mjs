@@ -123,6 +123,79 @@ await D.waitForTimeout(600)
 const rd = await remote(D)
 ok(remoteRooms(rd).includes('D Room') && rd.device === (await sync(D)).meta.device, '"Save the one on this device": the plan in HA is replaced by this device\'s')
 
+// --- Settings (GitHub issue #33, ha/settingsSync.ts): Home Assistant keeps the latest choices as defaults of new browsers ---
+const SETTINGS = 'homescape-settings'
+const settings = (p) => H(p, 'fakeData', SETTINGS)
+const own = (p, k) => p.evaluate((k) => localStorage.getItem(`homescape-${k}`), k)
+/** Changes settings like the buttons do: [store, setter, ...arguments] */
+const choose = (p, ...calls) =>
+  p.evaluate(async (calls) => {
+    const stores = { view: (await import('/src/scene/camera.ts')).useView, sound: (await import('/src/audio/engine.ts')).useSound, units: (await import('/src/model/units.ts')).useUnitSettings, weather: (await import('/src/ha/weather.ts')).useWeatherPref }
+    for (const [store, fn, ...args] of calls) stores[store].getState()[fn](...args)
+  }, calls)
+const chosen = (p) =>
+  p.evaluate(async () => {
+    const v = (await import('/src/scene/camera.ts')).useView.getState()
+    const s = (await import('/src/audio/engine.ts')).useSound.getState()
+    return { people: v.people, roof: v.roof, labels: v.labels, lite: v.lite, roofStyle: v.roofStyle, residents: v.residents, sound: s.on, volume: s.volume, units: (await import('/src/model/units.ts')).useUnitSettings.getState().choice, weather: (await import('/src/ha/weather.ts')).useWeatherPref.getState().entity }
+  })
+
+const E = await device()
+await choose(E, ['view', 'setPeople', false], ['view', 'setRoof', 'off'], ['view', 'setRoofStyle', 'home-1', 'concrete'], ['view', 'setLite', true], ['view', 'setResidents', 3], ['sound', 'setOn', false], ['units', 'setChoice', 'imperial'], ['weather', 'setEntity', 'weather.garden'])
+await E.waitForTimeout(1200)
+const inDemo = await settings(E)
+await live(E)
+await E.waitForTimeout(600)
+let kept = (await settings(E))?.values ?? {}
+ok(inDemo === null && kept['homescape-people'] === '0' && kept['homescape-roof-v2'] === 'off' && kept['homescape-units'] === 'imperial' && kept['homescape-weather-entity'] === 'weather.garden' && !('homescape-lite' in kept),
+  `Settings chosen here are saved to HA once connected, nothing on the demo connection; lite mode stays on the device (${Object.keys(kept).length} settings)`)
+await choose(E, ['view', 'setLabels', false], ['weather', 'setEntity', null])
+await E.waitForTimeout(1300)
+kept = (await settings(E)).values
+ok(kept['homescape-labels'] === '0' && kept['homescape-weather-entity'] === '', 'A setting changed while connected reaches HA')
+
+const F = await device()
+await F.evaluate(([k, v]) => window.__homescape.fakeData(k, v), [SETTINGS, { v: 1, values: kept }])
+const fresh = await chosen(F)
+await live(F)
+await F.waitForTimeout(600)
+const arrived = await chosen(F)
+ok(fresh.people && fresh.sound && !arrived.people && arrived.roof === 'off' && !arrived.labels && arrived.residents === 3 && !arrived.sound && arrived.units === 'imperial' && arrived.weather === null && arrived.roofStyle['home-1'] === 'concrete' && !arrived.lite && (await own(F, 'people')) === null,
+  `A new browser starts with the settings from HA (${JSON.stringify(arrived)})`)
+await F.reload()
+await F.waitForSelector('body[data-ready="1"]')
+const again = await chosen(F)
+ok(!again.people && again.roof === 'off' && !again.sound, 'After a reload they are there before the connection is up')
+
+const G = await device()
+await choose(G, ['view', 'setPeople', true], ['view', 'setInnerWalls', 'low'], ['view', 'setRoofStyle', 'home-2', 'concrete'])
+await G.evaluate((k) => localStorage.setItem(k, JSON.stringify({ values: {}, pending: [] })), SETTINGS)
+await G.reload()
+await G.waitForSelector('body[data-ready="1"]')
+await G.evaluate(([k, v]) => window.__homescape.fakeData(k, v), [SETTINGS, { v: 1, values: { ...kept, 'homescape-later': 'x' }, extra: 1 }])
+await live(G)
+await G.waitForTimeout(600)
+const mine = await chosen(G)
+let there = await settings(G)
+ok(mine.people && mine.roof === 'off' && there.values['homescape-people'] === '0' && there.values['homescape-inner-walls'] === 'low', "A browser's own choice wins there and does not replace the one in HA by itself; a setting HA does not have is added")
+ok(there.values['homescape-later'] === 'x' && there.extra === 1 && JSON.stringify(JSON.parse(there.values['homescape-roof-style'])) === '{"home-2":"concrete","home-1":"concrete"}' && mine.roofStyle['home-1'] === 'concrete', `Settings of a newer version stay, roof types of different homes are put together (${there.values['homescape-roof-style']})`)
+
+await G.evaluate(() => window.__homescape.fakeUser({ failing: true }))
+await choose(G, ['view', 'setPeople', false], ['view', 'setPeople', true])
+await G.waitForTimeout(1200)
+await G.evaluate(() => window.__homescape.fakeUser({ failing: false }))
+const lost = (await settings(G)).values['homescape-people']
+await choose(G, ['view', 'setLabels', true])
+await G.waitForTimeout(1300)
+there = await settings(G)
+ok(lost === '0' && there.values['homescape-people'] === '1' && there.values['homescape-labels'] === '1', 'A change made while the connection was lost is written later')
+
+await G.evaluate(([k, v]) => window.__homescape.fakeData(k, v), [SETTINGS, { v: 2, values: { 'homescape-people': '0' } }])
+await choose(G, ['view', 'setRoof', 'on'])
+await G.waitForTimeout(1300)
+there = await settings(G)
+ok(there.v === 2 && Object.keys(there.values).length === 1 && (await chosen(G)).people, 'Settings in a format this version does not know are left alone')
+
 ok(errors.length === 0, `No page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`)
 await b.close()
 console.log(failures ? `${failures} checks failed` : 'All checks passed')

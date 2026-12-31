@@ -11,6 +11,9 @@ export interface HaArea {
   area_id: string
   name: string
   icon?: string | null
+  /** Sensors set for the area in Home Assistant (Settings > Areas) */
+  temperature_entity_id?: string | null
+  humidity_entity_id?: string | null
 }
 
 export interface HaRegistry {

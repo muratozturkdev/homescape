@@ -66,6 +66,27 @@ To build the zip yourself: `npm install && npm run build:hacs` (the file is `dis
 Files under `/config/www` are served without authentication: anyone who can reach your Home Assistant can download the
 app's code, but not your data. Your entities, areas and plan are only loaded over the authenticated connection.
 
+## Room sensors
+
+A room gets its temperature and humidity from the sensors in its Home Assistant area and the ones bound to its items:
+
+1. If a temperature or humidity sensor is set for the area in Home Assistant (**Settings > Areas, labels & zones**, edit
+   the area), the room uses that one.
+2. Otherwise it shows the average of all of them. Hidden and diagnostic entities, like the inside of a smart plug, and
+   sensors bound to an item with a climate of its own, like a fridge, are left out.
+
+To choose yourself, select the room in **Edit** and switch the sensors on or off under **Sensors**. Motion and presence
+sensors are listed there too: one that is off no longer brings people into the room in the 3D view. **Back to automatic**
+undoes your choice. After changing an area in Home Assistant, reload Homescape.
+
+## People who are away
+
+While someone is away, the home card on the right and the **People** card of the Dashboard show the zone they are in
+(**Work**, or **Away** outside every zone) and the distance to your home in a straight line. This needs a person in Home
+Assistant whose phone reports its location, for example with the Home Assistant app. There is no map, because Homescape
+loads nothing from the internet. To leave someone out, choose **Customize** on the Dashboard and use the eye button next
+to their name.
+
 ## Browsers
 
 Homescape needs a recent browser: Chrome or Edge 111, Safari 16.4 or Firefox 128 or newer, with WebGL 2 for the 3D view.
@@ -105,11 +126,15 @@ Homescape has no server and no account, and nothing leaves your network. To star
 | Previous versions of the plan | The same place, key `homescape-plan-backups` (up to 3) | Your Home Assistant user |
 | A working copy and up to 5 replaced versions | This browser's local storage | This browser |
 | Floor plan pictures and their drafts | This browser's database (IndexedDB `homescape-floor-plans`) | Everyone who uses Homescape in this browser |
-| Settings of this device (sound, panel, language, connection) | This browser's local storage | This browser |
+| Your settings (roof, people, room names, street life, sound, units...) | This browser's local storage, and your latest choices in the same place as the plan, key `homescape-settings` | Your Home Assistant user |
+| Settings of this device (lite mode, panel, language, connection) | This browser's local storage | This browser |
 
 - **No internet needed.** Homescape makes no requests outside your Home Assistant: no cloud, no account, no tracking.
   Once installed it keeps working on your home network when the internet is down. (Installing or updating the app
   downloads it from GitHub, so that step needs a connection.)
+- **Settings follow you to new browsers.** A new computer, or a browser whose data was cleared, starts with your latest
+  choices from Home Assistant. A browser where you changed a setting yourself keeps its own choice, so a muted tablet stays
+  muted.
 - **The app stores nothing.** Updating, stopping or uninstalling the Homescape app, or deleting the files in `/config/www`,
   does not touch your plan.
 - **Backups:** Home Assistant backups include your plan, because they include `/config/.storage`. They do not include floor
@@ -122,7 +147,7 @@ Homescape has no server and no account, and nothing leaves your network. To star
 
 ### What Homescape does to Home Assistant
 
-It reads states, areas, devices and entities, reads and writes the two storage keys above (plus
+It reads states, areas, devices and entities, reads and writes the three storage keys above (plus
 `homescape-plan-unreadable` if you choose to replace a plan it cannot read), and calls a service only when you press a
 control. It does not change your configuration, entities, dashboards or automations.
 

@@ -127,7 +127,7 @@ function sourceFromConnection(conn: Connection, label: string, owned: boolean): 
       const deviceArea = new Map(devices.map((d) => [d.id, d.area_id]))
       const deviceModel = new Map(devices.filter((d) => d.model).map((d) => [d.id, [d.manufacturer, d.model].filter(Boolean).join(' ')]))
       return {
-        areas: areas.map(({ area_id, name, icon }) => ({ area_id, name, icon })),
+        areas: areas.map(({ area_id, name, icon, temperature_entity_id, humidity_entity_id }) => ({ area_id, name, icon, temperature_entity_id, humidity_entity_id })),
         entityArea: Object.fromEntries(ents.map((e) => [e.entity_id, e.area_id ?? (e.device_id ? deviceArea.get(e.device_id) ?? null : null)])),
         skip: ents.filter((e) => e.hidden_by || e.disabled_by || e.entity_category).map((e) => e.entity_id),
         hidden: ents.filter((e) => e.hidden_by).map((e) => e.entity_id),

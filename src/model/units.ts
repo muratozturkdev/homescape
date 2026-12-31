@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { formatNumber } from '@/i18n'
+import { onPrefDefaults, readPref, writePref } from './prefs'
 
 /*
  * Units of length. Everything is stored and computed in metres; only what people read and type is converted, so plans,
@@ -31,13 +32,8 @@ export function regionUnits(tags: readonly string[]): Units {
 }
 
 function readChoice(): UnitChoice {
-  try {
-    const saved = localStorage.getItem(KEY)
-    if (saved && CHOICES.includes(saved)) return saved as UnitChoice
-  } catch {
-    /* storage unavailable */
-  }
-  return 'auto'
+  const saved = readPref(KEY)
+  return saved && CHOICES.includes(saved) ? (saved as UnitChoice) : 'auto'
 }
 
 interface UnitsState {
@@ -53,15 +49,12 @@ export const useUnitSettings = create<UnitsState>((set) => ({
   choice: readChoice(),
   home: null,
   setChoice: (choice) => {
-    try {
-      localStorage.setItem(KEY, choice)
-    } catch {
-      /* storage unavailable: the choice lasts until the reload */
-    }
+    writePref(KEY, choice)
     set({ choice })
   },
   setHome: (home) => set({ home }),
 }))
+onPrefDefaults(() => useUnitSettings.setState({ choice: readChoice() }))
 
 /** Units of a Home Assistant length setting */
 export const unitsOfHome = (length: unknown): Units | null => (length === 'mi' ? 'imperial' : length === 'km' ? 'metric' : null)
@@ -104,6 +97,14 @@ export function formatCardSize(w: number, d: number, units: Units): string {
 
 /** Small sizes such as wall thickness: whole centimetres or tenths of an inch */
 export const formatThickness = (m: number, units: Units) => (units === 'metric' ? `${formatNumber(m * 100, 0)} cm` : `${formatNumber(m / INCH, 1, 1)}"`)
+
+const MILE = 1609.344
+/** Distance on a map: "850 m", "3.2 km", "48 km", or feet and miles */
+export function formatDistance(m: number, units: Units): string {
+  const far = (v: number, unit: string) => `${formatNumber(v, v < 9.95 ? 1 : 0)} ${unit}`
+  if (units === 'metric') return m < 995 ? `${formatNumber(Math.round(m / 10) * 10, 0)} m` : far(m / 1000, 'km')
+  return m < MILE / 10 ? `${formatNumber(Math.round(m / FOOT / 10) * 10, 0)} ft` : far(m / MILE, 'mi')
+}
 
 export const formatArea = (m2: number, units: Units, digits = 2) =>
   units === 'metric' ? `${formatNumber(m2, digits, digits)} m²` : `${formatNumber(m2 / (FOOT * FOOT), 0)} ft²`

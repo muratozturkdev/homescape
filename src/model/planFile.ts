@@ -84,6 +84,7 @@ function room(r: unknown) {
     has(FLOORS, o.floor) &&
     (o.type === undefined || has(ROOM_TYPES, o.type)) &&
     (o.areaId == null || typeof o.areaId === 'string') &&
+    (o.sensors === undefined || (isObj(o.sensors) && Object.values(o.sensors).every(texts))) &&
     (o.parts === undefined || (Array.isArray(o.parts) && o.parts.every(rect))) &&
     texts(o.open) &&
     texts(o.half)

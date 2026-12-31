@@ -1,11 +1,12 @@
 import { useMemo } from 'react'
-import { deviceClass, domainOf, isActive, num } from '@/ha/derive'
+import { deviceClass, domainOf, isActive } from '@/ha/derive'
 import { useHa } from '@/ha/store'
 import type { HassEntity } from '@/ha/types'
 import { bindingsOf, itemLightIds } from '@/model/bindings'
 import { isLightKind, isWallOpening } from '@/model/catalog'
 import { isOutdoor, ownsItem } from '@/model/geometry'
 import { activeLevel, useLayout } from '@/model/layoutStore'
+import { roomReading } from '@/model/roomSensors'
 import { formatNumber } from '@/i18n'
 
 /* Derived home data the UI needs: room statistics, counters */
@@ -29,32 +30,13 @@ export function useRoomStats(): Record<string, RoomStats> {
   return useMemo(() => {
     const out: Record<string, RoomStats> = {}
     if (!level) return out
-    const byArea = new Map<string, HassEntity[]>()
-    if (registry) {
-      for (const [id, area] of Object.entries(registry.entityArea)) {
-        if (!area || !entities[id]) continue
-        if (!byArea.has(area)) byArea.set(area, [])
-        byArea.get(area)!.push(entities[id])
-      }
-    }
     for (const r of level.rooms) {
-      const areaEnts = (r.areaId && byArea.get(r.areaId)) || []
       const items = level.items.filter((it) => ownsItem(r, it, level.rooms))
-      // All entities bound to the items in the room (main + extras) and the entities in the room's HA area
-      const itemEnts = items.flatMap(bindingsOf).map((id) => entities[id]).filter((e): e is HassEntity => Boolean(e))
-      const pool = [...new Set([...areaEnts, ...itemEnts])]
-      const reading = (dc: string) =>
-        pool
-          .filter((e) => e.attributes.device_class === dc && e.entity_id.startsWith('sensor.'))
-          .map((e) => num(e.state))
-          .filter((n): n is number => n != null)
-      const temps = reading('temperature')
-      const hums = reading('humidity')
       // Lamps and lights bound to items (headboard, counter LED, TV backlight...)
       const lightEntities = [...new Set(items.flatMap(itemLightIds))].map((id) => entities[id]).filter((e): e is HassEntity => Boolean(e))
       out[r.id] = {
-        temp: avg(temps),
-        humidity: avg(hums),
+        temp: roomReading(level, r, entities, registry, 'temperature'),
+        humidity: roomReading(level, r, entities, registry, 'humidity'),
         lights: lightEntities.length,
         lightsOn: lightEntities.filter(isActive).length,
         lightEntities,

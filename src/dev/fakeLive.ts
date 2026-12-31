@@ -1,5 +1,5 @@
 import { useHa } from '@/ha/store'
-import type { Entities, HaArea, HaSource } from '@/ha/types'
+import type { Entities, HaArea, HassEntity, HaSource } from '@/ha/types'
 
 /*
  * Test hook (window.__homescape.fakeLive): a source that imitates a live HA connection. It connects to no real home; it
@@ -29,10 +29,10 @@ export const fakeUserData = {
   },
 }
 
-/** hidden: entities the user hid in Home Assistant */
-export async function fakeLive(areas: HaArea[] = [], hidden: string[] = []) {
+/** hidden: entities the user hid in Home Assistant; home: more entities, their areas and the hidden or diagnostic ones */
+export async function fakeLive(areas: HaArea[] = [], hidden: string[] = [], home: { entities?: HassEntity[]; entityArea?: Record<string, string>; skip?: string[] } = {}) {
   fakeCalls.length = 0
-  const entities: Entities = { 'light.real_lamp': { entity_id: 'light.real_lamp', state: 'off', attributes: { friendly_name: 'Real lamp' } } }
+  const entities: Entities = { ...Object.fromEntries((home.entities ?? []).map((e) => [e.entity_id, e])), 'light.real_lamp': { entity_id: 'light.real_lamp', state: 'off', attributes: { friendly_name: 'Real lamp' } } }
   const source: HaSource = {
     kind: 'live',
     label: 'Test',
@@ -44,7 +44,7 @@ export async function fakeLive(areas: HaArea[] = [], hidden: string[] = []) {
       fakeCalls.push({ domain, service, data })
     },
     async registry() {
-      return { areas, entityArea: {}, skip: [], hidden }
+      return { areas, entityArea: home.entityArea ?? {}, skip: home.skip ?? [], hidden }
     },
     async lengthUnit() {
       return 'km'

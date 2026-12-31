@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { t } from '@/i18n'
+import { onPrefDefaults, readPref, writePref } from '@/model/prefs'
 import { chain, Kit, makeNoise, type Noise, rand } from './dsp'
 import { hasSample, loadSample, PRELOAD, readySample, SCATTER, shotSample, voiceSample } from './samples'
 import { SHOTS, type ShotName } from './shots'
@@ -51,7 +52,7 @@ const clamp01 = (v: unknown, d: number) => (typeof v === 'number' && Number.isFi
 
 function readPrefs(): Prefs {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = readPref(KEY)
     if (raw) {
       const p = JSON.parse(raw) as { on?: boolean; volume?: number; buses?: Record<string, boolean>; levels?: Record<string, number> }
       const buses = all(true)
@@ -61,7 +62,7 @@ function readPrefs(): Prefs {
       return { on: p.on ?? DEFAULT.on, volume: clamp01(p.volume, DEFAULT.volume), buses, levels }
     }
   } catch {
-    /* storage unavailable */
+    /* damaged value */
   }
   return DEFAULT
 }
@@ -77,11 +78,7 @@ interface SoundState extends Prefs {
 
 const save = () => {
   const { on, volume, buses, levels } = useSound.getState()
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ on, volume, buses, levels }))
-  } catch {
-    /* storage unavailable */
-  }
+  writePref(KEY, JSON.stringify({ on, volume, buses, levels }))
 }
 
 export const useSound = create<SoundState>((set, get) => ({
@@ -109,6 +106,11 @@ export const useSound = create<SoundState>((set, get) => ({
     applyPrefs()
   },
 }))
+
+onPrefDefaults(() => {
+  useSound.setState(readPrefs())
+  applyPrefs()
+})
 
 /** Default type of a continuous sound */
 export function voiceBus(voice: VoiceName): Bus {

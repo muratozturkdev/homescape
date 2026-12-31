@@ -22,12 +22,14 @@ import type { FloorMaterial, Item, ItemKind, Room, RoomType } from '@/model/type
 import { currentLang, floorNumber, lower, msg, t, tc, tn } from '@/i18n'
 import { clampFloor, DEFAULT_BUILDING_FLOOR, MAX_BUILDING_FLOOR } from '@/model/apartment'
 import { useView } from '@/scene/camera'
+import { AwayPeople } from './AwayPeople'
 import { BindingEditor, BindingSummary, itemName, itemStateLabel } from './Bindings'
 import { EntityControls } from './Controls'
 import { mergeSelected } from './mergeRooms'
 import { halfWall, removeRoom, removeRoomPart, removeWalls, restoreWalls, roomContentsCount, wallContentsCount } from './removal'
 import { roomWalls, type RoomWall } from '@/model/walls'
 import { sashSensorIds, swapSashes } from '@/model/sashes'
+import { RoomSensors } from './RoomSensors'
 import { rotateRoom } from './rotateRoom'
 import { regenerateFromHa } from './regenerate'
 import { KIND_ICON } from './kindIcons'
@@ -1733,7 +1735,7 @@ function RoomEdit({ room }: { room: Room }) {
         </div>
         <label className="grid gap-1.5">
           <span className="text-[12px] font-semibold text-ink-2">{t('Home Assistant area')}</span>
-          <select id={`area-${room.id}`} value={room.areaId ?? ''} onChange={(e) => updateRoom(room.id, { areaId: e.target.value || null })} className="rounded-xl border border-line bg-surface px-3 py-2 text-[13px]">
+          <select id={`area-${room.id}`} value={room.areaId ?? ''} onChange={(e) => updateRoom(room.id, { areaId: e.target.value || null, sensors: undefined })} className="rounded-xl border border-line bg-surface px-3 py-2 text-[13px]">
             <option value="">{t('Not linked')}</option>
             {areas.map((a) => (
               <option key={a.area_id} value={a.area_id}>
@@ -1743,6 +1745,7 @@ function RoomEdit({ room }: { room: Room }) {
           </select>
           <span className="text-[11px] text-ink-3">{t("The room's temperature and humidity come from the sensors in this area.")}</span>
         </label>
+        <RoomSensors room={room} />
         <div className="grid grid-cols-2 gap-2">
           {(
             [
@@ -1887,6 +1890,7 @@ function Overview({ stats }: { stats: Record<string, RoomStats> }) {
             </button>
           </div>
         )}
+        <AwayPeople />
         {(level?.rooms ?? [])
           .filter((r) => !isStreetSurface(r))
           .map((r) => {

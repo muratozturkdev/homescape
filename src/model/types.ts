@@ -35,6 +35,10 @@ export interface Room extends Rect {
   floor: FloorMaterial
   /** Linked Home Assistant area (area_id); room temperature and humidity are computed from it */
   areaId?: string | null
+  /**
+   * Sensors picked by hand, per kind (entity ids; an empty list: none). A missing kind is automatic: model/roomSensors.ts
+   */
+  sensors?: { temperature?: string[]; humidity?: string[]; presence?: string[] }
   /** Extra rectangular parts (for L, T, U shapes) */
   parts?: Rect[]
   /** Room type; 'room' when not given (indoor with walls) */

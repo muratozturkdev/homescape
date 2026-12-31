@@ -39,7 +39,13 @@ interface Window {
     /** Doors opened by walkers (scene/doorTraffic.ts): door position keys "x,z" */
     doorTraffic: () => Promise<string[]>
     /** Source that imitates a live Home Assistant connection (dev/fakeLive.ts); received service calls in fakeLiveCalls(); demo() goes back */
-    fakeLive: (areas?: { area_id: string; name: string }[], hidden?: string[]) => Promise<boolean>
+    fakeLive: (
+      areas?: import('@/ha/types').HaArea[],
+      hidden?: string[],
+      home?: { entities?: import('@/ha/types').HassEntity[]; entityArea?: Record<string, string>; skip?: string[] },
+    ) => Promise<boolean>
+    /** Reads any key of the fake Home Assistant's user data; with a value, writes it first */
+    fakeData: (key: string, value?: unknown) => Promise<unknown>
     /** Home plan sync (ha/planSync.ts): status, this device's record, last seen Home Assistant version */
     sync: () => Promise<{ status: string; at: string | null; conflict: unknown; meta: { device: string; base: string | null; sig: string | null; editedAt: string | null }; remote: { updatedAt: string; device: string; homes: number } | null }>
     /** The plan in the fake live source's Home Assistant storage (a given value is stored as if another device wrote it) */
