@@ -21,4 +21,5 @@ FROM ghcr.io/home-assistant/base:3.24
 RUN apk add --no-cache nginx && mkdir -p /run/nginx
 COPY nginx.conf /etc/nginx/http.d/default.conf
 COPY --from=web /out/ /var/www/homescape/
-CMD ["nginx", "-g", "daemon off;"]
+# Errors go to the app log as well: the package's own setting writes them only to a file inside the container
+CMD ["nginx", "-g", "daemon off; error_log stderr warn;"]

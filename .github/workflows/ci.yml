@@ -19,3 +19,15 @@ jobs:
       - run: npm run lint
       - run: npm run i18n:check
       - run: npm run build
+
+  # The Home Assistant app, built the way Home Assistant builds it on the user's machine (the release named in
+  # homescape/Dockerfile) and started on both kinds of processor it is offered for (scripts/check-app.sh)
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/check-app.sh
