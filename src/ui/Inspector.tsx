@@ -17,6 +17,7 @@ import { checkItem, isWallMounted, MOUNTABLE, mountRange, overlapsRoom, SURFACE_
 import { stairsWallRuns } from '@/model/stairs'
 import { containerOf, interiorOf, moveWithContents, placeInside, toLocal } from '@/model/containers'
 import { counterSink, islandParts } from '@/model/counter'
+import { arrangeRooms } from '@/model/dashboardLayout'
 import { mountCenter, mountY, setMountY, setWallMount } from './mount'
 import type { FloorMaterial, Item, ItemKind, Room, RoomType } from '@/model/types'
 import { currentLang, floorNumber, lower, msg, t, tc, tn } from '@/i18n'
@@ -1859,6 +1860,9 @@ function Overview({ stats }: { stats: Record<string, RoomStats> }) {
     }
   }
   const home = useLayout((s) => homesOf(s).find((h) => h.id === activeHomeId(s))?.name ?? t('My home'))
+  // In the order of the room cards on the Dashboard, so rooms are arranged in one place
+  const order = useLayout((s) => s.layout?.dashboard?.order)
+  const rooms = arrangeRooms((level?.rooms ?? []).filter((r) => !isStreetSurface(r)), order)
 
   return (
     <div className={panel}>
@@ -1893,14 +1897,13 @@ function Overview({ stats }: { stats: Record<string, RoomStats> }) {
           </div>
         )}
         <AwayPeople />
-        {(level?.rooms ?? [])
-          .filter((r) => !isStreetSurface(r))
-          .map((r) => {
+        {rooms.map((r) => {
           const s = stats[r.id]
           return (
             <button
               key={r.id}
               type="button"
+              data-live-room={r.name}
               onClick={() => {
                 select({ type: 'room', id: r.id })
                 request({ kind: 'room', id: r.id })

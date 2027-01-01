@@ -50,6 +50,7 @@ import { AlarmControl, alarmTone } from './AlarmControl'
 import { itemName } from './Bindings'
 import { CameraSnapshot } from './Controls'
 import { KIND_ICON } from './kindIcons'
+import { PersonPicture } from './PersonPicture'
 import { fmt } from './useHome'
 
 /*
@@ -276,12 +277,15 @@ function DeviceRow({ e, item, Icon, onOpen, tools }: { e: HassEntity; item?: Ite
   const b = ((num(e.attributes.brightness) ?? 255) / 255) * 100
   // The item's main entity shows the item's name, extras (like the light behind a TV) their own name
   const name = item && item.entityId === e.entity_id ? itemName(item, e) : friendlyName(e)
+  const icon = (
+    <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${on && !isReading(e) ? 'bg-sun-50 text-sun' : 'bg-surface-2 text-ink-3'}`}>
+      <Icon size={16} />
+    </span>
+  )
   return (
     <div className={`grid grid-cols-1 gap-1.5 rounded-xl px-1.5 py-1.5 hover:bg-surface-2/60 ${tools?.hidden ? 'opacity-50' : ''}`} data-dash-row={e.entity_id} data-dash-row-hidden={tools?.hidden ? '1' : undefined}>
       <div className="flex min-h-9 items-center gap-2.5">
-        <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${on && !isReading(e) ? 'bg-sun-50 text-sun' : 'bg-surface-2 text-ink-3'}`}>
-          <Icon size={16} />
-        </span>
+        {domainOf(e.entity_id) === 'person' ? <PersonPicture e={e} fallback={icon} /> : icon}
         <button type="button" onClick={onOpen} disabled={!onOpen || editing} className="min-w-0 flex-1 text-left disabled:cursor-default">
           <p className="truncate text-[13px] font-medium text-ink">{name}</p>
           <p className="truncate text-[11.5px] text-ink-3">{stateLabel(e)}</p>

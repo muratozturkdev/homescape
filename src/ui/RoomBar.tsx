@@ -1,4 +1,5 @@
 import { House } from 'lucide-react'
+import { arrangeRooms } from '@/model/dashboardLayout'
 import { isStreetSurface } from '@/model/geometry'
 import { activeLevel, useLayout } from '@/model/layoutStore'
 import { useView } from '@/scene/camera'
@@ -12,8 +13,9 @@ export default function RoomBar({ stats }: { stats: Record<string, RoomStats> })
   const selection = useLayout((s) => s.selection)
   const select = useLayout((s) => s.select)
   const request = useView((s) => s.request)
+  const order = useLayout((s) => s.layout?.dashboard?.order)
   // Street surfaces (road, sidewalk, crosswalk, parking) are not rooms of the home: not in the bar
-  const rooms = (level?.rooms ?? []).filter((r) => !isStreetSurface(r))
+  const rooms = arrangeRooms((level?.rooms ?? []).filter((r) => !isStreetSurface(r)), order)
   // The room list is a horizontal row: a plain mouse wheel scrolls it sideways (ui/useWheelScrollX.ts)
   const row = useWheelScrollX<HTMLDivElement>()
 

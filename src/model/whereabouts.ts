@@ -14,6 +14,21 @@ export function knownPersons(entities: Entities, hidden: string[] = [], leftOut:
   )
 }
 
+/**
+ * Address of a person's picture; `home` is the address of Home Assistant. Only pictures Home Assistant serves itself: one
+ * from another address would be loaded from the internet.
+ */
+export function personPicture(person: HassEntity, home: string): string | null {
+  const picture = person.attributes.entity_picture
+  if (typeof picture !== 'string' || !picture) return null
+  try {
+    const url = new URL(picture, home)
+    return url.origin === new URL(home).origin ? url.href : null
+  } catch {
+    return null
+  }
+}
+
 const EARTH_M = 6_371_000
 const rad = (deg: number) => (deg * Math.PI) / 180
 

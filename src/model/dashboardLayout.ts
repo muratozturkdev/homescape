@@ -18,6 +18,12 @@ export function arrange(keys: string[], order: string[] | undefined): string[] {
     .map((x) => x.k)
 }
 
+/** Rooms in the order of their Dashboard cards, for other lists of them; rooms that were never arranged follow as given */
+export function arrangeRooms<T extends { id: string }>(rooms: T[], order: string[] | undefined): T[] {
+  const at = new Map(rooms.map((r) => [roomKey(r.id), r]))
+  return arrange([...at.keys()], order).map((k) => at.get(k)!)
+}
+
 /** The global order with one section's keys replaced by their new order (sections are arranged separately) */
 const merge = (order: string[] | undefined, section: string[], next: string[]) => [...(order ?? []).filter((k) => !section.includes(k)), ...next]
 

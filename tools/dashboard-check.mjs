@@ -333,7 +333,7 @@ await p.screenshot({ path: 'shots/dashboard-customize.png' })
   await q.goto(BASE)
   await q.waitForSelector('body[data-ready="1"]')
   const put = (id, state, attributes) => q.evaluate((e) => window.__homescape.setEntity(e), { entity_id: id, state, attributes })
-  const list = () => q.$$eval('[data-away]', (els) => els.map((e) => [...e.querySelectorAll('span')].map((s) => s.textContent).join(' / ')))
+  const list = () => q.$$eval('[data-away]', (els) => els.map((e) => [...e.querySelectorAll('span')].map((s) => s.textContent).filter(Boolean).join(' / ')))
   const none = await q.$('#away-people')
   // Greenwich; one degree of latitude is 111.2 km
   await put('zone.home', '0', { friendly_name: 'Home', latitude: 51.4779, longitude: 0 })
@@ -364,7 +364,79 @@ await p.screenshot({ path: 'shots/dashboard-customize.png' })
   await q.click('button[role="tab"][aria-label="View"]')
   await q.waitForTimeout(500)
   ok((await list()).length === 2 && !(await q.$('[data-away="person.cleo"]')), 'Someone left out of the Dashboard is not on the home card either')
+
+  // Pictures: only from Home Assistant itself, the icon otherwise
+  const outside = []
+  q.on('request', (r) => new URL(r.url()).origin !== new URL(BASE).origin && /^https?:/.test(r.url()) && outside.push(r.url()))
+  const before = await q.$$eval('[data-away] svg', (els) => els.length)
+  await put('person.ben', 'Work', { friendly_name: 'Ben', latitude: 51.5067, longitude: 0, entity_picture: '/icon-192.png' })
+  await put('person.dan', 'not_home', { friendly_name: 'Dan', entity_picture: '/missing.png' })
+  await put('person.fay', 'not_home', { friendly_name: 'Fay', entity_picture: 'https://pictures.example/fay.png' })
+  await q.waitForTimeout(900)
+  const faces = await q.$$eval('[data-away]', (els) =>
+    els.map((e) => {
+      const img = e.querySelector('img')
+      return `${e.getAttribute('data-away')} ${img ? (img.naturalWidth > 0 ? 'picture' : 'broken') : e.querySelector('svg') ? 'icon' : 'nothing'}`
+    }),
+  )
+  ok(before === 2 && faces.join(', ') === 'person.ben picture, person.dan icon, person.fay icon', `A person's picture from Home Assistant is shown, the icon without one that loads (${faces.join(', ')})`)
+  ok(!outside.length, `A picture from another address is not loaded${outside.length ? `: ${outside.join(', ')}` : ''}`)
+  const sizes = await q.$$eval('[data-away]', (els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().height)))])
+  ok(sizes.length === 1, `Rows with and without a picture are equally high (${sizes.join(', ')} px)`)
+  await q.screenshot({ path: 'shots/away-pictures.png' })
+  await q.click('button[role="tab"][aria-label="Dashboard"]')
+  await q.waitForSelector('[data-dash-row="person.ben"] img[data-person-picture]')
+  ok(!(await q.$('[data-dash-row="person.fay"] img')) && !(await q.$('[data-dash-row="person.ada"] img')), 'The Dashboard shows the picture next to the person too, and the icon for the others')
+  await q.locator('[data-dash-row="person.ben"]').scrollIntoViewIfNeeded()
+  await q.waitForTimeout(800)
+  await q.screenshot({ path: 'shots/away-pictures-dashboard.png' })
   ok(!pageErrors.length, `No page errors with people away${pageErrors.length ? `: ${pageErrors.join(' | ')}` : ''}`)
+  await c.close()
+}
+
+// --- The order of the rooms (GitHub issue #33): the home card and the room bar follow the room cards of the Dashboard ---
+{
+  const c = await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-US' })
+  const q = await c.newPage()
+  const pageErrors = []
+  q.on('pageerror', (e) => pageErrors.push(e.message))
+  await q.goto(BASE)
+  await q.waitForSelector('[data-live-room]')
+  const live = () => q.$$eval('[data-live-room]', (els) => els.map((e) => e.getAttribute('data-live-room')))
+  const bar = () => q.$$eval('[data-wheel-row="rooms"] button span.font-semibold', (els) => els.map((e) => e.textContent))
+  const drawn = await q.evaluate(() => window.__homescape.getState().layout.layout.levels[0].rooms.map((r) => r.name))
+  const first = await live()
+  ok(first.length >= 4 && first.join() === (await bar()).join() && first.join() === drawn.filter((n) => first.includes(n)).join(), `Until the Dashboard is arranged, rooms are listed as they were drawn (${first.join(', ')})`)
+  await q.click('button[role="tab"][aria-label="Dashboard"]')
+  await q.waitForSelector('#dash-customize')
+  await q.click('#dash-customize')
+  const cards = () =>
+    q.$$eval('#dashboard [data-dash-room]', (els) =>
+      els
+        .map((e) => ({ name: e.getAttribute('data-dash-room'), pos: Number(e.closest('[data-dash-pos]').getAttribute('data-dash-pos')) }))
+        .sort((x, y) => x.pos - y.pos)
+        .map((x) => x.name),
+    )
+  const card = (room) => q.locator(`[data-dash-card]:has([data-dash-room="${room}"])`)
+  const moved = (await cards())[0]
+  await card(moved).locator('button[aria-label="Move later"]').first().click()
+  await card(moved).locator('button[aria-label="Move later"]').first().click()
+  await q.waitForTimeout(200)
+  const arranged = await cards()
+  await card(arranged[0]).locator('[data-dash-hide]').first().click()
+  await q.click('#dash-customize')
+  await q.click('button[role="tab"][aria-label="View"]')
+  await q.waitForSelector('[data-live-room]')
+  const after = await live()
+  const same = after.filter((n) => arranged.includes(n)).join() === arranged.join()
+  ok(arranged[2] === moved && same && after.length === first.length, `The home card lists the rooms like the Dashboard, and a room hidden there stays in the list (${after.join(', ')})`)
+  ok((await bar()).join() === after.join(), 'The room bar has the same order')
+  await q.waitForTimeout(800)
+  await q.screenshot({ path: 'shots/room-order.png' })
+  await q.reload()
+  await q.waitForSelector('[data-live-room]')
+  ok((await live()).join() === after.join(), 'The order is still there after a reload')
+  ok(!pageErrors.length, `No page errors while arranging rooms${pageErrors.length ? `: ${pageErrors.join(' | ')}` : ''}`)
   await c.close()
 }
 

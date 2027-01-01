@@ -85,13 +85,18 @@ Selecting a room in **View** lists its devices. Each device is there once, also 
 light drawn as four spots. To take a device off the list, open the Dashboard, choose **Customize** and use the eye button
 in its row on the room's card: it is then hidden in both places, and its items stay in the 3D view.
 
+The rooms on the home card and in the bar at the bottom follow the order of the room cards on the Dashboard. To change it,
+choose **Customize** there and drag a card by its handle or use its arrows. Until you do, they are in the order in which
+they were drawn.
+
 ## People who are away
 
 While someone is away, the home card on the right and the **People** card of the Dashboard show the zone they are in
 (**Work**, or **Away** outside every zone) and the distance to your home in a straight line. This needs a person in Home
 Assistant whose phone reports its location, for example with the Home Assistant app. There is no map, because Homescape
-loads nothing from the internet. To leave someone out, choose **Customize** on the Dashboard and use the eye button next
-to their name.
+loads nothing from the internet. For the same reason the picture of a person is shown only when Home Assistant serves it,
+like one you uploaded under **Settings > People**. To leave someone out, choose **Customize** on the Dashboard and use the
+eye button next to their name.
 
 ## Browsers
 
