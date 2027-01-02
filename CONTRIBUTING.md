@@ -149,6 +149,6 @@ user's action matters.
 - Tag `vX.Y.Z` (annotated) on that commit and push the tag before `main` (the app must never point to a missing tag),
   then publish a GitHub release with the notes and
   `homescape-X.Y.Z-www.zip`: the contents of `dist/` built from the tag, for installs without apps.
-  The Release workflow then attaches `homescape.zip`, the HACS download (`npm run build:hacs`); it fails when the tag
+  The Release workflow then attaches `homescape.zip`, the download of the Marketplace and HACS (`npm run build:hacs`); it fails when the tag
   and the version in `package.json` differ.
 - Never move a published tag or replace a published asset; fix forward with a new version.

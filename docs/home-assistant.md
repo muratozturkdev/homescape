@@ -3,10 +3,10 @@
 Homescape can open from Home Assistant's sidebar. Inside Home Assistant it reuses the frontend's own login: there is no
 second sign-in and Homescape never stores a token. Pick one of the three ways below.
 
-| | App (ingress) | HACS integration | Files in `/config/www` + Webpage dashboard |
+| | App (ingress) | Marketplace or HACS | Files in `/config/www` + Webpage dashboard |
 | --- | --- | --- | --- |
-| Works on | Home Assistant OS, Supervised | Every installation with [HACS](https://hacs.xyz) (also Container and Core) | Every installation (also Container and Core) |
-| Updates | From the Apps page | From HACS | Copy the new build over the old one |
+| Works on | Home Assistant OS, Supervised | Every installation (also Container and Core): the Marketplace from Home Assistant 2026.11, [HACS](https://hacs.xyz) before | Every installation (also Container and Core) |
+| Updates | From the Apps page | Under **Settings > Updates** | Copy the new build over the old one |
 | Sidebar entry | Automatic ("Homescape"), for every user | Automatic ("Homescape"), for every user | You add a Webpage dashboard |
 
 Apps were called add-ons before Home Assistant 2026.2.
@@ -34,24 +34,30 @@ Copy the `homescape/` folder to `/addons/homescape/` on the Home Assistant machi
 on the Install app page; the app appears under **Local apps**. With `homescape/www/` present the app uses those files and
 does not build anything.
 
-## Option 2: HACS integration
+## Option 2: Marketplace or HACS
 
-For installations without apps (Container, Core) that have [HACS](https://hacs.xyz):
+For installations without apps (Container, Core). Home Assistant 2026.11 and newer have the **Marketplace** built in:
 
-1. In HACS open the top-right menu, choose **Custom repositories**, add the address of this repository with the type
-   **Integration** and close the dialog.
-2. Search HACS for **Homescape**, open it and select **Download**.
-3. Restart Home Assistant.
-4. Go to **Settings > Devices & services > Add integration**, search for **Homescape** and confirm. **Homescape**
-   appears in the sidebar.
+[![Open your Home Assistant instance and show Homescape in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=muratozturkdev&repository=homescape&category=integration)
 
-HACS downloads `homescape.zip` from the latest release: the integration (`custom_components/homescape/`) with the built
+1. Use the button, or go to **Settings > Marketplace**, select **Add from link** in the upper-right corner and enter
+   `muratozturkdev/homescape`. Home Assistant asks you to connect a GitHub account for repositories added this way.
+2. Open **Homescape** in the list and select **Install**.
+3. Add the integration when Home Assistant offers it, or later under **Settings > Devices & services > Add integration**.
+   If a repair asks for a restart, restart first. **Homescape** appears in the sidebar.
+
+On older versions with [HACS](https://hacs.xyz): open the top-right menu, choose **Custom repositories**, add the address of
+this repository with the type **Integration**, search for **Homescape** and select **Download**. Restart Home Assistant, then
+add the integration as in step 3. If you update Home Assistant to 2026.11 or newer later, Homescape moves to the Marketplace
+by itself.
+
+Both download `homescape.zip` from the latest release: the integration (`custom_components/homescape/`) with the built
 web app in its `www/` folder. The integration serves the app at `/homescape_files/` and adds the sidebar panel; removing
 the integration removes the panel. Like files in `/config/www`, the app's files are served without authentication, but
 your data is only loaded over the authenticated connection.
 
 To build the zip yourself: `npm install && npm run build:hacs` (the file is `dist-hacs/homescape.zip`). Unzip it into
-`/config/custom_components/homescape/` and continue with step 3.
+`/config/custom_components/homescape/`, restart Home Assistant and continue with step 3.
 
 ## Option 3: files in /config/www and a Webpage dashboard
 
@@ -97,6 +103,44 @@ Assistant whose phone reports its location, for example with the Home Assistant 
 loads nothing from the internet. For the same reason the picture of a person is shown only when Home Assistant serves it,
 like one you uploaded under **Settings > People**. To leave someone out, choose **Customize** on the Dashboard and use the
 eye button next to their name.
+
+## Energy
+
+The energy view (the lightning button next to the 3D view, or **Show in 3D** on the Dashboard) shows where the power comes
+from and where it goes right now. It uses the first of these that it finds:
+
+1. The **power** sensors in Home Assistant's Energy settings (**Settings > Dashboards > Energy**): grid, solar, battery and
+   individual devices. An energy counter in kWh is not enough, because it does not say what flows at this moment.
+2. The power sensors bound to items in your plan: a solar panel or inverter, a home battery, a power meter, and any device
+   with a power sensor, like a smart plug.
+
+With plugs only, the view adds up what they measure and says so. Values that cannot be known are left out, not guessed.
+
+## Sending a robot vacuum to a room
+
+The card of a room has **Vacuum this room** when a robot vacuum of that floor can clean areas. Two things are needed: the
+room is linked to its Home Assistant area (select the room in **Edit**), and in Home Assistant the vacuum's own map is
+matched to your areas (open the vacuum, then its settings). On the vacuum's card you can pick several rooms at once.
+
+## Warnings
+
+- **Smoke, gas, carbon monoxide, water:** a red strip at the top while a sensor reports it.
+- **Windows open in the rain** and **batteries at 15% or less:** a small note. Phones, tablets, cars and other things you
+  charge anyway are left out.
+
+Close a warning and it stays away until it is over. To keep a device out of warnings for good, hide it on the Dashboard
+(**Customize**, the eye button) or hide the entity in Home Assistant. Homescape only warns on the screen it is open on; use an
+automation for messages to your phone.
+
+## A tablet on the wall
+
+Open the floor and the view you want to come back to, then switch on **Wall tablet mode** (the tablet button in the top bar,
+on phones in the three-dot menu). When nobody touches the screen for the time you chose, Homescape closes what is open and
+returns there, as the 3D home or the Dashboard. At night it dims until the next touch, and that touch does nothing else. An
+alarm or a water leak lights the screen up again. The setting belongs to this device only.
+
+The screen is kept awake only when Home Assistant is opened through a secure address (`https://`), because browsers allow it
+only there. Otherwise set the screen timeout on the tablet.
 
 ## Browsers
 

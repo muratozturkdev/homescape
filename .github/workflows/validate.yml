@@ -1,6 +1,7 @@
 name: Validate integration
 
-# Checks the HACS integration (custom_components/homescape, hacs.json) with Home Assistant's and HACS's own validators
+# Checks the integration (custom_components/homescape, hacs.json) with Home Assistant's validator and the one of the
+# Marketplace (HACS). Nothing may be ignored here: the Marketplace catalog asks for a clean run
 on:
   push:
     branches: [main]
@@ -15,11 +16,10 @@ jobs:
       - uses: home-assistant/actions/hassfest@master
 
   hacs:
+    # It reads the repository itself (topics, issues turned on), which a fork does not have
+    if: github.repository == 'muratozturkdev/homescape'
     runs-on: ubuntu-latest
     steps:
       - uses: hacs/action@main
         with:
           category: integration
-          # Checks for the HACS default list (brand images, topics, issues turned on): not needed as a custom repository,
-          # and forks have issues off by default
-          ignore: brands topics issues

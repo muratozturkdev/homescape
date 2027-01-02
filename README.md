@@ -47,9 +47,16 @@ entities; you shape it further directly in 3D.
 - **Live 3D home**: lights, climate, covers, media players, fans, vacuums, locks, alarms, sensors and more, each with its
   own 3D look and state animation. Day and night follow the sun.
 - **Control everything**: quick actions on hover or tap, a detailed card per device, a dashboard view you can arrange
-  (reorder and hide cards, rooms and devices, pin favorites), and search (⌘K).
+  (reorder and hide cards, rooms and devices, pin favorites), and search (⌘K). Cameras play live, and every card shows the
+  last 24 hours of its device.
+- **See your energy**: solar, battery, grid and the largest devices as flows through the house, with what the home uses
+  right now. It reads the Energy settings of Home Assistant, or the power sensors in your plan.
+- **Told when it matters**: a water leak, smoke or gas fills the top of the screen; windows left open in the rain and low
+  batteries are quiet notes.
+- **Made for a wall tablet**: left alone, it returns to your home view and dims at night.
 - **Build your plan in 3D**: draw rooms and wall segments, add floors (each with its own storey height) and roofs, place
-  more than 150 kinds of furniture, devices and outdoor items, bind them to entities. Leave walls out, make them half
+  more than 150 kinds of furniture, devices and outdoor items, bind them to entities. Pick a floor and a wall color for
+  every room. Leave walls out, make them half
   walls or cut doorless openings into them for open-plan spaces: each room keeps its own name and Home Assistant area.
   Straight or U-shaped stairs (walls along them if you like), L-shaped sofas and counters, tall kitchen cabinets, garage
   doors as wide as two cars. The item search matches types and English names in any language. Several homes, each with
@@ -90,10 +97,15 @@ the top-right menu, choose **Repositories** and add:
 https://github.com/muratozturkdev/homescape
 ```
 
-Install **Homescape**, start it and open it from the sidebar. On installations without apps (Container, Core), install
-it through [HACS](https://hacs.xyz) as a custom repository of the type **Integration**, or copy the built files to
-`/config/www/homescape` and add a Webpage dashboard. All three ways are described in
-[docs/home-assistant.md](docs/home-assistant.md). Homescape needs a recent browser (Chrome 111, Safari 16.4 or
+Install **Homescape**, start it and open it from the sidebar.
+
+On installations without apps (Container, Core), install it from the **Marketplace** of Home Assistant 2026.11 or newer
+(**Settings > Marketplace > Add from link**):
+
+[![Open your Home Assistant instance and show Homescape in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=muratozturkdev&repository=homescape&category=integration)
+
+Older versions use [HACS](https://hacs.xyz) instead, or copy the built files to `/config/www/homescape` and add a Webpage
+dashboard. Every way is described in [docs/home-assistant.md](docs/home-assistant.md). Homescape needs a recent browser (Chrome 111, Safari 16.4 or
 Firefox 128 or newer); in the Home Assistant app on Android that is Android System WebView.
 
 ### Standalone or for development
