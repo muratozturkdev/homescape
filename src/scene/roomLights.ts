@@ -6,6 +6,8 @@ import { BEAM, gardenLightDimensions, gardenLightScale, isSlidingDoor, isWallOpe
 import { apertureOf, doorSides, isOutdoor, rectsOf, roomAt, WALL_H, WALL_T } from '@/model/geometry'
 import type { Item, ItemKind, Level, Rect, Room } from '@/model/types'
 import { openNeighbors } from '@/model/walls'
+import { DESK_H, deskHeight, heatMode, hoodState, lampOf } from '@/model/household'
+import { standingDeskUnder } from '@/model/rules'
 import { isStreetRoom, onStreet } from '@/model/apartment'
 import { STREET_LAMP_AUTO } from './kit/palette'
 import { ceilingLift, roomWallHeight } from '@/model/levels'
@@ -282,6 +284,21 @@ const SPEC: Partial<Record<ItemKind, { at: [number, number, number]; range: numb
   christmasTree: { at: [0, 1.0, 0], range: 3, power: 1.6, type: 0 },
   patioHeater: { at: [0, 2.0, 0], range: 3.5, power: 2.6, type: 0 },
   firePit: { at: [0, 0.4, 0], range: 4, power: 2.8, type: 0 },
+  playTent: { at: [0, 0.7, 0.3], range: 2.4, power: 1.1, type: 0 },
+  displayCabinet: { at: [0, 1.5, 0.3], range: 2.4, power: 1, type: 0 },
+}
+
+/**
+ * Kinds whose light is one of several entities, or comes from something else that runs: where it is, and what it looks like now
+ * (model/household.ts); null while dark.
+ */
+const LAMPS: Partial<Record<ItemKind, { at: [number, number, number]; range: number; power: number; of: (e: HassEntity[]) => { color: string; level: number } | null }>> = {
+  // Down onto the stove
+  rangeHood: { at: [0, 1.5, 0.05], range: 2.6, power: 1.6, of: (e) => hoodState(e).lamp },
+  playhouse: { at: [0, 0.8, 1], range: 3, power: 1.3, of: lampOf },
+  caravan: { at: [1.6, 1.6, 0.4], range: 4.5, power: 2, of: lampOf },
+  pizzaOven: { at: [0, 1, 0.75], range: 3, power: 1.8, of: (e) => (heatMode(e) === 'heat' ? { color: '#ff9a4a', level: 1 } : null) },
+  arcadeMachine: { at: [0, 1.3, 0.5], range: 2.2, power: 0.9, of: (e) => (e.some(isActive) ? { color: '#8f9ef0', level: 1 } : null) },
 }
 
 /**
@@ -437,10 +454,15 @@ export function computeRoomLights(level: Level, entities: Record<string, HassEnt
   const out: (RoomLight & { power: number; drop?: number })[] = []
   const dropOf = (it: Item) => (street && onStreet(level.rooms, it) ? street : 0)
   const f = night ? 1 : sky ? FPS_DAY_FACTOR : DAY_FACTOR
+  /** Entities of an item: the bound ones, or its local one while it is switched on here (model/localDevices.ts) */
+  const boundTo = (it: Item): HassEntity[] => (it.entityId ? bindingsOf(it).map((id) => entities[id]) : [localEntity(it, local)]).filter((e): e is HassEntity => Boolean(e))
   const place = (it: Item, at: [number, number, number]): [number, number, number] => {
     const c = Math.cos(it.rot)
     const s = Math.sin(it.rot)
-    const y = it.y ?? DEFAULT_Y[it.kind] ?? 0
+    // A lamp on a standing desk shines from as high as the desk's top is now
+    const desk = standingDeskUnder(level.items, it)
+    const lift = desk ? deskHeight(boundTo(desk)) - DESK_H.def : 0
+    const y = (it.y ?? DEFAULT_Y[it.kind] ?? 0) + lift
     return [it.x + at[0] * c + at[2] * s, y + at[1] + ceilingLift(levels, level, it), it.z - at[0] * s + at[2] * c]
   }
   const roomOf = (x: number, z: number) => roomAt(level.rooms, x, z)
@@ -517,6 +539,12 @@ export function computeRoomLights(level: Level, entities: Record<string, HassEnt
         push(it, spec.at, spec.range, spec.power, spec.type, _c.set(lightColor(e)).multiplyScalar(level), half)
       }
 
+      continue
+    }
+    const own = LAMPS[it.kind]
+    if (own) {
+      const lamp = own.of(boundTo(it))
+      if (lamp) push(it, own.at, own.range, own.power, 0, _c.set(lamp.color).multiplyScalar(lamp.level))
       continue
     }
     // Under-counter LED: onto the front of the counter, from below the wall cabinets (source chosen on the card, or the main entity)

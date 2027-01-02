@@ -21,7 +21,7 @@ export type Layer = 'floor' | 'wall' | 'ceiling' | 'rug' | 'top'
  * Wall-mounted items: their height is adjustable (Item.y = offset up/down from the default; for an LED strip the strip's
  * height above the floor). Items standing on the floor against a wall (cabinet, counter, fridge) are not in this list.
  */
-export const WALL_MOUNTED: ItemKind[] = ['wallLight', 'ledStrip', 'mirrorLight', 'acUnit', 'camera', 'motionSensor', 'tempSensor', 'alarmPanel', 'wallSwitch', 'plug', 'window', 'painting', 'pegboard', 'mirror', 'mirrorCabinet', 'wallFan', 'thermostat', 'waterHeater', 'boiler', 'towelWarmer', 'projectorScreen', 'wallPanel', 'doorbell', 'siren', 'powerMeter', 'waterValve', 'awning', 'evCharger', 'toolWall', 'nightLight', 'floodlight', 'lightPanels', 'neonSign', 'exhaustFan', 'fireExtinguisher', 'chime', 'parkingSensor', 'solarInverter', 'wallClock', 'wallShelf', 'whiteboard', 'petDoor', 'hoseReel']
+export const WALL_MOUNTED: ItemKind[] = ['wallLight', 'ledStrip', 'mirrorLight', 'acUnit', 'camera', 'motionSensor', 'tempSensor', 'alarmPanel', 'wallSwitch', 'plug', 'window', 'painting', 'pegboard', 'mirror', 'mirrorCabinet', 'wallFan', 'thermostat', 'waterHeater', 'boiler', 'towelWarmer', 'projectorScreen', 'wallPanel', 'doorbell', 'siren', 'powerMeter', 'waterValve', 'awning', 'evCharger', 'toolWall', 'nightLight', 'floodlight', 'lightPanels', 'neonSign', 'exhaustFan', 'fireExtinguisher', 'chime', 'parkingSensor', 'solarInverter', 'wallClock', 'wallShelf', 'whiteboard', 'petDoor', 'hoseReel', 'rangeHood', 'waterMeter', 'gasMeter', 'breakerPanel', 'dartboard']
 
 /**
  * Items that can optionally hang on a wall (Item.mount 'wall', e.g. a power strip). While hung they behave like wall
@@ -87,6 +87,12 @@ const WALL_SPAN: Record<string, [number, number]> = {
   whiteboard: [1.1, 1.7],
   petDoor: [0.12, 0.42],
   hoseReel: [0.2, 0.75],
+  // kit/rooms.tsx, kit/leisure.tsx
+  rangeHood: [1.6, 2.54],
+  waterMeter: [0.48, 0.62],
+  gasMeter: [1.03, 1.56],
+  breakerPanel: [1.2, 1.8],
+  dartboard: [1.5, 1.96],
 }
 function spanOf(kind: ItemKind, variant?: string, len2?: number): [number, number] {
   // An outdoor lantern is taller than the indoor wall light
@@ -157,13 +163,17 @@ export const SURFACE_Y: Partial<Record<ItemKind, number>> = {
   // the shelf top at its default height; surfaceAt adds its height offset (Item.y)
   wallShelf: 1.52,
   storageRack: 0.42,
+  // at the sitting height; what is on it rides along when the desk goes up (scene/ItemNode.tsx)
+  standingDesk: 0.75,
+  sideboard: 0.78,
+  doubleWashbasin: 0.8,
 }
 
 /** Small items that can be stacked on a surface. */
-export const STACKABLE: ItemKind[] = ['monitor', 'deskLamp', 'console', 'vibrationSensor', 'diffuser', 'keyboard', 'mouse', 'mousePad', 'monitorV', 'deskPlant', 'deskPalm', 'fishbowl', 'soapDispenser', 'deskFan', 'powerStrip', 'homepod', 'deskCamera', 'tableLamp', 'humidifier', 'speaker', 'soundbar', 'computer', 'airQuality', 'smartButton', 'router', 'nas', 'printer', 'coffeeMachine', 'kettle', 'microwave', 'airFryer', 'turntable', 'streamingBox', 'smartDisplay', 'voiceAssistant', 'smartHub', 'phone', 'ups', 'toaster', 'multicooker', 'blender', 'toothbrush', 'alarmClock', 'vase', 'photoFrame', 'candles', 'petCage']
+export const STACKABLE: ItemKind[] = ['monitor', 'deskLamp', 'console', 'vibrationSensor', 'diffuser', 'keyboard', 'mouse', 'mousePad', 'monitorV', 'deskPlant', 'deskPalm', 'fishbowl', 'soapDispenser', 'deskFan', 'powerStrip', 'homepod', 'deskCamera', 'tableLamp', 'humidifier', 'speaker', 'soundbar', 'computer', 'airQuality', 'smartButton', 'router', 'nas', 'printer', 'coffeeMachine', 'kettle', 'microwave', 'airFryer', 'turntable', 'streamingBox', 'smartDisplay', 'voiceAssistant', 'smartHub', 'phone', 'ups', 'toaster', 'multicooker', 'blender', 'toothbrush', 'alarmClock', 'vase', 'photoFrame', 'candles', 'petCage', 'standMixer', 'dishRack']
 
 /** Items that only go on a surface (desk, coffee table, cabinet, washbasin): pointless on the floor. */
-export const DESK_ONLY: ItemKind[] = ['keyboard', 'mouse', 'mousePad', 'monitorV', 'deskPlant', 'deskPalm', 'fishbowl', 'soapDispenser', 'deskFan', 'tableLamp', 'coffeeMachine', 'kettle', 'microwave', 'airFryer', 'smartButton', 'streamingBox', 'smartDisplay', 'voiceAssistant', 'phone', 'toaster', 'multicooker', 'blender', 'toothbrush', 'alarmClock', 'photoFrame']
+export const DESK_ONLY: ItemKind[] = ['keyboard', 'mouse', 'mousePad', 'monitorV', 'deskPlant', 'deskPalm', 'fishbowl', 'soapDispenser', 'deskFan', 'tableLamp', 'coffeeMachine', 'kettle', 'microwave', 'airFryer', 'smartButton', 'streamingBox', 'smartDisplay', 'voiceAssistant', 'phone', 'toaster', 'multicooker', 'blender', 'toothbrush', 'alarmClock', 'photoFrame', 'standMixer', 'dishRack']
 
 /** Appliances that stack (a dryer on a washing machine): only on each other. */
 export const APPLIANCE_STACK: ItemKind[] = ['washer', 'dryer', 'dishwasher']
@@ -172,7 +182,7 @@ export const APPLIANCE_STACK: ItemKind[] = ['washer', 'dryer', 'dishwasher']
  * Chairs can tuck under tables and desks, a drawer unit under a desk. A power strip on the floor can go under a table or a
  * coffee table (partly under it is no collision).
  */
-const TUCKS: Partial<Record<ItemKind, ItemKind[]>> = { barStool: ['kitchenCounter', 'kitchenIsland', 'diningTable'], officeChair: ['desk', 'diningTable'], chair: ['diningTable', 'desk'], gamingChair: ['desk', 'diningTable'], drawerUnit: ['desk'], powerStrip: ['desk', 'diningTable', 'coffeeTable', 'roundTable'] }
+const TUCKS: Partial<Record<ItemKind, ItemKind[]>> = { barStool: ['kitchenCounter', 'kitchenIsland', 'diningTable'], officeChair: ['desk', 'standingDesk', 'diningTable'], chair: ['diningTable', 'desk', 'standingDesk'], gamingChair: ['desk', 'standingDesk', 'diningTable'], drawerUnit: ['desk', 'standingDesk'], highChair: ['diningTable'], powerStrip: ['desk', 'standingDesk', 'diningTable', 'coffeeTable', 'roundTable'] }
 
 /**
  * Ceiling items (ceiling layer: no collision with floor and wall items). The pergola / gazebo is in this layer too, like a
@@ -181,7 +191,7 @@ const TUCKS: Partial<Record<ItemKind, ItemKind[]>> = { barStool: ['kitchenCounte
 export const CEILING: ItemKind[] = ['pendant', 'downlight', 'ceilingStrip', 'ceilingFan', 'ceilingLight', 'trackLight', 'projector', 'smokeDetector', 'pergola', 'hangingPlant', 'skylight', 'utilityLight']
 
 export function layerOf(kind: ItemKind, y?: number, variant?: string, mount?: Item['mount']): Layer {
-  if (kind === 'rug' || kind === 'doormat' || kind === 'yogaMat') return 'rug'
+  if (kind === 'rug' || kind === 'doormat' || kind === 'yogaMat' || kind === 'underfloorHeating') return 'rug'
   if (mount === 'wall' && MOUNTABLE.includes(kind)) return 'wall'
   // A wall TV is in the wall layer: no collision with the unit below or the console/lamp on it.
   if (kind === 'tv' && variant === 'wall') return 'wall'
@@ -317,6 +327,16 @@ export function surfaceAt(items: Item[], x: number, z: number, ignoreId?: string
   }
   return best
 }
+
+/** The standing desk an item stands on: it goes up and down with the desk's top (scene/ItemNode.tsx) */
+export function standingDeskUnder(items: Item[], it: Item) {
+  const top = SURFACE_Y.standingDesk!
+  if (it.y == null || Math.abs(it.y - top) > 0.03 || isWallMounted(it.kind, it.variant, it.mount)) return undefined
+  return items.find((d) => d.kind === 'standingDesk' && d.id !== it.id && footprints(d).some((b) => it.x > b.minX && it.x < b.maxX && it.z > b.minZ && it.z < b.maxZ))
+}
+
+/** Whether a range hood hangs over the stove: the stove then leaves out its own hood */
+export const underHood = (items: Item[], it: Item) => it.kind === 'stove' && items.some((h) => h.kind === 'rangeHood' && Math.hypot(h.x - it.x, h.z - it.z) < 0.4)
 
 export interface Check {
   ok: boolean

@@ -78,6 +78,8 @@ export interface ItemOpts {
   rise?: number
   /** Column, stove flue: height of the room's ceiling in metres (model/levels.ts > roomWallHeight; default 2.6) */
   ceiling?: number
+  /** Stove under a range hood (model/rules.ts > underHood): it leaves out its own hood */
+  hooded?: boolean
   /** Garden light: spotlight tilt and power source (a solar panel on top) */
   tilt?: number
   powerSource?: Item['powerSource']

@@ -319,13 +319,15 @@ const dogId = await p.evaluate(() => {
   return id
 })
 const seenRooms = new Set()
+const doing = []
 for (let i = 0; i < 30; i++) {
   await p.waitForTimeout(2000)
   const d = await p.evaluate(async (id) => (await window.__homescape.pets()).pets.find((x) => x.id === id), dogId)
   if (d?.roomId) seenRooms.add(d.roomId)
+  if (d && doing.at(-1) !== d.label) doing.push(d.label)
   if (seenRooms.size >= 2) break
 }
-ok(seenRooms.size >= 2, `The dog roams from room to room (${seenRooms.size} rooms)`)
+ok(seenRooms.size >= 2, `The dog roams from room to room (${seenRooms.size} rooms; ${doing.join(', ')})`)
 await p.evaluate((id) => {
   const s = window.__homescape.getState().layout
   s.setMode('edit')
@@ -495,6 +497,41 @@ await p.evaluate((room) => {
     window.__homescape.select(null)
     window.__homescape.getState().layout.deleteRoom(room)
   }, t0.room)
+}
+
+// --- Toy box, sideboard and display cabinet: each has compartments and opens with a click ---
+{
+  const n = await p.evaluate(() => {
+    const s = window.__homescape.getState().layout
+    s.setMode('edit')
+    const room = s.addRoom({ name: 'New cabinets', floor: 'wood', x: 600, z: 0, w: 5.2, d: 2.6 })
+    const add = (...a) => window.__homescape.getState().layout.addItem(...a)
+    const ids = [add('toyBox', 600.8, 0.8, 0), add('sideboard', 602.3, 0.3, 0), add('displayCabinet', 604.2, 0.3, 0)]
+    window.__homescape.select(null)
+    window.__homescape.setMode('view')
+    window.__homescape.focusRoom(room)
+    return { room, ids }
+  })
+  await p.waitForTimeout(1900)
+  const counts = await p.evaluate(async (ids) => {
+    const m = await import('/src/model/containers.ts')
+    const items = window.__homescape.getState().layout.layout.levels.flatMap((l) => l.items)
+    return ids.map((id) => m.interiorOf(items.find((i) => i.id === id))?.length ?? 0)
+  }, n.ids)
+  const states = async () => {
+    const o = await opened()
+    return n.ids.map((id) => Boolean(o[id]))
+  }
+  const shut = await states()
+  for (const [x, y, z] of [[600.8, 0.25, 1.01], [602.6, 0.4, 0.5], [604.4, 1.25, 0.5]]) {
+    const q = await p.evaluate(([x, y, z]) => window.__homescape.project(x, y, z), [x, y, z])
+    await p.mouse.move(q.x, q.y, { steps: 3 })
+    await p.mouse.click(q.x, q.y)
+    await p.waitForTimeout(300)
+  }
+  const open = await states()
+  ok(counts.join() === '1,1,4' && !shut.includes(true) && !open.includes(false), `The toy box, the sideboard and the display cabinet open with a click (compartments ${counts.join(', ')}; open ${shut.join(', ')} -> ${open.join(', ')})`)
+  await p.evaluate((room) => window.__homescape.getState().layout.deleteRoom(room), n.room)
 }
 
 ok(errors.length === 0, `No page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`)

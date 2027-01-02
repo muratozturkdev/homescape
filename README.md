@@ -55,7 +55,7 @@ entities; you shape it further directly in 3D.
   batteries are quiet notes.
 - **Made for a wall tablet**: left alone, it returns to your home view and dims at night.
 - **Build your plan in 3D**: draw rooms and wall segments, add floors (each with its own storey height) and roofs, place
-  more than 150 kinds of furniture, devices and outdoor items, bind them to entities. Pick a floor and a wall color for
+  more than 280 kinds of furniture, devices and outdoor items, bind them to entities. Pick a floor and a wall color for
   every room. Leave walls out, make them half
   walls or cut doorless openings into them for open-plan spaces: each room keeps its own name and Home Assistant area.
   Straight or U-shaped stairs (walls along them if you like), L-shaped sofas and counters, tall kitchen cabinets, garage

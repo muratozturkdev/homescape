@@ -6,6 +6,7 @@ import { currentWeather } from '@/ha/weather'
 import { bindingsOf } from '@/model/bindings'
 import { bounds, doorSides, isAperture, isOutdoor, rectsOf, roomAt } from '@/model/geometry'
 import { isWallOpening } from '@/model/catalog'
+import { heatMode, hoodState } from '@/model/household'
 import { activeLevel, useLayout } from '@/model/layoutStore'
 import type { Item, ItemKind, Level } from '@/model/types'
 import { cameraApi, useView } from '@/scene/camera'
@@ -120,6 +121,16 @@ function itemVoice(it: Item, main: HassEntity | undefined, rel: HassEntity[]): {
       return !main || on ? { voice: 'nas', gain: 0.5 } : null
     case 'acUnit':
       return on ? { voice: 'ac', gain: 0.7 } : null
+    case 'heatPump':
+      return ['heat', 'cool'].includes(heatMode(all)) ? { voice: 'compressor', gain: 0.8 } : null
+    case 'rangeHood': {
+      const { speed } = hoodState(all)
+      return speed ? { voice: 'fan', p: speed, gain: 0.7 } : null
+    }
+    case 'pizzaOven':
+      return heatMode(all) === 'heat' ? { voice: 'fire', gain: 0.9 } : null
+    case 'vegetableBed':
+      return all.some((e) => ['valve', 'switch'].includes(domainOf(e.entity_id)) && isActive(e)) ? { voice: 'sprinkler', gain: 0.4, ref: 1.5 } : null
     case 'acOutdoor':
       return on ? { voice: 'compressor', gain: 0.8 } : null
     case 'fan':
@@ -159,6 +170,8 @@ function itemVoice(it: Item, main: HassEntity | undefined, rel: HassEntity[]): {
       return busy(all) ? { voice: 'dishwasher', gain: 0.7 } : null
     case 'microwave':
       return on ? { voice: 'microwave', gain: 0.7 } : null
+    case 'standMixer':
+      return on ? { voice: 'fan', p: 0.8, gain: 0.7 } : null
     case 'blender':
       return on ? { voice: 'fan', p: 1, gain: 0.8 } : null
     case 'coffeeMachine':

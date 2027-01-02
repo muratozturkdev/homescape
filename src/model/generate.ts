@@ -114,6 +114,20 @@ const MICROWAVE = kw(/mikrodalga|microwave|mikrowelle|microond|micro-ondes|micro
 const AIR_FRYER =
   kw(/airfryer|air fryer|fritöz|fritoz|fritteuse|freidora|friteuse|friggitrice|frituurpan|frytkownica|fritadeira|фритюрниц|аэрофритюр|ノンフライヤー|에어프라이어|空气炸锅|एयर फ्रायर/)
 const BLENDER = kw(/blender|smoothie|licuadora|liquidificador|frullatore|mixeur|standmixer|блендер|ブレンダー|블렌더|믹서기|搅拌机|破壁机|料理机|ब्लेंडर/)
+const HOOD = kw(/davlumbaz|ocak aspirat|\bhood\b|dunstabzug|abzugshaube|campana extractora|hotte|cappa (?:cucina|aspirante)|afzuigkap|\bokap\b|coifa|exaustor de cozinha|вытяжк|レンジフード|레인지 ?후드|抽油烟机|油烟机|रेंज हुड/)
+/** Stand mixer: in German "Standmixer" (one word) is a blender */
+const STAND_MIXER = kw(/stand[ _]mixer|stand[ _]mikser|kitchenaid|hamur yoğur|küchenmaschine|kuechenmaschine|amasadora|robot p[aâ]tissier|impastatrice|planetaria|keukenmachine|robot kuchenny|batedeira|планетарный миксер|スタンドミキサー|반죽기|厨师机|स्टैंड मिक्सर/)
+const HEAT_PUMP =
+  kw(/ısı pompası|isi pompasi|heat ?pump|heat_pump|wärmepumpe|waermepumpe|bomba de calor|pompe [aà] chaleur|pompa di calore|warmtepomp|pompa ciep[lł]a|теплов\S* насос|ヒートポンプ|히트 ?펌프|热泵|हीट पंप/)
+const UNDERFLOOR =
+  kw(/yerden ısıtma|yerden isitma|under ?floor|floor[ _]heat|fußbodenheizung|fussbodenheizung|suelo radiante|plancher chauffant|riscaldamento a pavimento|vloerverwarming|ogrzewanie pod[lł]ogowe|piso radiante|piso aquecido|т[её]плый пол|床暖房|바닥 ?난방|地暖|फ्लोर हीटिंग/)
+const PIZZA = kw(/pizza|пицц|ピザ|피자|披萨|पिज़्ज़ा|पिज्जा/)
+const ARCADE = kw(/arcade|arkad|аркад|アーケード|아케이드|街机|आर्केड/)
+const RECLINER = kw(/recliner|tv koltu|relaxsessel|fernsehsessel|reclinable|fauteuil relax|poltrona rel|poltrona reclin|relaxfauteuil|fotel (?:relaks|rozk)|реклайнер|リクライニング|리클라이너|躺椅|रिक्लाइनर/)
+/** A height-adjustable desk: its motor or its switch */
+const STANDING_DESK =
+  kw(/standing[ _]desk|sit[ _-]?stand|desk[ _](?:height|lift|motor)|ayarlı masa|ayarlanabilir masa|stehpult|höhenverstellbar|hoehenverstellbar|(?:escritorio|mesa) elevable|bureau assis|scrivania (?:elevabile|regolabile)|zit[ _-]?sta|biurko (?:elektr|regul)|mesa regul|стол с регул|昇降デスク|스탠딩 ?데스크|모션 ?데스크|升降桌|स्टैंडिंग डेस्क|idasen|linak/)
+const METER = kw(/sayaç|sayac|meter|zähler|zaehler|contador|compteur|contatore|licznik|сч[её]тчик|メーター|計|계량기|미터|表|मीटर/)
 const ROUTER = kw(/router|routeur|modem|роутер|маршрутизатор|ルーター|공유기|路由器|राउटर/)
 const PRINTER = kw(/yazıcı|yazici|printer|drucker|impres|imprimante|stampante|drukarka|принтер|プリンター|프린터|打印机|प्रिंटर/)
 const PET_FEEDER = kw(/mama|feeder|futterautomat|futterspender|comedero|comedouro|croquette|distributore di cibo|voerautomaat|karmnik|кормушк|кормилк|給餌|급식기|喂食器|फीडर/)
@@ -395,6 +409,7 @@ export function kindFor(e: HassEntity, model = ''): ItemKind | null {
       if (XMAS_TREE.test(n)) return 'christmasTree'
       if (DIFFUSER.test(n)) return 'diffuser'
       if (CEILING_FAN.test(n)) return 'ceilingFan'
+      if (HOOD.test(n)) return 'rangeHood'
       if (any(LED_STRIP, /backlight/).test(n)) return 'ledStrip'
       if (any(WALL_LIGHT, WALL).test(n)) return 'wallLight'
       if (MIRROR.test(n)) return 'mirrorLight'
@@ -418,6 +433,12 @@ export function kindFor(e: HassEntity, model = ''): ItemKind | null {
       if (CAMERA.test(n)) return DESK_CAM.test(n) ? 'deskCamera' : 'camera'
       // Charging plug of a stick vacuum ("Dyson vacuum"), not of a robot vacuum
       if (VACUUM.test(n) && !ROBOT.test(n)) return 'stickVacuum'
+      if (HEAT_PUMP.test(n)) return 'heatPump'
+      if (UNDERFLOOR.test(n)) return 'underfloorHeating'
+      if (HOOD.test(n)) return 'rangeHood'
+      if (STANDING_DESK.test(n)) return 'standingDesk'
+      if (RECLINER.test(n)) return 'recliner'
+      if (ARCADE.test(n)) return 'arcadeMachine'
       if (WATER_HEATER.test(n)) return 'waterHeater'
       if (POOL.test(n)) return 'pool'
       if (HOT_TUB.test(n)) return 'hotTub'
@@ -438,6 +459,7 @@ export function kindFor(e: HassEntity, model = ''): ItemKind | null {
       if (KETTLE.test(n)) return 'kettle'
       if (MICROWAVE.test(n)) return 'microwave'
       if (AIR_FRYER.test(n)) return 'airFryer'
+      if (STAND_MIXER.test(n)) return 'standMixer'
       if (BLENDER.test(n)) return 'blender'
       if (PROJECTOR.test(n)) return 'projector'
       if (ROUTER.test(n)) return 'router'
@@ -454,6 +476,7 @@ export function kindFor(e: HassEntity, model = ''): ItemKind | null {
       if (DISHWASHER.test(n)) return 'dishwasher'
       if (WASHER.test(n)) return 'washer'
       if (DRYER.test(n)) return 'dryer'
+      if (PIZZA.test(n)) return 'pizzaOven'
       if (OVEN.test(n)) return 'oven'
       // Numbered outlets (Outlet 1, outlet_2): outlets of a smart power strip, gathered into one item below
       if (OUTLET.test(n)) return 'powerStrip'
@@ -481,10 +504,12 @@ export function kindFor(e: HassEntity, model = ''): ItemKind | null {
     case 'climate':
       if (FIREPLACE.test(n)) return 'fireplace'
       if (any(SPACE_HEATER, /electric heater/).test(n)) return 'heater'
+      if (UNDERFLOOR.test(n)) return 'underfloorHeating'
       if (VALVE.test(n)) return 'thermostat'
       if (BOILER.test(n)) return 'boiler'
       return any(THERMOSTAT, RADIATOR, HEATER).test(n) ? 'radiator' : 'acUnit'
     case 'water_heater':
+      if (HEAT_PUMP.test(n)) return 'heatPump'
       return BOILER.test(n) ? 'boiler' : 'waterHeater'
     case 'valve':
       if (FOUNTAIN.test(n)) return 'fountain'
@@ -505,6 +530,7 @@ export function kindFor(e: HassEntity, model = ''): ItemKind | null {
       return 'diffuser'
     case 'fan':
       if (any(PURIFIER, /temizleyici/).test(n)) return 'airPurifier'
+      if (HOOD.test(n)) return 'rangeHood'
       return CEILING_WORDS.test(n) ? 'ceilingFan' : 'fan'
     case 'vacuum':
       return STICK_VACUUM.test(n) ? 'stickVacuum' : 'robotVacuum'
@@ -517,6 +543,8 @@ export function kindFor(e: HassEntity, model = ''): ItemKind | null {
       return 'door'
     case 'cover':
       if (any(PROJECTOR, SCREEN).test(n)) return 'projectorScreen'
+      if (any(STANDING_DESK, /\bdesk\b|schreibtisch/).test(n)) return 'standingDesk'
+      if (RECLINER.test(n)) return 'recliner'
       if (dc === 'garage' || GARAGE.test(n)) return 'garageDoor'
       if (dc === 'gate' || GATE.test(n)) return 'gate'
       if (dc === 'awning' || AWNING.test(n)) return 'awning'
@@ -536,6 +564,8 @@ export function kindFor(e: HassEntity, model = ''): ItemKind | null {
     case 'sensor':
       if (['carbon_dioxide', 'pm25', 'aqi', 'volatile_organic_compounds'].includes(dc)) return 'airQuality'
       if ((dc === 'power' || dc === 'energy') && SOLAR.test(n)) return 'solarPanel'
+      if (dc === 'gas' && e.attributes.unit_of_measurement) return 'gasMeter'
+      if (dc === 'water' && METER.test(n)) return 'waterMeter'
       return dc === 'temperature' ? 'tempSensor' : null
     default:
       return null
@@ -589,6 +619,7 @@ const ON_SURFACE: Partial<Record<ItemKind, ItemKind[]>> = {
   microwave: ['kitchenCounter'],
   airFryer: ['kitchenCounter'],
   blender: ['kitchenCounter'],
+  standMixer: ['kitchenCounter'],
   speaker: ['tvUnit', 'nightstand', 'desk', 'dresser', 'shoeCabinet'],
   soundbar: ['tvUnit'],
   computer: ['desk'],
@@ -600,7 +631,7 @@ const ON_SURFACE: Partial<Record<ItemKind, ItemKind[]>> = {
   humidifier: ['nightstand', 'dresser', 'desk'],
 }
 
-const SINGLETON: ItemKind[] = ['tv', 'console', 'radiator', 'boiler', 'diffuser', 'robotVacuum', 'door', 'tempSensor', 'alarmPanel']
+const SINGLETON: ItemKind[] = ['tv', 'console', 'radiator', 'boiler', 'diffuser', 'robotVacuum', 'door', 'tempSensor', 'alarmPanel', 'rangeHood', 'heatPump', 'underfloorHeating', 'waterMeter', 'gasMeter']
 const DOMAIN_ORDER = ['climate', 'water_heater', 'media_player', 'humidifier', 'light', 'fan', 'vacuum', 'lawn_mower', 'cover', 'valve', 'lock', 'alarm_control_panel', 'siren', 'camera', 'device_tracker', 'binary_sensor', 'sensor', 'switch']
 
 const WALL_PREF: Partial<Record<ItemKind, Side[]>> = {
@@ -748,6 +779,12 @@ export function generateLayout(registry: HaRegistry, entities: Entities): Genera
       if (domainOf(e.entity_id) === 'light') fanHere.led = 'under'
       continue
     }
+    // Light and fan of a range hood in one item
+    const hoodHere = here.find((i) => i.kind === 'rangeHood')
+    if (hoodHere && kind === 'rangeHood') {
+      Object.assign(hoodHere, withBinding(hoodHere, e.entity_id))
+      continue
+    }
     // Pump, light and heater of a pool in one item
     const poolHere = here.find((i) => i.kind === 'pool')
     if (poolHere && kind === 'pool' && poolHere.entityId !== e.entity_id) {
@@ -789,7 +826,12 @@ export function generateLayout(registry: HaRegistry, entities: Entities): Genera
     }
     const onTop = kind === 'deskCamera' ? ['desk', 'tvUnit', 'nightstand', 'dresser', 'shoeCabinet', 'coffeeTable'] : ON_SURFACE[kind]
     const hp = kind === 'homepod' ? homepodAt() : onTop ? surfaceSpot(here, kind, onTop as ItemKind[], (c) => checkItem({ id: 'gen', name: '', rooms, items }, c).ok) : null
-    if (kind === 'console' && tv) {
+    const stove = kind === 'rangeHood' ? here.find((i) => i.kind === 'stove') : undefined
+    if (stove) {
+      // Above the stove, its back on the same wall
+      const back = (CATALOG.stove.size[1] - CATALOG.rangeHood.size[1]) / 2
+      p = { x: stove.x - Math.sin(stove.rot) * back, z: stove.z - Math.cos(stove.rot) * back, rot: stove.rot }
+    } else if (kind === 'console' && tv) {
       p = { x: tv.x + 0.86, z: tv.z + 0.02, rot: tv.rot }
       y = 0.5
     } else if (hp) {
@@ -810,6 +852,8 @@ export function generateLayout(registry: HaRegistry, entities: Entities): Genera
     }
     const it: Item = { id: uid('it'), kind, x: p.x, z: p.z, rot: p.rot, y, entityId: e.entity_id, name, variant: variantFor(kind, e, model) }
     it.name = modelName(kind, name, room.name, it.variant) ?? it.name
+    // Underfloor heating covers the middle of its room
+    if (kind === 'underfloorHeating') Object.assign(it, { x: room.x + room.w / 2, z: room.z + room.d / 2, rot: 0, len: Math.min(8, Math.max(0.8, room.w - 1)), len2: Math.min(8, Math.max(0.8, room.d - 1)) })
     if (kind === 'console' && it.variant) it.len = CONSOLE_LEN[it.variant]
     if (kind === 'powerStrip') {
       stripStem.set(it.id, stemOf(e.entity_id))

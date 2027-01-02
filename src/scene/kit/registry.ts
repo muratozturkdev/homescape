@@ -6,8 +6,10 @@ import * as Dc from './decor'
 import * as D from './devices'
 import * as F from './furniture'
 import * as H from './household'
+import * as L from './leisure'
 import * as O from './outdoor'
 import * as Pt from './pets'
+import * as R from './rooms'
 import * as S from './smart'
 import * as St from './street'
 import type { Visual } from './visual'
@@ -266,6 +268,44 @@ export const KIT: Record<ItemKind, ComponentType<{ v: Visual }>> = {
   ladder: H.Ladder,
   skylight: H.Skylight,
   column: H.Column,
+  rangeHood: R.RangeHood,
+  standMixer: R.StandMixer,
+  dishRack: R.DishRack,
+  heatPump: R.HeatPump,
+  waterMeter: R.WaterMeter,
+  gasMeter: R.GasMeter,
+  breakerPanel: R.BreakerPanel,
+  underfloorHeating: R.UnderfloorHeating,
+  bunkBed: R.BunkBed,
+  highChair: R.HighChair,
+  changingTable: R.ChangingTable,
+  stroller: R.Stroller,
+  toyBox: R.ToyBox,
+  playTent: R.PlayTent,
+  standingDesk: R.StandingDesk,
+  recliner: R.Recliner,
+  rockingChair: R.RockingChair,
+  sideboard: R.Sideboard,
+  displayCabinet: R.DisplayCabinet,
+  roomDivider: R.RoomDivider,
+  poolTable: L.PoolTable,
+  tableTennis: L.TableTennis,
+  arcadeMachine: L.ArcadeMachine,
+  dartboard: L.Dartboard,
+  guitar: L.Guitar,
+  drumKit: L.DrumKit,
+  weightBench: L.WeightBench,
+  doubleWashbasin: R.DoubleWashbasin,
+  cornerBathtub: R.CornerBathtub,
+  bidet: R.Bidet,
+  vegetableBed: L.VegetableBed,
+  pizzaOven: L.PizzaOven,
+  basketballHoop: L.BasketballHoop,
+  playhouse: L.Playhouse,
+  eggChair: L.EggChair,
+  firewoodRack: L.FirewoodRack,
+  caravan: L.Caravan,
+  snowman: L.Snowman,
 }
 
 /** Default height for kinds positioned from a given mount height instead of their own base. */

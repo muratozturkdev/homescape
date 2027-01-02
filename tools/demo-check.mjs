@@ -359,6 +359,97 @@ ok(
   ok(!floor.onFloor.ok && floor.onCounter.ok, `The blender stands on the counter, not on the floor (${floor.onFloor.reason})`)
 }
 
+// --- Kitchen, utilities, desk and garden items (model/household.ts, kit/rooms.tsx, kit/leisure.tsx) ---
+{
+  const m = await p.evaluate(async () => {
+    const h = await import('/src/model/household.ts')
+    const g = await import('/src/model/generate.ts')
+    const r = await import('/src/model/rules.ts')
+    const pe = await import('/src/model/people.ts')
+    const e = (entity_id, state, attributes = {}) => ({ entity_id, state, attributes, last_changed: new Date().toISOString() })
+    const lit = e('light.hood', 'on', { brightness: 255, color_mode: 'brightness' })
+    const kind = (id, name, attributes = {}, state = 'on') => g.kindFor(e(id, state, { friendly_name: name, ...attributes }))
+    const cm = (v) => e('number.desk', v, { unit_of_measurement: 'cm' })
+    // A small study: whoever is at the computer sits at the desk, and stands while its top is up
+    const room = { id: 'r', name: 'Study', floor: 'wood', x: 0, z: 0, w: 4, d: 4, areaId: null }
+    const it = (id, k, x, z, more = {}) => ({ id, kind: k, x, z, rot: 0, entityId: null, ...more })
+    const level = { id: 'l', name: 'G', rooms: [room], items: [it('d', 'standingDesk', 2, 0.6, { entityId: 'number.desk' }), it('c', 'computer', 2.5, 0.5, { entityId: 'binary_sensor.pc' }), it('s', 'officeChair', 2, 1.25, { rot: Math.PI })] }
+    const at = (v) => {
+      const entities = { 'number.desk': cm(v), 'binary_sensor.pc': e('binary_sensor.pc', 'on', { device_class: 'connectivity' }) }
+      const plan = pe.planPeople({ level, entities, registry: null, now: Date.now(), residents: 1 })
+      return plan?.spots?.[0]?.pose ?? JSON.stringify(plan)?.slice(0, 200)
+    }
+    return {
+      hood: [h.hoodState([lit, e('fan.hood', 'on', { percentage: 33 })]), h.hoodState([e('light.hood', 'off'), e('fan.hood', 'off')])],
+      desk: [[cm('110')], [e('sensor.desk', '0.7', { unit_of_measurement: 'm' })], [e('cover.desk', 'open', { current_position: 100 })], [e('switch.desk', 'on')], [e('switch.desk', 'off')], [cm('unavailable')], [e('sensor.desk_power', '90', { unit_of_measurement: 'W' })]].map((x) => +h.deskHeight(x).toFixed(3)),
+      heat: [[e('climate.a', 'heat', { hvac_action: 'heating' })], [e('climate.a', 'heat', { hvac_action: 'idle' })], [e('climate.a', 'cool')], [e('climate.a', 'off')], [e('switch.a', 'on')], [e('sensor.a', '1.8', { device_class: 'power', unit_of_measurement: 'kW' })]].map(h.heatMode),
+      breakers: h.breakers([e('switch.a', 'on'), e('switch.b', 'unavailable'), e('binary_sensor.c', 'off')]).slice(0, 4).map((b) => `${b.bound ? 'bound' : 'free'}-${b.on ? 'up' : 'down'}`),
+      meter: [h.meterState([e('sensor.flow', '6.2', { device_class: 'volume_flow_rate', unit_of_measurement: 'L/min' }), e('sensor.total', '482.3', { device_class: 'water', unit_of_measurement: 'm³' })]), h.meterState([e('sensor.total', 'unknown')])],
+      lamp: [h.lampOf([e('sensor.t', '20'), e('light.a', 'off')]), h.lampOf([e('switch.a', 'on')])?.level],
+      soil: h.soilMoisture([e('valve.a', 'open'), e('sensor.s', '18', { device_class: 'moisture' })]),
+      kinds: [
+        kind('light.range_hood', 'Range hood light'), kind('fan.davlumbaz', 'Davlumbaz'), kind('switch.stand_mixer', 'Stand mixer'), kind('switch.standmixer', 'Standmixer'), kind('water_heater.waermepumpe', 'Wärmepumpe', {}, 'heat_pump'),
+        kind('climate.bath_floor', 'Bathroom underfloor heating', {}, 'heat'), kind('cover.desk', 'Standing desk', {}, 'open'), kind('switch.pizza_oven', 'Pizza oven'), kind('switch.oven', 'Oven'),
+        kind('sensor.gas', 'Gas total', { device_class: 'gas', unit_of_measurement: 'm³' }, '12'), kind('sensor.water_meter', 'Water meter', { device_class: 'water', unit_of_measurement: 'm³' }, '12'),
+      ],
+      hood2: [r.underHood([it('h', 'rangeHood', 1, 0.3)], it('s', 'stove', 1, 0.36)), r.underHood([it('h', 'rangeHood', 2, 0.3)], it('s', 'stove', 1, 0.36))],
+      poses: [at('75'), at('112')],
+    }
+  })
+  ok(m.hood[0].lamp && Math.abs(m.hood[0].speed - 0.33) < 0.01 && !m.hood[1].lamp && m.hood[1].speed === 0, `The range hood reads its light and its fan (speed ${m.hood[0].speed}, off ${m.hood[1].speed})`)
+  ok(m.desk.join() === '1.1,0.7,1.28,1.1,0.75,0.75,0.75', `Height of a standing desk: 110 cm, 0.7 m, cover 100%, switch on and off, unavailable, a power sensor (${m.desk.join(', ')} m)`)
+  ok(m.heat.join() === 'heat,idle,cool,off,heat,heat', `Heat pump and underfloor heating: heating, idle, cooling, off, a switch, a power sensor (${m.heat.join(', ')})`)
+  ok(m.breakers.join() === 'bound-up,free-up,bound-down,free-up', `Breakers keep the order they are bound in, an unavailable one too (${m.breakers.join(', ')})`)
+  ok(m.meter[0].value === 482.3 && m.meter[0].unit === 'm³' && m.meter[0].flowing && m.meter[1].value === null && !m.meter[1].flowing, `The water meter shows the total and turns with the flow (${m.meter[0].value} ${m.meter[0].unit})`)
+  ok(m.lamp[0] === null && m.lamp[1] === 1 && m.soil === 18, 'Caravan and playhouse light up with a light or a plug, not with a sensor; the vegetable bed reads its soil moisture')
+  ok(m.kinds.join() === 'rangeHood,rangeHood,standMixer,blender,heatPump,underfloorHeating,standingDesk,pizzaOven,oven,gasMeter,waterMeter', `The automatic plan recognizes the new devices (${m.kinds.join(', ')})`)
+  ok(m.hood2.join() === 'true,false', 'A stove knows whether a range hood hangs over it')
+  ok(m.poses.join() === 'sit,stand', `At a standing desk people sit, and stand while it is up (${m.poses.join(', ')})`)
+
+  // In the scene: the lamp on the bonus room's standing desk goes down with its top, the kitchen stove leaves out its own hood
+  const seen = (kind, x, z) =>
+    p.evaluate(
+      async ({ kind, x, z }) => {
+        const near = window.__homescape.getState().layout.layout.levels.flatMap((l) => l.items.filter((i) => i.kind === kind && Math.hypot(i.x - x, i.z - z) < 1)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]
+        const hit = await window.__homescape.pick(near.x, 2.4, near.z, 0, -1, 0)
+        return hit?.itemId === near.id ? +hit.y.toFixed(3) : `${hit?.itemId} at ${hit?.y}`
+      },
+      { kind, x, z },
+    )
+  const base = await p.evaluate(() => window.__homescape.getState().layout.layout.levels.findIndex((l) => l.elevation === 1))
+  ok(base >= 0, 'The sample home has an upper floor')
+  await setLevel(1)
+  await p.waitForTimeout(1200)
+  const y = { up: await seen('tableLamp', 10.7, 5.05) }
+  const setDesk = (state) => p.evaluate((state) => window.__homescape.setEntity({ ...window.__homescape.entity('number.us_desk_height'), state }), state)
+  await setDesk('75')
+  await p.waitForTimeout(3500)
+  y.down = await seen('tableLamp', 10.7, 5.05)
+  await setDesk('112')
+  await p.waitForTimeout(300)
+  await setLevel(0)
+  await p.waitForTimeout(1200)
+  ok(Math.abs(y.up - y.down - 0.37) < 0.02, `The lamp on the standing desk rides down with it from 112 to 75 cm (top at ${y.up} and ${y.down} m)`)
+  const stove = () => p.evaluate(async () => {
+    const lv = window.__homescape.getState().layout.layout.levels[0]
+    const o = await window.__homescape.itemObject(lv.items.find((i) => i.kind === 'stove').id)
+    return +o.size[1].toFixed(2)
+  })
+  const own = { under: await stove() }
+  const hoodItem = await p.evaluate(() => {
+    const s = window.__homescape.getState().layout
+    const it = s.layout.levels[0].items.find((i) => i.kind === 'rangeHood')
+    s.deleteItem(it.id)
+    return it.id
+  })
+  await p.waitForTimeout(400)
+  own.without = await stove()
+  await p.evaluate(() => window.__homescape.getState().layout.undo())
+  await p.waitForTimeout(400)
+  const backAgain = await p.evaluate((id) => window.__homescape.getState().layout.layout.levels[0].items.some((i) => i.id === id), hoodItem)
+  ok(own.under < 1.5 && own.without > 2.3 && backAgain, `The stove leaves out its own hood under a range hood (height ${own.under} m, without the range hood ${own.without} m)`)
+}
+
 // --- People: rooms with motion and a computer that is on; the plan uses more than one room ---
 await p.waitForTimeout(1500)
 const ppl = await p.evaluate(async () => {

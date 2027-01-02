@@ -1,7 +1,7 @@
 import { useCursor } from '@react-three/drei'
 import { type ThreeEvent } from '@react-three/fiber'
 import { useFrame } from '@react-three/fiber'
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { play } from '@/audio/engine'
 import { domainOf, isActive, isUnavailable, lightColor, lightLevel } from '@/ha/derive'
@@ -9,20 +9,22 @@ import { isSimulated, useHa } from '@/ha/store'
 import type { HassEntity } from '@/ha/types'
 import { toggle } from '@/ha/actions'
 import { t } from '@/i18n'
-import { isBound } from '@/model/bindings'
-import { localDomain, toggleLocal } from '@/model/localDevices'
+import { bindingsOf, isBound } from '@/model/bindings'
+import { DESK_H, deskHeight } from '@/model/household'
+import { localDomain, localEntity, toggleLocal, useLocalDevices } from '@/model/localDevices'
 import { CATALOG, isLightKind, sizeOf, SOLAR_LIGHT } from '@/model/catalog'
 import { backOnWall, doorSides, HALF_WALL_H, isAperture, isOutdoor, openingOnHalfWall, roomAt, snap, wallSnap } from '@/model/geometry'
 import { activeLevel, useLayout } from '@/model/layoutStore'
 import { roomWallHeight, stairsRise } from '@/model/levels'
 import { usePlacement } from '@/model/placement'
-import { APPLIANCE_STACK, checkItem, FREE_SNAP, FREESTANDING, isWallMounted, snapsToWall, STACKABLE, surfaceAt, wallTop } from '@/model/rules'
+import { APPLIANCE_STACK, checkItem, FREE_SNAP, FREESTANDING, isWallMounted, snapsToWall, STACKABLE, standingDeskUnder, surfaceAt, underHood, wallTop } from '@/model/rules'
 import { stairsWallRuns } from '@/model/stairs'
 import { counterSink } from '@/model/counter'
 import { carryPatches, containerOf, contentsOf, DRAWER_SLIDE, interiorOf, OPENS, shelfAt, toLocal } from '@/model/containers'
 import type { Item } from '@/model/types'
 import { cameraApi, cameraKey, clickSlop, DRAG_PX, isTouchPointer, pointerKind } from './camera'
 import { DEFAULT_Y, KIT } from './kit/registry'
+import { useEase } from './kit/shared'
 import { useFps } from './fps'
 import { cabinetLight, pointAt, quickTarget, useQuick } from '@/ui/quickState'
 import { quickObjects } from './hoverTargets'
@@ -69,6 +71,15 @@ export const ItemNode = memo(ItemNodeImpl, (a, b) => {
   if (a.related === b.related) return true
   return a.related.length === b.related.length && a.related.every((e, i) => e === b.related[i])
 })
+
+/** What stands on a standing desk goes up and down with its top (kit/rooms.tsx > StandingDesk), at the same pace */
+function DeskRide({ desk, children }: { desk: Item; children: ReactNode }) {
+  const ref = useRef<THREE.Group>(null)
+  const local = useLocalDevices((s) => localEntity(desk, s.on))
+  const h = useHa((s) => deskHeight(local ? [local] : bindingsOf(desk).flatMap((id) => s.entities[id] ?? [])))
+  useEase(h - DESK_H.def, (y) => ref.current?.position.setY(y), DESK_H.speed)
+  return <group ref={ref}>{children}</group>
+}
 
 /** Kinds built from the floor to the ceiling */
 const TO_CEILING: Item['kind'][] = ['column', 'woodStove']
@@ -124,12 +135,14 @@ function ItemNodeImpl({ item, entity, related, night, levelId, still = false, dr
   })
   // Built-in sink of the kitchen counter (model/counter.ts): in the middle unless there is a separate sink next to it
   const sinkAt = useLayout((s) => (item.kind === 'kitchenCounter' ? (counterSink(lvOf(s)?.items ?? [], item) ?? undefined) : undefined))
+  const hooded = useLayout((s) => underHood(item.kind === 'stove' ? (lvOf(s)?.items ?? []) : [], item))
+  const desk = useLayout((s) => standingDeskUnder(lvOf(s)?.items ?? [], item))
   // A doorless opening in a half wall is as high as the wall
   const halfOpening = useLayout((s) => item.kind === 'door' && item.variant === 'opening' && openingOnHalfWall(item, lvOf(s)?.rooms ?? []))
   const openingHeight = halfOpening ? HALF_WALL_H : len2
   const opts = useMemo(
-    () => ({ len, drawers, top, body, fedAt, shape, variant, cover, len2: openingHeight, led, ledEntity, intensity, mount, beam, sinkAt, sink, dishwasher, walls, tilt, powerSource, rise, ceiling }),
-    [len, drawers, top, body, fedAt, shape, variant, cover, openingHeight, led, ledEntity, intensity, mount, beam, sinkAt, sink, dishwasher, walls, tilt, powerSource, rise, ceiling],
+    () => ({ len, drawers, top, body, fedAt, shape, variant, cover, len2: openingHeight, led, ledEntity, intensity, mount, beam, sinkAt, sink, dishwasher, walls, tilt, powerSource, rise, ceiling, hooded }),
+    [len, drawers, top, body, fedAt, shape, variant, cover, openingHeight, led, ledEntity, intensity, mount, beam, sinkAt, sink, dishwasher, walls, tilt, powerSource, rise, ceiling, hooded],
   )
   useCursor(hover && interactive && !busy())
   // If the quick on/off pill opens on this item, it is placed by this group's body (scene/QuickAnchor.tsx)
@@ -383,7 +396,7 @@ function ItemNodeImpl({ item, entity, related, night, levelId, still = false, dr
           if (!edit) useQuick.getState().leave()
         }}
       >
-        <group ref={ride}>{model}</group>
+        <group ref={ride}>{desk ? <DeskRide desk={desk}>{model}</DeskRide> : model}</group>
       </group>
       <ItemSelection item={item} mode={single ? 'single' : inMulti ? 'multi' : (hover && interactive && !busy()) || aimed ? 'hover' : 'none'} bad={bad} target={inner} frame={outer} />
     </group>

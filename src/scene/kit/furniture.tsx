@@ -31,7 +31,7 @@ const shade = (hex: string, k: number) => `#${new THREE.Color(hex).multiplyScala
 const T = 0.018
 
 /** Hollow carcass, open at the front; shelves (heights from the carcass bottom). top false: the countertop covers it (room for the sink bowl) */
-function Carcass({ w, h, d, y = 0, z = 0, color, shelves = [], top = true }: { w: number; h: number; d: number; y?: number; z?: number; color: string; shelves?: number[]; top?: boolean }) {
+export function Carcass({ w, h, d, y = 0, z = 0, color, shelves = [], top = true }: { w: number; h: number; d: number; y?: number; z?: number; color: string; shelves?: number[]; top?: boolean }) {
   const inner = shade(color, 0.9)
   return (
     <group position={[0, y, z]}>
@@ -47,13 +47,25 @@ function Carcass({ w, h, d, y = 0, z = 0, color, shelves = [], top = true }: { w
   )
 }
 
-/** Hinged door: swings about 100° on the hinge edge; handle on the free edge */
-function SwingDoor({ w, h, at, hinge, open, color, handle = 0.3 }: { w: number; h: number; at: [number, number, number]; hinge: 'l' | 'r'; open: number; color: string; handle?: number }) {
+/** Hinged door: swings about 100° on the hinge edge; handle on the free edge. pane: a frame around this material (a glass door) */
+export function SwingDoor({ w, h, at, hinge, open, color, handle = 0.3, pane }: { w: number; h: number; at: [number, number, number]; hinge: 'l' | 'r'; open: number; color: string; handle?: number; pane?: THREE.Material }) {
   const s = hinge === 'l' ? 1 : -1
   const ref = useEased(open * -s * 1.8)
   return (
     <group ref={ref} position={[at[0] - (s * w) / 2, at[1], at[2]]}>
-      <Box size={[w, h, T]} position={[(s * w) / 2, 0, 0]} color={color} shadow={false} />
+      {pane ? (
+        <>
+          <Box size={[w, h, 0.006]} position={[(s * w) / 2, 0, 0]} material={pane} shadow={false} />
+          {[-1, 1].map((k) => (
+            <Box key={`h${k}`} size={[w, 0.05, T]} position={[(s * w) / 2, (k * (h - 0.05)) / 2, 0]} color={color} shadow={false} />
+          ))}
+          {[-1, 1].map((k) => (
+            <Box key={`v${k}`} size={[0.05, h, T]} position={[(s * w) / 2 + (k * (w - 0.05)) / 2, 0, 0]} color={color} shadow={false} />
+          ))}
+        </>
+      ) : (
+        <Box size={[w, h, T]} position={[(s * w) / 2, 0, 0]} color={color} shadow={false} />
+      )}
       {handle > 0 && <Box size={[0.022, Math.min(handle, h * 0.5), 0.022]} position={[s * (w - 0.045), h * 0.12, 0.02]} color={C.steel} shadow={false} />}
     </group>
   )
@@ -980,15 +992,20 @@ export function TallCabinet({ v }: { v: Visual }) {
   )
 }
 
-export function Stove() {
+/** Stove with a built-in hood above it; without one under a range hood (Visual.opts.hooded) */
+export function Stove({ v }: { v: Visual }) {
   return (
     <group>
       <Box size={[0.74, 0.86, 0.6]} position={[0, 0.43, 0]} color={C.white} />
       <Box size={[0.76, 0.04, 0.62]} position={[0, 0.88, 0]} color={C.ink} />
       {[-0.16, 0.16].flatMap((x) => [-0.13, 0.13].map((z) => <Cyl key={`${x}${z}`} r={0.09} h={0.012} position={[x, 0.905, z]} color={C.inkSoft} shadow={false} />))}
       <Box size={[0.6, 0.42, 0.02]} position={[0, 0.42, 0.305]} color={C.ink} shadow={false} />
-      <Box size={[0.76, 0.12, 0.48]} position={[0, 1.82, -0.06]} color={C.steel} />
-      <Box size={[0.28, 0.68, 0.26]} position={[0, 2.22, -0.16]} color={C.steel} />
+      {!v.opts.hooded && (
+        <>
+          <Box size={[0.76, 0.12, 0.48]} position={[0, 1.82, -0.06]} color={C.steel} />
+          <Box size={[0.28, 0.68, 0.26]} position={[0, 2.22, -0.16]} color={C.steel} />
+        </>
+      )}
     </group>
   )
 }

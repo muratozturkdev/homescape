@@ -67,6 +67,15 @@ export const INTERIOR: Partial<Record<ItemKind, Compartment[]>> = {
     { label: t('Shelf {n}', { n: 3 }), y: 1.045, h: 0.45, z0: -0.14, z1: 0.16 },
     { label: t('Shelf {n}', { n: 4 }), y: 1.545, h: 0.4, z0: -0.14, z1: 0.16 },
   ],
+  // kit/rooms.tsx
+  sideboard: [{ label: t('Inside the unit'), y: 0.16, h: 0.58, z0: -0.17, z1: 0.17 }],
+  displayCabinet: [
+    { label: t('Shelf {n}', { n: 1 }), y: 0.1, h: 0.45, z0: -0.16, z1: 0.15 },
+    { label: t('Shelf {n}', { n: 2 }), y: 0.58, h: 0.41, z0: -0.16, z1: 0.15 },
+    { label: t('Shelf {n}', { n: 3 }), y: 1.02, h: 0.41, z0: -0.16, z1: 0.15 },
+    { label: t('Shelf {n}', { n: 4 }), y: 1.46, h: 0.43, z0: -0.16, z1: 0.15 },
+  ],
+  toyBox: [{ label: t('Inside the box'), y: 0.04, h: 0.35, z0: -0.18, z1: 0.18 }],
 }
 
 const side = { z0: -0.27, z1: 0.27 }

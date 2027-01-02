@@ -5,6 +5,7 @@ import { CATALOG, sizeOf } from './catalog'
 import { counterSink } from './counter'
 import { APERTURE_INSET, besideDoor, doorSides, exteriorSide, frontDoor, inRoom, isOutdoor, rectsOf, roomAt } from './geometry'
 import { buildPetGrid, findPath, gridRoom, isFree, nearestFree, type PetGrid } from './pets'
+import { deskHeight } from './household'
 import { roomSensors, sensorKind, sensorRoom } from './roomSensors'
 import { isSectional, sofaSeats } from './sofa'
 import type { Item, ItemKind, Level, Room } from './types'
@@ -189,6 +190,8 @@ const SEAT = {
   chair: { z: 0.02, y: 0.495, lean: 0 },
   gamingChair: { z: 0.02, y: 0.505, lean: 0.12 },
   officeChair: { z: 0.02, y: 0.5, lean: 0.1 },
+  recliner: { z: 0.1, y: 0.45, lean: 0.14 },
+  rockingChair: { z: 0.06, y: 0.455, lean: 0.16 },
 }
 
 /** Seats: sofa (2-3), armchair, chair, gaming chair, office chair. The person faces the item's local +z. */
@@ -207,7 +210,7 @@ export function seats(level: Level, room: Room): Spot[] {
       // Cushion top 0.49 m, the middle of the cushions (0.595 apart); the person sits on the cushion, leaning back slightly
       const n = (it.len ?? CATALOG.sofa.size[0]) >= 2 ? 3 : 2
       for (let k = 0; k < n; k++) out.push({ ...local(it, (k - (n - 1) / 2) * 0.595, 0.15), y: base + 0.48, lean: 0.12, rot: it.rot, pose: 'sit', roomId: room.id, use: 'sofa' })
-    } else if (it.kind === 'armchair' || it.kind === 'chair' || it.kind === 'gamingChair' || it.kind === 'officeChair') {
+    } else if (it.kind === 'armchair' || it.kind === 'chair' || it.kind === 'gamingChair' || it.kind === 'officeChair' || it.kind === 'recliner' || it.kind === 'rockingChair') {
       const s = SEAT[it.kind]
       out.push({ ...local(it, 0, s.z), y: base + s.y, lean: s.lean, rot: it.rot, pose: 'sit', roomId: room.id, use: it.kind })
     }
@@ -223,7 +226,7 @@ export function seats(level: Level, room: Room): Spot[] {
 function tvSeats(level: Level, room: Room, entities: Entities): Spot[] {
   const tvs = itemsIn(level, room).filter((i) => i.kind === 'tv' && tvIsOn(i, entities))
   if (!tvs.length) return []
-  const work = itemsIn(level, room).filter((i) => ['desk', 'computer', 'monitor', 'diningTable', 'roundTable'].includes(i.kind))
+  const work = itemsIn(level, room).filter((i) => ['desk', 'standingDesk', 'computer', 'monitor', 'diningTable', 'roundTable'].includes(i.kind))
   return seats(level, room)
     .filter((s) => s.use !== 'gamingChair' && !work.some((w) => Math.hypot(w.x - s.x, w.z - s.z) < 1.2))
     .map((s) => {
@@ -259,7 +262,7 @@ function toiletSpots(level: Level, room: Room): Spot[] {
  * with a built-in sink has two: in front of the sink (dishes, 'sink') and a free part of the counter away from the sink
  * (chopping, 'kitchenCounter').
  */
-const WORK = ['kitchenCounter', 'kitchenIsland', 'sink', 'stove', 'washbasin', 'fridge', 'washer', 'mirrorCabinet', 'dresser']
+const WORK = ['kitchenCounter', 'kitchenIsland', 'sink', 'stove', 'washbasin', 'doubleWashbasin', 'fridge', 'washer', 'mirrorCabinet', 'dresser']
 function workSpots(level: Level, room: Room): Spot[] {
   // An island is worked at from its cabinet side, like a counter (chopping, 'kitchenCounter')
   const spot = (it: Item, x: number, use: ItemKind): Spot => ({ ...local(it, x, sizeOf(it.kind, it.len, it.len2)[1] / 2 + 0.38), y: 0, rot: it.rot + Math.PI, pose: 'stand', roomId: room.id, use })
@@ -267,6 +270,8 @@ function workSpots(level: Level, room: Room): Spot[] {
     .filter((i) => WORK.includes(i.kind))
     .flatMap((it) => {
       const sink = counterSink(level.items, it)
+      // Two people fit at a double washbasin, one at each bowl
+      if (it.kind === 'doubleWashbasin') return [spot(it, -0.33, 'washbasin'), spot(it, 0.33, 'washbasin')]
       const work = it.kind === 'kitchenIsland' ? 'kitchenCounter' : it.kind
       if (sink == null) return [spot(it, 0, work)]
       const L = sizeOf(it.kind, it.len)[0]
@@ -282,7 +287,7 @@ function centre(room: Room): Spot {
   return { x: r.x + r.w / 2, z: r.z + r.d / 2, y: 0, rot: 0, pose: 'stand', roomId: room.id }
 }
 
-/** Beds: two spots in a double bed, one in a single; on the back, head at the headboard (local -z). */
+/** Beds: two spots in a double bed, one in a single and in the lower bunk; on the back, head at the headboard (local -z). */
 function bedSpots(level: Level): Spot[] {
   const out: Spot[] = []
   for (const it of level.items.filter((i) => i.kind === 'bed')) {
@@ -290,6 +295,7 @@ function bedSpots(level: Level): Spot[] {
     const lx = sizeOf('bed', it.len)[0] >= 1.3 ? [-0.38, 0.38] : [0]
     for (const x of lx) out.push({ ...local(it, x, 0), y: 0.56, rot: it.rot, pose: 'lie', roomId, use: 'bed' })
   }
+  for (const it of level.items.filter((i) => i.kind === 'bunkBed')) out.push({ ...local(it, 0, 0), y: 0.47, rot: it.rot, pose: 'lie', roomId: roomAt(level.rooms, it.x, it.z)?.id ?? null, use: 'bed' })
   return out
 }
 
@@ -505,7 +511,7 @@ export function desksInUse(level: Level, entities: Entities, registry: HaRegistr
     const room = level.rooms.find((r) => r.id === sensorRoom(level, registry, e.entity_id))
     if (!room) continue
     const inside = itemsIn(level, room)
-    const at = inside.find((i) => COMPUTERS.includes(i.kind)) ?? inside.find((i) => i.kind === 'desk')
+    const at = inside.find((i) => COMPUTERS.includes(i.kind)) ?? inside.find((i) => DESKS.includes(i.kind))
     out.push({ roomId: room.id, at: changedAt(e.entity_id), anchor: at && { x: at.x, z: at.z } })
   }
   out.sort((a, b) => b.at - a.at)
@@ -514,16 +520,21 @@ export function desksInUse(level: Level, entities: Entities, registry: HaRegistr
   return out.filter((d, k) => !out.slice(0, k).some((p) => same(p, d)))
 }
 
-/** At the computer: a free seat near the computer; without a chair, standing in front of the desk, facing it. */
-function deskSpot(level: Level, room: Room, used: Set<string>, anchor?: { x: number; z: number }): Spot {
+const DESKS: ItemKind[] = ['desk', 'standingDesk']
+/** A standing desk whose top is up: its person works standing */
+const raised = (it: Item, entities: Entities) => it.kind === 'standingDesk' && deskHeight(bindingsOf(it).flatMap((id) => entities[id] ?? [])) > 0.95
+
+/** At the computer: a free seat near the computer; without a chair, or at a raised standing desk, standing in front of the desk, facing it. */
+function deskSpot(level: Level, room: Room, used: Set<string>, entities: Entities, anchor?: { x: number; z: number }): Spot {
   if (anchor) {
-    const seat = seatNear(level, room, used, anchor)
+    const up = itemsIn(level, room).some((i) => raised(i, entities) && Math.hypot(i.x - anchor.x, i.z - anchor.z) < 1.2)
+    const seat = up ? null : seatNear(level, room, used, anchor)
     if (seat) return seat
     const desk = itemsIn(level, room)
-      .filter((i) => i.kind === 'desk' && Math.hypot(i.x - anchor.x, i.z - anchor.z) < 1.2)
+      .filter((i) => DESKS.includes(i.kind) && Math.hypot(i.x - anchor.x, i.z - anchor.z) < 1.2)
       .sort((a, b) => Math.hypot(a.x - anchor.x, a.z - anchor.z) - Math.hypot(b.x - anchor.x, b.z - anchor.z))[0]
     if (desk) {
-      const s: Spot = { ...local(desk, 0, sizeOf('desk', desk.len)[1] / 2 + 0.38), y: 0, rot: desk.rot + Math.PI, pose: 'stand', roomId: room.id, use: 'desk' }
+      const s: Spot = { ...local(desk, 0, sizeOf(desk.kind, desk.len)[1] / 2 + 0.38), y: 0, rot: desk.rot + Math.PI, pose: 'stand', roomId: room.id, use: 'desk' }
       if (!used.has(key(s))) return s
     }
   }
@@ -568,10 +579,10 @@ function roamSpots(level: Level, entities: Entities, now: number, lit: string[])
     const near = (s: Spot, kinds: ItemKind[], r: number) => itemsIn(level, room).some((i) => kinds.includes(i.kind) && Math.hypot(i.x - s.x, i.z - s.z) < r)
     const add = (s: Spot, w: number) => w > 0 && out.push({ s, w: w * boost })
     for (const s of seats(level, room)) {
-      if (s.use === 'sofa' || s.use === 'armchair') add(s, tv ? 4 : 2.5)
+      if (s.use === 'sofa' || s.use === 'armchair' || s.use === 'recliner' || s.use === 'rockingChair') add(s, tv ? 4 : 2.5)
       else if (s.use === 'gamingChair') add(s, day ? 2 : 1.2)
       else if (near(s, ['diningTable', 'roundTable'], 1.3)) add(s, meal ? 4 : 0.5)
-      else if (near(s, ['desk', 'computer', 'monitor'], 1.4)) add(s, day ? 2.2 : 1)
+      else if (near(s, ['desk', 'standingDesk', 'computer', 'monitor'], 1.4)) add(s, day ? 2.2 : 1)
       else add(s, 1)
     }
     for (const s of workSpots(level, room)) {
@@ -668,7 +679,7 @@ export function planPeople({ level, entities, registry, alarm, now, residents, p
   for (const d of desks) {
     if (spots.length >= count) break
     const room = roomOf(d.roomId)
-    if (room) take(deskSpot(level, room, used, d.anchor))
+    if (room) take(deskSpot(level, room, used, entities, d.anchor))
   }
   const sinceOf = new Map(signals.map((s) => [s.roomId, s.since]))
   const visit = (id: string) => {
@@ -760,6 +771,8 @@ export function activityFor(s: Spot, k: number, level: Level, entities: Entities
       return slot % 2 ? 'read' : 'phone'
     case 'sofa':
     case 'armchair':
+    case 'recliner':
+    case 'rockingChair':
       // while watching TV, snacks from a bowl and sips from a mug now and then (in the tv pose)
       if (room && tvOn(level, room, entities)) return tick % 3 === 1 ? 'snack' : 'tv'
       return slot % 2 ? 'read' : 'phone'

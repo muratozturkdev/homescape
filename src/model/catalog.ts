@@ -383,6 +383,66 @@ export const CATALOG: Record<ItemKind, KindMeta> = {
   skylight: { label: t('Skylight'), group: 'structure', domains: ['cover', 'binary_sensor'], size: [0.8, 1.2], labelY: 2.75 },
   // Column from the floor to the ceiling, round or square
   column: { label: t('Column'), group: 'structure', domains: [], size: [0.35, 0.35], labelY: 2.75 },
+
+  // Kitchen, heating and utilities, kids' room, living room and bathroom (kit/rooms.tsx)
+  // Range hood over a stove: its lamps follow a light, the steam is drawn up while the fan runs; the stove below hides its own
+  rangeHood: { label: t('Range hood'), group: 'appliance', domains: ['light', 'fan', 'switch'], size: [0.76, 0.5], labelY: 2.65, wall: true },
+  // Stand mixer on a counter: the whisk turns while on
+  standMixer: { label: t('Stand mixer'), group: 'appliance', domains: ['switch', 'fan'], size: [0.22, 0.36], labelY: 0.55 },
+  // Dish rack on a counter
+  dishRack: { label: t('Dish rack'), group: 'appliance', domains: [], size: [0.46, 0.34], labelY: 0.45 },
+  // Heat pump outdoor unit: the fan turns while it works, a light strip for heating and cooling
+  heatPump: { label: t('Heat pump'), group: 'climate', domains: ['climate', 'water_heater', 'switch', 'sensor'], size: [1.2, 0.42], labelY: 1.15, wall: true },
+  // Water and gas meter with the bound reading on their display
+  waterMeter: { label: t('Water meter'), group: 'device', domains: ['sensor'], size: [0.46, 0.14], labelY: 0.95, wall: true },
+  gasMeter: { label: t('Gas meter'), group: 'device', domains: ['sensor'], size: [0.32, 0.18], labelY: 1.85, wall: true },
+  // Breaker panel: each bound switch or sensor is a breaker
+  breakerPanel: { label: t('Breaker panel'), group: 'device', domains: ['binary_sensor', 'switch', 'sensor'], size: [0.44, 0.1], labelY: 2.1, wall: true },
+  // Underfloor heating: pipe loops that glow while heating; flat, everything goes on top of it
+  underfloorHeating: { label: t('Underfloor heating'), group: 'climate', domains: ['climate', 'switch', 'sensor'], size: [3, 2.5], labelY: 0.5 },
+  bunkBed: { label: t('Bunk bed'), group: 'furniture', domains: [], size: [1.06, 2.12], labelY: 2.05 },
+  highChair: { label: t('High chair'), group: 'furniture', domains: [], size: [0.52, 0.58], labelY: 1.25 },
+  changingTable: { label: t('Changing table'), group: 'furniture', domains: [], size: [0.92, 0.54], labelY: 1.25, wall: true },
+  stroller: { label: t('Stroller'), group: 'furniture', domains: [], size: [0.56, 0.94], labelY: 1.25 },
+  // Toy box: the lid opens (model/containers.ts)
+  toyBox: { label: t('Toy box'), group: 'furniture', domains: [], size: [0.82, 0.48], labelY: 0.75 },
+  // Play tent (a tepee) with fairy lights
+  playTent: { label: t('Play tent'), group: 'furniture', domains: ['light', 'switch'], size: [1.2, 1.2], labelY: 1.85 },
+  // Standing desk: the top goes up and down with the bound motor or height, and what is on it rides along
+  standingDesk: { label: t('Standing desk'), group: 'furniture', domains: ['cover', 'number', 'input_number', 'sensor', 'switch'], size: [1.4, 0.7], labelY: 1.1 },
+  // Recliner: leans back while its motor is on or open
+  recliner: { label: t('Recliner'), group: 'furniture', domains: ['switch', 'cover'], size: [0.88, 0.95], labelY: 1.25 },
+  rockingChair: { label: t('Rocking chair'), group: 'furniture', domains: [], size: [0.6, 0.9], labelY: 1.25 },
+  sideboard: { label: t('Sideboard'), group: 'furniture', domains: [], size: [1.6, 0.42], labelY: 1.05, wall: true },
+  // Display cabinet with glass doors and a light
+  displayCabinet: { label: t('Display cabinet'), group: 'furniture', domains: ['light', 'switch'], size: [0.96, 0.42], labelY: 2.2, wall: true },
+  roomDivider: { label: t('Room divider'), group: 'furniture', domains: [], size: [1.5, 0.3], labelY: 1.95 },
+  doubleWashbasin: { label: t('Double washbasin'), group: 'bath', domains: [], size: [1.3, 0.48], labelY: 1.2, wall: true },
+  // Corner bathtub: the corner behind it on the left or on the right (Item.variant)
+  cornerBathtub: { label: t('Corner bathtub'), group: 'bath', domains: [], size: [1.4, 1.4], labelY: 0.95, wall: true },
+  bidet: { label: t('Bidet'), group: 'bath', domains: [], size: [0.38, 0.56], labelY: 0.75, wall: true },
+
+  // Hobby and sports, more of the garden (kit/leisure.tsx)
+  poolTable: { label: t('Pool table'), group: 'furniture', domains: [], size: [2.46, 1.38], labelY: 1.15 },
+  tableTennis: { label: t('Table tennis'), group: 'furniture', domains: [], size: [2.74, 1.76], labelY: 1.15 },
+  // Arcade machine: the game runs on its screen while on
+  arcadeMachine: { label: t('Arcade machine'), group: 'media', domains: ['switch', 'media_player'], size: [0.64, 0.78], labelY: 2.05 },
+  dartboard: { label: t('Dartboard'), group: 'decor', domains: [], size: [0.46, 0.06], labelY: 2.2, wall: true },
+  guitar: { label: t('Guitar'), group: 'decor', domains: [], size: [0.42, 0.36], labelY: 1.4 },
+  drumKit: { label: t('Drum kit'), group: 'furniture', domains: [], size: [1.66, 1.24], labelY: 1.5 },
+  weightBench: { label: t('Weight bench'), group: 'furniture', domains: [], size: [1.7, 1.36], labelY: 1.4 },
+  // Raised vegetable bed: watered with a valve, the soil follows a moisture sensor
+  vegetableBed: { label: t('Vegetable bed'), group: 'outdoor', domains: ['valve', 'switch', 'sensor'], size: [1.6, 0.9], labelY: 1.35 },
+  // Pizza oven: flames and smoke while on
+  pizzaOven: { label: t('Pizza oven'), group: 'outdoor', domains: ['switch', 'climate', 'sensor'], size: [1, 0.96], labelY: 1.85 },
+  basketballHoop: { label: t('Basketball hoop'), group: 'outdoor', domains: [], size: [1.2, 1.44], labelY: 3.95 },
+  // Playhouse: the windows light up while on
+  playhouse: { label: t('Playhouse'), group: 'outdoor', domains: ['light', 'switch'], size: [1.72, 1.64], labelY: 2.05 },
+  eggChair: { label: t('Hanging egg chair'), group: 'outdoor', domains: [], size: [1.02, 1.06], labelY: 2.25 },
+  firewoodRack: { label: t('Firewood rack'), group: 'outdoor', domains: [], size: [1.4, 0.56], labelY: 1.75 },
+  // Caravan: the windows light up while its light is on
+  caravan: { label: t('Caravan'), group: 'garage', domains: ['light', 'switch', 'climate', 'sensor'], size: [2.24, 5.04], labelY: 3 },
+  snowman: { label: t('Snowman'), group: 'outdoor', domains: [], size: [1.16, 0.76], labelY: 1.85 },
 }
 
 /** Power strip: outlets 7 cm apart; a 2 cm cap on the left, a 6 cm main switch on the right. */
@@ -1124,6 +1184,130 @@ export const OPTIONS: Partial<
     bodyDef: '#a6bc9d',
     note: t('Bind the door sensor or the lock: the doors swing out while the door (or the lock) is open.'),
   },
+  rangeHood: {
+    body: t('Color'),
+    bodyList: [
+      [t('Steel'), '#c9cdd6'],
+      [t('White'), '#ffffff'],
+      [t('Black'), '#2a2c33'],
+      [t('Red'), '#c8323c'],
+    ],
+    bodyDef: '#c9cdd6',
+    note: t('Bind the light and the fan of the hood: the lamps light the stove, and the steam is drawn up while the fan runs.'),
+  },
+  standMixer: { body: t('Color'), bodyList: ACCENT_COLORS, bodyDef: '#e2564b' },
+  heatPump: { note: t('Bind the climate entity, a switch or a power sensor: the fan turns while it works, and the light strip is orange while heating and blue while cooling.') },
+  waterMeter: { note: t('Bind the total consumption and, if you have one, the flow rate: the display shows the reading and the small wheel turns while water flows.') },
+  gasMeter: { note: t('Bind the gas consumption sensor: the display shows its reading.') },
+  breakerPanel: { note: t('Bind the switches or sensors of your circuits: each one is a breaker, in the order you bind them. It is up and green while on, down and amber while off.') },
+  underfloorHeating: { note: t('Bind the thermostat or the switch of the heating circuit: the pipes glow while it heats. Furniture and rugs go on top of it.') },
+  bunkBed: { body: t('Color'), bodyList: BODY_COLORS, bodyDef: '#dcb98c' },
+  highChair: { body: t('Cushion color'), bodyList: PET_COLORS, bodyDef: '#bfe3d4' },
+  changingTable: { body: t('Body color'), bodyDef: '#ffffff' },
+  stroller: { body: t('Color'), bodyList: ACCENT_COLORS, bodyDef: '#3f56e0' },
+  toyBox: { body: t('Color'), bodyList: PET_COLORS, bodyDef: '#9fb0e8' },
+  playTent: { body: t('Color'), bodyList: PET_COLORS, bodyDef: '#efe4cf', note: t('Bind a light or a plug for the fairy lights on the tent.') },
+  standingDesk: {
+    top: t('Top color'),
+    topDef: '#dcb98c',
+    body: t('Frame color'),
+    bodyDef: '#1f2440',
+    note: t('Bind the motor of the desk (a cover), its height (a number or a sensor) or a switch: the top goes up and down with it, and everything on it rides along.'),
+  },
+  recliner: {
+    body: t('Color'),
+    bodyList: [
+      [t('Brown'), '#8a5a3b'],
+      [t('Cream'), '#e9dcc4'],
+      [t('Gray'), '#8d93a8'],
+      [t('Navy'), '#34416c'],
+      [t('Black'), '#2a2c33'],
+    ],
+    bodyDef: '#8a5a3b',
+    note: t('Bind the motor of the chair (a switch or a cover): while it is on, the back goes down and the footrest comes up.'),
+  },
+  rockingChair: { body: t('Frame color'), bodyDef: '#dcb98c' },
+  sideboard: { top: t('Door color'), topDef: '#ecdcc4', body: t('Body color'), bodyList: TOP_COLORS, bodyDef: '#8a5a3b' },
+  displayCabinet: {
+    top: t('Top color'),
+    topDef: '#dcb98c',
+    body: t('Body color'),
+    bodyList: TOP_COLORS,
+    bodyDef: '#ffffff',
+    note: t('Bind a light or a plug for the light inside. The glass doors open, and your own things can stand on the shelves.'),
+  },
+  roomDivider: { top: t('Panel color'), topList: PET_COLORS, topDef: '#efe4cf', body: t('Frame color'), bodyList: TOP_COLORS, bodyDef: '#8a5a3b' },
+  doubleWashbasin: { top: t('Counter color'), topDef: '#ffffff', body: t('Cabinet color'), bodyDef: '#dcb98c' },
+  cornerBathtub: { variantLabel: t('Corner'), variants: [['left', t('Left')], ['right', t('Right')]], variantDef: 'left' },
+  poolTable: {
+    top: t('Frame color'),
+    topDef: '#8a5a3b',
+    body: t('Cloth color'),
+    bodyList: [
+      [t('Green'), '#2b8a63'],
+      [t('Blue'), '#2f62b8'],
+      [t('Red'), '#a83a3a'],
+      [t('Gray'), '#5d6274'],
+    ],
+    bodyDef: '#2b8a63',
+  },
+  tableTennis: {
+    body: t('Top color'),
+    bodyList: [
+      [t('Blue'), '#3f56e0'],
+      [t('Green'), '#2b8a63'],
+      [t('Gray'), '#5d6274'],
+    ],
+    bodyDef: '#3f56e0',
+  },
+  arcadeMachine: { body: t('Color'), bodyList: ACCENT_COLORS, bodyDef: '#3f56e0', note: t('Bind its plug or media player: a game runs on the screen while it is on.') },
+  guitar: {
+    variantLabel: t('Type'),
+    variants: [
+      ['acoustic', t('Acoustic guitar')],
+      ['electric', t('Electric guitar')],
+    ],
+    variantDef: 'acoustic',
+    body: t('Color'),
+    bodyList: [
+      [t('Natural'), '#d9a15c'],
+      [t('Brown'), '#7a4a2c'],
+      [t('Red'), '#c8323c'],
+      [t('Blue'), '#3d6fd6'],
+      [t('Black'), '#2a2c33'],
+    ],
+    bodyDef: '#d9a15c',
+  },
+  drumKit: { body: t('Color'), bodyList: ACCENT_COLORS, bodyDef: '#e2564b' },
+  vegetableBed: { note: t('Bind the valve or pump that waters it and a soil moisture sensor: it is watered while the valve is open, and the soil turns pale when it is dry.') },
+  pizzaOven: {
+    body: t('Color'),
+    bodyList: [
+      [t('Cream'), '#f1e9da'],
+      [t('Terracotta'), '#c4714d'],
+      [t('Gray'), '#a9aebd'],
+    ],
+    bodyDef: '#f1e9da',
+    note: t('Bind its plug or thermostat: it burns and smokes while it is on.'),
+  },
+  playhouse: {
+    body: t('Wall color'),
+    bodyList: [
+      [t('Yellow'), '#f5d77e'],
+      [t('Mint'), '#bfe3d4'],
+      [t('Pink'), '#f2b8c6'],
+      [t('Blue'), '#9fb0e8'],
+      [t('White'), '#ffffff'],
+    ],
+    bodyDef: '#f5d77e',
+    top: t('Roof color'),
+    topList: ACCENT_COLORS,
+    topDef: '#e2564b',
+    note: t('Bind a light or a plug: the windows light up while it is on.'),
+  },
+  eggChair: { body: t('Cushion color'), bodyList: PET_COLORS, bodyDef: '#efe4cf' },
+  caravan: { body: t('Stripe color'), bodyList: ACCENT_COLORS, bodyDef: '#3f56e0', note: t('Bind a light or a plug: the windows light up while it is on.') },
+  snowman: { body: t('Scarf color'), bodyList: ACCENT_COLORS, bodyDef: '#e2564b' },
 }
 
 /** Kinds with adjustable length: length (local x) limits (m); the card shows label when given */
@@ -1153,6 +1337,12 @@ export const RESIZABLE: Partial<Record<ItemKind, { min: number; max: number; lab
   christmasTree: { min: 0.6, max: 5, label: t('Tree height'), def: 2 },
   utilityLight: { min: 0.6, max: 2.4, label: t('Fixture length'), def: 1.2 },
   tree: { min: 0.8, max: 8, label: t('Tree height'), def: 4 },
+  rangeHood: { min: 0.5, max: 1.2, label: t('Width') },
+  underfloorHeating: { min: 0.8, max: 8, label: t('Width') },
+  standingDesk: { min: 1, max: 2.2 },
+  sideboard: { min: 0.8, max: 2.6, label: t('Width') },
+  vegetableBed: { min: 0.8, max: 4, label: t('Length') },
+  firewoodRack: { min: 0.6, max: 3, label: t('Width') },
   // A garden light's len is its height and len2 its width; each model has its own size (gardenLightDimensions)
   gardenLight: { min: 0.15, max: 1.8, label: t('Fixture height'), def: 0.8 },
 }
@@ -1242,6 +1432,7 @@ export const RESIZABLE2: Partial<Record<ItemKind, { min: number; max: number; la
   // Island depth: 0.6 m is cabinets only, anything more is the seating overhang at the back
   kitchenIsland: { min: 0.6, max: 1.4, label: t('Island depth'), def: 0.95 },
   gardenLight: { min: 0.1, max: 0.6, label: t('Fixture width'), def: 0.25 },
+  underfloorHeating: { min: 0.8, max: 8, label: t('Length'), def: 2.5 },
 }
 
 /**
@@ -1299,7 +1490,7 @@ export function sizeOf(kind: ItemKind, len?: number, len2?: number): [number, nu
   // A garden light's len is its height: its footprint is its width (len2), square
   if (kind === 'gardenLight') return [len2 ?? w, len2 ?? d]
   // The second size only for kinds that use it as depth (ceiling strip, rug); the L arm of a counter is computed separately.
-  if (kind === 'ceilingStrip' || kind === 'rug' || kind === 'doormat' || kind === 'pool' || kind === 'kitchenIsland' || kind === 'stairs') return [len ?? w, len2 ?? d]
+  if (kind === 'ceilingStrip' || kind === 'rug' || kind === 'doormat' || kind === 'pool' || kind === 'kitchenIsland' || kind === 'stairs' || kind === 'underfloorHeating') return [len ?? w, len2 ?? d]
   // A garage door: its opening and the frame
   if (kind === 'garageDoor') return [(len ?? GARAGE_DOOR.def) + 0.2, d]
   // A ceiling fan is round: the blade span in both directions

@@ -135,11 +135,11 @@ export const CLEAR: Record<Mover, number> = { cat: 0.1, dog: 0.15, person: 0.18 
 /** Items it can pass under (table, chair); people none */
 const UNDER: Record<Mover, ItemKind[]> = {
   person: [],
-  cat: ['diningTable', 'coffeeTable', 'roundTable', 'desk', 'chair', 'gamingChair', 'outdoorTable', 'lounger', 'swing', 'clothesRack', 'workbench'],
-  dog: ['diningTable', 'desk', 'outdoorTable', 'swing', 'clothesRack'],
+  cat: ['diningTable', 'coffeeTable', 'roundTable', 'desk', 'chair', 'gamingChair', 'outdoorTable', 'lounger', 'swing', 'clothesRack', 'workbench', 'standingDesk', 'poolTable', 'tableTennis', 'highChair', 'rockingChair'],
+  dog: ['diningTable', 'desk', 'outdoorTable', 'swing', 'clothesRack', 'standingDesk', 'poolTable', 'tableTennis'],
 }
 /** Items that can be walked over or through */
-const PASS: ItemKind[] = ['rug', 'doormat', 'robotVacuum', 'lawnMower', 'leakSensor', 'sprinkler', 'door', 'window', 'garageDoor', 'stringLights', 'gardenLight', 'parasol', 'cat', 'dog', 'petToy', 'stairs']
+const PASS: ItemKind[] = ['rug', 'doormat', 'robotVacuum', 'lawnMower', 'leakSensor', 'sprinkler', 'door', 'window', 'garageDoor', 'stringLights', 'gardenLight', 'parasol', 'cat', 'dog', 'petToy', 'stairs', 'underfloorHeating']
 
 /** Area with walls or railings: indoor room, garage, balcony, terrace (not gardens and similar open ground) */
 const solid = (r: Room) => !isOutdoor(r) || r.type === 'balcony' || r.type === 'terrace'
@@ -512,6 +512,13 @@ export function petPlaces(level: Level, species: Species): PetPlace[] {
       }
       case 'armchair':
         if (cat) add(it, 'nap', 0, 0.1, 0.44, it.rot, 'curl')
+        break
+      case 'recliner':
+      case 'rockingChair':
+        if (cat) add(it, 'nap', 0, 0.08, 0.46, it.rot, 'curl')
+        break
+      case 'bunkBed':
+        add(it, 'nap', 0, 0.55, 0.47, it.rot + Math.PI / 2, cat ? 'curl' : 'lie')
         break
       case 'bed':
         add(it, 'nap', cat ? 0.35 : 0, 0.62, 0.54, it.rot + Math.PI / 2, cat ? 'curl' : 'lie')

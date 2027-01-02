@@ -89,6 +89,11 @@ export function Ball({
   return <mesh castShadow={shadow} receiveShadow material={material ?? mat(color, { flat })} geometry={icoGeo(r, detail)} {...rest} />
 }
 
+/** Mesh with a ready geometry and material (merged parts, kit/merge.ts). */
+export function M({ g, m, shadow = true, ...rest }: Omit<MeshProps, 'geometry'> & { g: THREE.BufferGeometry; m: THREE.Material; shadow?: boolean }) {
+  return <mesh geometry={g} material={m} castShadow={shadow} receiveShadow {...rest} />
+}
+
 /** Seeded random number generator: same result on every load. */
 export function rng(seed = 1) {
   let s = seed >>> 0 || 1

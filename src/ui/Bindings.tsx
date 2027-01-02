@@ -53,6 +53,18 @@ const COMPANION: Partial<Record<ItemKind, string[]>> = {
   tallCabinet: ['power', 'energy', 'temperature', 'switch'],
   wallFan: ['fan', 'switch', 'temperature'],
   deskFan: ['fan', 'switch', 'temperature'],
+  rangeHood: ['light', 'fan', 'switch', 'power'],
+  heatPump: ['power', 'energy', 'temperature'],
+  waterMeter: ['water', 'volume_flow_rate'],
+  gasMeter: ['gas'],
+  breakerPanel: ['switch', 'power', 'current', 'energy'],
+  underfloorHeating: ['climate', 'temperature'],
+  standingDesk: ['distance', 'occupancy', 'power'],
+  doubleWashbasin: ['moisture'],
+  cornerBathtub: ['moisture', 'humidity'],
+  vegetableBed: ['valve', 'moisture', 'temperature'],
+  pizzaOven: ['temperature', 'power'],
+  caravan: ['light', 'temperature', 'battery'],
 }
 
 /** Suggestion score: a domain that fits the kind +3, a good companion +2, in the same HA area as the room +2. */

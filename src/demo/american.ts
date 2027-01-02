@@ -226,7 +226,7 @@ function groundFloor(): Level {
   put('chair', 1.25, 4.3, PI)
   put('chair', 1.95, 4.3, PI)
   put('chair', 0.4, 3.6, PI / 2)
-  put('chair', 2.8, 3.6, -PI / 2)
+  put('highChair', 2.8, 3.6, -PI / 2)
   put('pendant', 1.6, 3.6, 0, bind('light.us_kitchen_dining'))
   for (const x of [-0.2, 1.2, 2.6]) put('downlight', x, 1.15, 0, { ...bind('light.us_kitchen_downlights'), group: 'us-grp-kitchen-spots', beam: 70 })
   put('smokeDetector', -0.6, 2.2, 0, { ...bind('binary_sensor.us_kitchen_gas'), variant: 'gas' })
@@ -527,6 +527,41 @@ function groundFloor(): Level {
   /* --- structure: a column at the corner of the porch --- */
   put('column', -3.7, 11.9, 0)
 
+  /* --- kitchen and dining: a range hood over the stove, a stand mixer, a dish rack on the island, a china cabinet --- */
+  wall(kitchen, 'left', 1.45, 'rangeHood', bind('light.us_range_hood', 'fan.us_range_hood'))
+  put('standMixer', 3.99, 1.52, -PI / 2, { ...bind('switch.us_stand_mixer'), y: ON_COUNTER })
+  put('dishRack', 5.15, 3.65, PI, { y: ON_COUNTER })
+  wall(kitchen, 'left', 4.05, 'displayCabinet', { ...bind('light.us_china_cabinet'), body: '#3a3f5c', top: '#ecdcc4' })
+
+  /* --- family room: a sideboard behind the sofa --- */
+  wall(family, 'back', -4.75, 'sideboard')
+
+  /* --- utilities: water and gas meter, breaker panel, a drum kit and a dartboard in the garage, a heat pump in the side yard --- */
+  wall(garage, 'right', 3.85, 'waterMeter', bind('sensor.us_water_total', 'sensor.us_water_flow'))
+  wall(garage, 'left', 5.6, 'gasMeter', bind('sensor.us_gas_total'))
+  wall(garage, 'left', 6.75, 'breakerPanel', bind('switch.us_ev_charger', 'switch.us_dishwasher', 'switch.us_washer', 'switch.us_dryer', 'switch.us_pool_pump', 'switch.us_hot_tub', 'switch.us_garage_heater', 'switch.us_server_rack'))
+  wall(garage, 'front', 9.25, 'dartboard')
+  put('drumKit', 9.55, 6.75, PI / 2)
+  wall(side, 'left', 6.7, 'heatPump', bind('climate.us_heat_pump'))
+
+  /* --- porch and deck: a rocking chair, a stroller, a pool table on the deck --- */
+  put('rockingChair', -1.2, 10.75, 0, { body: '#ffffff' })
+  put('stroller', -2.5, 11.65, PI / 2)
+  put('poolTable', -1.7, -2.75, 0)
+
+  /* --- garden: a vegetable bed, a pizza oven by the deck, an egg chair, a playhouse, a firewood rack, a basketball hoop on the driveway --- */
+  put('vegetableBed', 4.1, -2.9, 0, { ...bind('valve.us_vegetable_bed', 'sensor.us_vegetable_soil'), len: 2 })
+  put('pizzaOven', 2.1, -1.2, -PI / 2, bind('switch.us_pizza_oven'))
+  put('eggChair', 2.3, -3, -PI / 2)
+  put('playhouse', -6.7, -5.5, 0, bind('light.us_playhouse'))
+  put('firewoodRack', 14.6, 6.4, -PI / 2, { len: 1.8 })
+  put('basketballHoop', 6.85, 13.4, PI / 2)
+  put('snowman', 2.6, 14.6, 0)
+
+  /* --- neighbors: a caravan, a table tennis table in the park --- */
+  put('caravan', 17.2, 0.6, 0, bind('light.us_caravan'))
+  put('tableTennis', 14, 32.6, 0, { body: '#2b8a63' })
+
   return { id: `${AMERICAN_LEVEL}-0`, name: t('Ground floor'), elevation: 0, rooms, items }
 }
 
@@ -575,7 +610,6 @@ function upperFloor(): Level {
   wall(master, 'right', 7.1, 'tv', { ...bind('media_player.us_master_tv'), variant: 'wall', y: 0.15 })
   wall(master, 'back', -5.6, 'dresser', { ...bind('light.us_master_dresser'), top: '#ffffff', body: '#8a5a3b' })
   put('diffuser', -5.25, 4.3, 0, { ...bind('humidifier.us_master_diffuser', 'light.us_master_diffuser_light'), y: 0.81, led: 'strip' })
-  put('armchair', -2.5, 9.3, PI)
   put('floorLamp', -3.35, 9.6, 0, bind('light.us_master_floor_lamp'))
   put('airPurifier', -6.6, 4.45, 0, bind('fan.us_master_air_purifier', 'sensor.us_master_pm25'))
   put('ceilingFan', -4.3, 7, 0, { ...bind('fan.us_master_ceiling_fan', 'light.us_master_fan_light'), len: 1.4, variant: '4', led: 'under', top: '#7a5236', body: '#2a2c33' })
@@ -586,17 +620,16 @@ function upperFloor(): Level {
   wall(master, 'back', -3.3, 'tempSensor', bind('sensor.us_master_temperature', 'sensor.us_master_humidity'))
   wall(master, 'right', 9.4, 'motionSensor', bind('binary_sensor.us_master_motion'))
 
-  /* --- master bath: bathtub, shower cabin, double vanity, medicine cabinet, toilet, towel warmer --- */
+  /* --- master bath: corner bathtub, shower cabin, double washbasin, medicine cabinet, toilet, towel warmer --- */
   wall(ensuite, 'front', -4.4, 'door')
-  wall(ensuite, 'back', -6.15, 'bathtub')
+  wall(ensuite, 'back', -6.24, 'cornerBathtub')
   wall(ensuite, 'back', -6.05, 'window', { variant: 'zebra', len: 1, body: '#ffffff' })
   wall(ensuite, 'back', -4, 'shower', { shape: 'square', hinge: 'right' })
-  wall(ensuite, 'left', 2, 'washbasin')
-  wall(ensuite, 'left', 2.8, 'washbasin')
+  wall(ensuite, 'left', 2.4, 'doubleWashbasin')
   wall(ensuite, 'left', 2, 'mirrorCabinet', bind('light.us_ensuite_cabinet'))
   wall(ensuite, 'left', 2.8, 'mirrorLight', bind('light.us_ensuite_mirror'))
-  put('soapDispenser', -6.66, 2.2, PI / 2, { y: 0.8 })
-  put('soapDispenser', -6.66, 3, PI / 2, { y: 0.8 })
+  put('soapDispenser', -6.72, 2.4, PI / 2, { y: 0.8 })
+  put('soapDispenser', -6.72, 2.95, PI / 2, { y: 0.8 })
   wall(ensuite, 'right', 2, 'toilet')
   wall(ensuite, 'right', 1.3, 'towelWarmer', bind('switch.us_ensuite_towel_warmer'))
   wall(ensuite, 'back', -4.9, 'wallFan', bind('fan.us_ensuite_exhaust'))
@@ -624,8 +657,8 @@ function upperFloor(): Level {
   wall(bath, 'left', 2.7, 'towelWarmer', bind('switch.us_bath_towel_warmer'))
   put('ceilingLight', 0, 1.6, 0, { ...bind('light.us_hall_bath'), variant: 'round' })
 
-  /* --- Ethan's room (gamer): desk, gaming chair, RGB lights, Xbox --- */
-  put('bed', 4.6, 5 + WALL_IN + 1.05 + 0.02, 0, { led: 'none' })
+  /* --- Ethan's room (gamer): bunk bed, desk, gaming chair, RGB lights, Xbox --- */
+  put('bunkBed', 4.85, 5 + WALL_IN + 1.06 + 0.02, 0)
   put('nightstand', 5.72, 5.27, 0)
   put('humidifier', 5.6, 5.27, 0, { y: 0.48 })
   wall(ethan, 'front', 3.3, 'desk', { len: 1.6, drawers: 'right', top: '#1f2440', body: '#1f2440' })
@@ -674,7 +707,7 @@ function upperFloor(): Level {
   wall(bonus, 'right', 6.9, 'window', { variant: 'curtain', len: 1.2, body: '#dcb98c' })
   wall(bonus, 'front', 9, 'window', { variant: 'curtain', len: 1.4, body: '#dcb98c' })
   wall(bonus, 'left', 7, 'tvUnit', { len: 1.4, top: '#8a5a3b', body: '#8a5a3b' })
-  wall(bonus, 'right', 4.6, 'desk', { len: 1.2, top: '#dcb98c', body: '#2a2c33' })
+  wall(bonus, 'right', 4.6, 'standingDesk', { ...bind('number.us_desk_height'), len: 1.2 })
   put('ceilingLight', 8.5, 6.75, 0, { ...bind('light.us_bonus'), variant: 'round' })
 
   /* --- home gym over the laundry room: through the bonus room --- */
@@ -735,6 +768,24 @@ function upperFloor(): Level {
 
   /* --- structure: a skylight over the hall --- */
   put('skylight', 0.6, 5.45, 0, bind('cover.us_hall_skylight'))
+
+  /* --- master bedroom and bath: a recliner in the reading corner, a changing table by the crib, a folding screen; a bidet, a heated floor --- */
+  put('recliner', -2.5, 9.25, PI, bind('switch.us_recliner'))
+  wall(master, 'back', -3.45, 'changingTable')
+  put('roomDivider', -2.5, 7.9, 0)
+  wall(ensuite, 'right', 2.65, 'bidet')
+  put('underfloorHeating', -5.3, 2.3, 0, { ...bind('climate.us_ensuite_floor'), len: 2.4, len2: 2.8 })
+
+  /* --- kids' rooms: a toy box and a play tent in Mia's room, an arcade machine and a guitar in Ethan's --- */
+  put('toyBox', 1.87, 2.65, PI / 2, { body: '#f2b8c6' })
+  put('playTent', 4.6, 3.45, 0, bind('light.us_play_tent'))
+  put('arcadeMachine', 3.95, 5.48, 0, bind('switch.us_arcade'))
+  put('guitar', 2.95, 5.35, 0, { variant: 'electric', body: '#c8323c' })
+
+  /* --- bonus room: a weight bench, a monitor and a lamp on the standing desk --- */
+  put('weightBench', 9.85, 6.3, 0)
+  put('monitor', 10.72, 4.6, -PI / 2, { y: 0.75 })
+  put('tableLamp', 10.7, 5.05, -PI / 2, { ...bind('light.us_bonus_desk_lamp'), y: 0.75 })
 
   return { id: `${AMERICAN_LEVEL}-1`, name: t('Floor 1'), elevation: 1, rooms, items }
 }
@@ -1033,5 +1084,25 @@ export function americanEntities(): HassEntity[] {
     light('us_ethan_panels', t('Ethan Light Panels'), true, rgb(180, [143, 124, 255])),
     light('us_bonus_neon', t('Bonus Room Neon Sign'), true, rgb(220, [255, 79, 163])),
     light('us_deck_floodlight', t('Deck Floodlight'), false),
+    // kitchen and hobby packs (kit/rooms.tsx, kit/leisure.tsx)
+    light('us_range_hood', t('Range Hood Light'), true, warm(220, 3000)),
+    ent('fan.us_range_hood', 'on', t('Range Hood Fan'), { percentage: 33, percentage_step: 33, supported_features: 1 }, 6),
+    sw('us_stand_mixer', t('Stand mixer'), false),
+    light('us_china_cabinet', t('China Cabinet Light'), true, warm(150, 2700)),
+    sensor('us_water_total', t('Water meter'), 482.31, 'water', 'm³'),
+    sensor('us_water_flow', t('Water Flow'), 6.2, 'volume_flow_rate', 'L/min'),
+    sensor('us_gas_total', t('Gas meter'), 1204.6, 'gas', 'm³'),
+    ent('climate.us_heat_pump', 'heat', t('Heat pump'), { hvac_modes: ['off', 'heat', 'cool'], hvac_action: 'heating', current_temperature: 38, temperature: 42, supported_features: 1 }),
+    ent('climate.us_ensuite_floor', 'heat', t('Master Bath Floor Heating'), { hvac_modes: ['off', 'heat'], hvac_action: 'heating', current_temperature: 23.5, temperature: 25, supported_features: 1 }),
+    ent('number.us_desk_height', '112', t('Standing Desk Height'), { min: 62, max: 128, step: 1, unit_of_measurement: 'cm' }),
+    light('us_bonus_desk_lamp', t('Bonus Room Desk Lamp'), true, warm(170, 3000)),
+    sw('us_recliner', t('Recliner'), false),
+    light('us_play_tent', t('Play Tent Lights'), true, warm(150, 2400)),
+    sw('us_arcade', t('Arcade machine'), true),
+    ent('valve.us_vegetable_bed', 'closed', t('Vegetable Bed Drip'), { current_position: 0, reports_position: false, supported_features: 3 }),
+    sensor('us_vegetable_soil', t('Vegetable Bed Soil Moisture'), 41, 'moisture', '%'),
+    sw('us_pizza_oven', t('Pizza oven'), false),
+    light('us_playhouse', t('Playhouse Light'), true, warm(140, 2400)),
+    light('us_caravan', t('Caravan Light'), true, warm(160, 2700)),
   ]
 }

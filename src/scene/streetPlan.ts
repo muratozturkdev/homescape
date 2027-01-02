@@ -62,7 +62,7 @@ export interface StreetNet {
 }
 
 /** Flat items cars drive over */
-const FLAT: ItemKind[] = ['manhole', 'speedBump', 'rug', 'doormat', 'steppingStones', 'leakSensor', 'sprinkler', 'gardenLight', 'robotVacuum', 'lawnMower', 'cat', 'dog', 'petToy']
+const FLAT: ItemKind[] = ['manhole', 'speedBump', 'rug', 'doormat', 'steppingStones', 'leakSensor', 'sprinkler', 'gardenLight', 'robotVacuum', 'lawnMower', 'cat', 'dog', 'petToy', 'underfloorHeating']
 
 const SNIFF: ItemKind[] = ['streetTree', 'tree', 'hydrant', 'streetLamp', 'bollard', 'utilityPole', 'planter', 'streetBin', 'trafficSign', 'bush']
 

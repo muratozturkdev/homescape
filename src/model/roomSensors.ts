@@ -23,6 +23,7 @@ const OWN_CLIMATE = new Set<ItemKind>([
   'dishwasher', 'washer', 'dryer', 'waterHeater', 'waterValve', 'pool', 'hotTub', 'sauna', 'aquarium', 'fishbowl', 'grill', 'woodStove', 'firePit',
   'computer', 'nas', 'router', 'serverRack', 'ups', 'printer', 'phone', 'plug', 'powerStrip', 'powerMeter', 'solarInverter', 'solarPanel', 'homeBattery', 'evCharger', 'generator', 'car', 'acOutdoor', 'weatherStation',
   'rainBarrel', 'greenhouse', 'chickenCoop', 'petCage', 'robotVacuum', 'lawnMower',
+  'heatPump', 'underfloorHeating', 'waterMeter', 'gasMeter', 'breakerPanel', 'vegetableBed', 'pizzaOven', 'caravan',
 ])
 
 export function sensorKind(e: HassEntity): SensorKind | null {
