@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.9.0
+
+- **Energy view**: solar, battery, grid and the largest devices as flows through the house, and what the home uses
+  right now. It reads the power sensors of Home Assistant's Energy settings, or the ones in your plan. The lightning
+  button, or "Show in 3D" on the Dashboard.
+- **Warnings**: a water leak, smoke, gas or carbon monoxide shows a red strip with the room. Windows left open in the
+  rain and low batteries are small notes. Closed, a warning stays away until it is over.
+- **Wall tablet mode**: when nobody touches the tablet, Homescape returns to your home view (3D or Dashboard), and at
+  night the screen dims. The tablet button in the top bar.
+- **Vacuum this room**: send a robot vacuum to a room from the room's card, or to several rooms from its own. It needs
+  a vacuum whose map is matched to your areas in Home Assistant.
+- **Last 24 hours** on the card of a device: a graph for values, a strip for states.
+- **Live cameras**: the card of a camera plays its live picture.
+- **Wall colors and new floors**: a color for the walls of each room, and seven new floors: walnut, herringbone,
+  marble, terrazzo, checkered, terracotta and slate.
+- **38 new items**. Kitchen: range hood, stand mixer, dish rack. Utilities: heat pump, underfloor heating, water and gas
+  meter, breaker panel. Children: bunk bed, high chair, changing table, stroller, toy box, play tent. Office and living
+  room: standing desk, recliner, rocking chair, sideboard, display cabinet, room divider. Games and music: pool table,
+  table tennis, arcade machine, dartboard, guitar, drum kit, weight bench. Bathroom: double washbasin, corner bathtub,
+  bidet. Outside: vegetable bed, pizza oven, basketball hoop, playhouse, hanging egg chair, firewood rack, caravan,
+  snowman.
+- Many of them show your devices: the standing desk goes up and down with everything on it, the heat pump turns orange
+  or blue, each switch is a breaker in the panel, and the meters show their reading.
+- **Sensors of a room** ([#33](https://github.com/muratozturkdev/homescape/issues/33)): a room uses the temperature
+  sensor set for its area, and you can pick its sensors yourself in Edit.
+- **Device list of a room** ([#33](https://github.com/muratozturkdev/homescape/issues/33)): every device is listed
+  once, and devices hidden on the room's Dashboard card are not listed.
+- **People who are away** ([#33](https://github.com/muratozturkdev/homescape/issues/33)): their zone and distance, and
+  their picture from Home Assistant.
+- Rooms are listed in the order of the Dashboard, and display settings are kept in Home Assistant
+  ([#33](https://github.com/muratozturkdev/homescape/issues/33)).
+- "Power now" on the Dashboard no longer counts the meter and the solar panels as devices.
+- Errors of the app's web server are written to the app log
+  ([#34](https://github.com/muratozturkdev/homescape/issues/34)).
+
 ## 0.8.0
 
 - **People follow Home Assistant** ([#31](https://github.com/muratozturkdev/homescape/issues/31)): as many people are in
