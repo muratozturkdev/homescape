@@ -24,7 +24,14 @@ export type PlanFile =
 // Records keyed by the union types: adding a floor material or a room type without listing it here is a type error
 const FLOORS: Record<FloorMaterial, true> = {
   wood: true,
+  walnut: true,
+  herringbone: true,
   tile: true,
+  marble: true,
+  terrazzo: true,
+  checker: true,
+  terracotta: true,
+  slate: true,
   carpet: true,
   concrete: true,
   grass: true,
@@ -82,6 +89,7 @@ function room(r: unknown) {
     typeof o.id === 'string' &&
     typeof o.name === 'string' &&
     has(FLOORS, o.floor) &&
+    (o.wallColor === undefined || (typeof o.wallColor === 'string' && /^#[0-9a-f]{6}$/i.test(o.wallColor))) &&
     (o.type === undefined || has(ROOM_TYPES, o.type)) &&
     (o.areaId == null || typeof o.areaId === 'string') &&
     (o.sensors === undefined || (isObj(o.sensors) && Object.values(o.sensors).every(texts))) &&

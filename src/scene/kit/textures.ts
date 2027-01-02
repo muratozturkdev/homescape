@@ -26,6 +26,43 @@ function base(key: string, draw: (g: CanvasRenderingContext2D, size: number) => 
   return t
 }
 
+/** Meters one drawing of a floor pattern covers (2 when not listed) */
+const PATTERN_M: Partial<Record<FloorMaterial, number>> = {
+  wood: 1.6,
+  walnut: 1.6,
+  herringbone: 0.9,
+  tile: 1.2,
+  marble: 1.2,
+  terrazzo: 1.1,
+  checker: 0.8,
+  terracotta: 1.2,
+  slate: 1.2,
+  grass: 2.5,
+  deck: 1.4,
+  sidewalk: 1.6,
+  gravel: 1.4,
+  water: 3,
+}
+
+/** Seeded numbers 0-1 for the floor drawings */
+const seeded = (seed: number) => {
+  let k = seed
+  return () => (k = (k * 9301 + 49297) % 233280) / 233280
+}
+
+/** Wood grain: n thin lines along x, darker and lighter than the board */
+function grain(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, n: number, rnd: () => number) {
+  g.lineWidth = 1
+  for (let i = 0; i < n; i++) {
+    const ly = y + 2 + rnd() * (h - 4)
+    g.strokeStyle = rnd() > 0.45 ? 'rgba(48, 28, 14, 0.13)' : 'rgba(255, 226, 190, 0.1)'
+    g.beginPath()
+    g.moveTo(x, ly)
+    g.lineTo(x + w, ly)
+    g.stroke()
+  }
+}
+
 /**
  * Floor texture; returns a copy with its repeat set for the room size. flow: traffic direction of a road (from the road
  * pieces it connects to, computed by RoomMesh); without it the road runs along the long side of the area.
@@ -51,6 +88,132 @@ export function floorTexture(kind: FloorMaterial, w: number, d: number, flow?: '
         g.lineTo(seam, y + 32)
         g.stroke()
       }
+    } else if (kind === 'walnut') {
+      // Walnut boards: dark brown, a tone per board, fine grain along it
+      const tones = ['#8d6547', '#815a3e', '#966d4e', '#876044']
+      const rnd = seeded(11)
+      for (let i = 0; i < 8; i++) {
+        const y = i * 32
+        const seam = (i * 97) % s
+        for (const [x, w, k] of [[seam - s, s, i * 3], [seam, s, i * 3 + 1]]) {
+          g.fillStyle = tones[k % tones.length]
+          g.fillRect(x, y, w, 32)
+        }
+        grain(g, 0, y, s, 32, 9, rnd)
+        g.fillStyle = 'rgba(38, 22, 12, 0.5)'
+        g.fillRect(0, y, s, 1.5)
+        g.fillRect(seam, y, 1.5, 32)
+      }
+    } else if (kind === 'herringbone') {
+      // Herringbone parquet: boards four times as long as wide, each row one step further; the pattern repeats every 8 × 8
+      const u = s / 8
+      const tones = ['#dfc39a', '#d3b387', '#e6cda6', '#d9bb90', '#cdab7e']
+      const rnd = seeded(7)
+      const board = (x: number, y: number, w: number, h: number, tone: string) => {
+        for (const ox of [0, -s])
+          for (const oy of [0, -s]) {
+            g.fillStyle = tone
+            g.fillRect(x + ox, y + oy, w, h)
+            g.strokeStyle = 'rgba(120, 84, 44, 0.42)'
+            g.lineWidth = 1.6
+            g.strokeRect(x + ox, y + oy, w, h)
+          }
+      }
+      for (let i = 0; i < 8; i++) {
+        board(i * u, i * u, 4 * u, u, tones[Math.floor(rnd() * tones.length)])
+        board(i * u, ((i + 1) % 8) * u, u, 4 * u, tones[Math.floor(rnd() * tones.length)])
+      }
+    } else if (kind === 'marble') {
+      // Marble slabs (60 cm): off-white with soft gray veins; integer frequencies tile seamlessly, each slab turned
+      const img = g.createImageData(s, s)
+      const P2 = Math.PI * 2
+      for (let y = 0; y < s; y++)
+        for (let x = 0; x < s; x++) {
+          const turn = x < s / 2 !== y < s / 2
+          const u = (turn ? y : x) / s
+          const v = (turn ? x : y) / s
+          const warp = 0.3 * Math.sin(P2 * (u + 2 * v)) + 0.16 * Math.sin(P2 * (3 * u - 2 * v + 0.3)) + 0.07 * Math.sin(P2 * (7 * u + 5 * v))
+          const vein = Math.exp(-((Math.sin(Math.PI * (2 * u + 2 * v + warp * 2)) / 0.1) ** 2)) * 0.6 + Math.exp(-((Math.sin(Math.PI * (4 * u - 2 * v + warp * 3)) / 0.06) ** 2)) * 0.28
+          const cloud = 0.5 + 0.5 * Math.sin(P2 * (u - v + warp))
+          const d = vein * 62 + cloud * 7
+          const i = (y * s + x) * 4
+          img.data[i] = 246 - d
+          img.data[i + 1] = 246 - d * 0.97
+          img.data[i + 2] = 250 - d * 0.86
+          img.data[i + 3] = 255
+        }
+      g.putImageData(img, 0, 0)
+      g.fillStyle = 'rgba(150, 154, 172, 0.5)'
+      for (const a of [0, s / 2]) {
+        g.fillRect(a, 0, 1.5, s)
+        g.fillRect(0, a, s, 1.5)
+      }
+    } else if (kind === 'terrazzo') {
+      // Terrazzo: small angular chips in soft colors on a pale ground (chips crossing an edge continue on the other side)
+      g.fillStyle = '#eeebe6'
+      g.fillRect(0, 0, s, s)
+      const rnd = seeded(29)
+      const chips = ['#c9a48c', '#9fa9c4', '#b9b4aa', '#d8c3a5', '#8b90a6', '#e2b9a8', '#a9bfae', '#ffffff']
+      for (let i = 0; i < 420; i++) {
+        const x = rnd() * s
+        const y = rnd() * s
+        const r = 1.5 + rnd() ** 2 * 5.5
+        const pts = Array.from({ length: 5 }, (_, k) => {
+          const a = (k / 5 + rnd() * 0.14) * Math.PI * 2
+          const q = r * (0.65 + rnd() * 0.5)
+          return [Math.cos(a) * q, Math.sin(a) * q]
+        })
+        g.fillStyle = chips[Math.floor(rnd() * chips.length)]
+        for (const ox of [-s, 0, s])
+          for (const oy of [-s, 0, s]) {
+            if (x + ox < -8 || x + ox > s + 8 || y + oy < -8 || y + oy > s + 8) continue
+            g.beginPath()
+            for (const [px, py] of pts) g.lineTo(x + ox + px, y + oy + py)
+            g.closePath()
+            g.fill()
+          }
+      }
+    } else if (kind === 'checker') {
+      // Checkered tiles (40 cm): off-white and slate blue
+      const h = s / 2
+      for (const [x, y, dark] of [[0, 0, 0], [h, 0, 1], [0, h, 1], [h, h, 0]]) {
+        g.fillStyle = dark ? '#565d78' : '#f3f3f8'
+        g.fillRect(x, y, h, h)
+      }
+      g.fillStyle = 'rgba(160, 165, 186, 0.7)'
+      for (const a of [0, h]) {
+        g.fillRect(a - 1, 0, 2, s)
+        g.fillRect(0, a - 1, s, 2)
+      }
+    } else if (kind === 'terracotta') {
+      // Terracotta tiles (30 cm): a fired tone per tile, sand joints
+      g.fillStyle = '#e6d2bd'
+      g.fillRect(0, 0, s, s)
+      const n = 4
+      const q = s / n
+      const tones = ['#cf8c6a', '#c67f5d', '#d89a78', '#c98664', '#d29071']
+      const rnd = seeded(17)
+      for (let r = 0; r < n; r++)
+        for (let c = 0; c < n; c++) {
+          g.fillStyle = tones[Math.floor(rnd() * tones.length)]
+          g.fillRect(c * q + 2, r * q + 2, q - 4, q - 4)
+        }
+      speckle(g, s, 41, 700, 'rgba(96, 44, 22, 0.1)', 'rgba(255, 236, 214, 0.16)')
+    } else if (kind === 'slate') {
+      // Slate (60 × 30 cm): dark gray blue slabs in a running bond
+      g.fillStyle = '#565b6c'
+      g.fillRect(0, 0, s, s)
+      const tones = ['#6f7588', '#676d80', '#787e91', '#6b7184']
+      const w = s / 2
+      const h = s / 4
+      for (let r = 0; r < 4; r++)
+        for (let c = -1; c < 2; c++) {
+          const x = c * w + (r % 2 ? w / 2 : 0)
+          // The slab cut by the edge has one tone on both sides of it
+          g.fillStyle = tones[(r * 3 + ((c + 2) % 2)) % tones.length]
+          g.fillRect(x + 1.5, r * h + 1.5, w - 3, h - 3)
+        }
+      speckle(g, s, 63, 1100, 'rgba(24, 28, 44, 0.12)', 'rgba(255, 255, 255, 0.07)')
     } else if (kind === 'tile') {
       g.fillStyle = C.tile
       g.fillRect(0, 0, s, s)
@@ -181,11 +344,28 @@ export function floorTexture(kind: FloorMaterial, w: number, d: number, flow?: '
       g.strokeRect(1.5, 1.5, s - 3, s - 3)
     }
   })
-  const scale = kind === 'tile' ? 1.2 : kind === 'wood' ? 1.6 : kind === 'grass' ? 2.5 : kind === 'deck' ? 1.4 : kind === 'sidewalk' ? 1.6 : kind === 'gravel' ? 1.4 : kind === 'water' ? 3 : 2
+  const scale = PATTERN_M[kind] ?? 2
   const t = src.clone()
   t.needsUpdate = true
   t.repeat.set(w / scale, d / scale)
   return t
+}
+
+/** A floor material as a small picture (the flooring buttons of the room card): the drawing itself, `meters` wide */
+export function floorSwatch(kind: FloorMaterial, width = 144, height = 84, meters = 1.9) {
+  const c = document.createElement('canvas')
+  c.width = width
+  c.height = height
+  const g = c.getContext('2d')!
+  // A street surface is drawn once for a narrow strip; its whole width and two periods show
+  const marked = kind === 'road' || kind === 'crosswalk' || kind === 'parking'
+  const t = floorTexture(kind, 6, marked ? 5 : 6, 'x')
+  const img = t.image as HTMLCanvasElement
+  const tw = marked ? width / (kind === 'crosswalk' ? 4 : 2) : ((PATTERN_M[kind] ?? 2) / meters) * width
+  const th = marked ? height : tw
+  for (let x = 0; x < width; x += tw) for (let y = 0; y < height; y += th) g.drawImage(img, x, y, tw, th)
+  t.dispose()
+  return c.toDataURL('image/webp', 0.85)
 }
 
 /** Seeded fine grain (sidewalk, asphalt): n dots of 1-2 px, half dark and half light. */

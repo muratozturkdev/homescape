@@ -8,7 +8,29 @@
  * sidewalk (paving stones, a curb on the edge facing the road and the grass), crosswalk, parking (bay lines), gravel,
  * water (a pond: below the ground, stone rim, drifting glints).
  */
-export type FloorMaterial = 'wood' | 'tile' | 'carpet' | 'concrete' | 'grass' | 'deck' | 'paving' | 'road' | 'sidewalk' | 'crosswalk' | 'parking' | 'gravel' | 'water'
+export type FloorMaterial =
+  // indoors
+  | 'wood'
+  | 'walnut'
+  | 'herringbone'
+  | 'tile'
+  | 'marble'
+  | 'terrazzo'
+  | 'checker'
+  | 'terracotta'
+  | 'slate'
+  | 'carpet'
+  | 'concrete'
+  // outdoors
+  | 'grass'
+  | 'deck'
+  | 'paving'
+  | 'road'
+  | 'sidewalk'
+  | 'crosswalk'
+  | 'parking'
+  | 'gravel'
+  | 'water'
 
 /**
  * Room type, for homes with a garden, a balcony or several floors: room (default) and garage have walls; balcony and
@@ -33,6 +55,8 @@ export interface Room extends Rect {
   id: string
   name: string
   floor: FloorMaterial
+  /** Color of the walls inside the room ('#rrggbb'); the usual white when not given. The outside of the house stays white */
+  wallColor?: string
   /** Linked Home Assistant area (area_id); room temperature and humidity are computed from it */
   areaId?: string | null
   /**

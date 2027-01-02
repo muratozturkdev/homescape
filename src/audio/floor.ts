@@ -11,7 +11,14 @@ import { type Bus, play } from './engine'
 
 const MATERIAL: Record<FloorMaterial, string> = {
   wood: 'wood',
+  walnut: 'wood',
+  herringbone: 'wood',
   tile: 'hard',
+  marble: 'hard',
+  terrazzo: 'hard',
+  checker: 'hard',
+  terracotta: 'hard',
+  slate: 'hard',
   carpet: 'soft',
   concrete: 'hard',
   grass: 'grass',

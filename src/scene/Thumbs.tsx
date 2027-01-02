@@ -4,11 +4,12 @@ import * as THREE from 'three'
 import { CATALOG, isLightKind, ITEM_PRESETS } from '@/model/catalog'
 import { wallRuns } from '@/model/geometry'
 import { useThumbs } from '@/ui/thumbStore'
+import { ALL_FLOORS } from '@/model/floors'
 import type { FloorMaterial, ItemKind } from '@/model/types'
 import { C } from './kit/palette'
 import { Box } from './kit/primitives'
 import { KIT } from './kit/registry'
-import { floorTexture } from './kit/textures'
+import { floorSwatch, floorTexture } from './kit/textures'
 import { OFF_VISUAL, type Visual } from './kit/visual'
 import { GroundEdging } from './RoomMesh'
 import { withoutRoomLights } from './roomLights'
@@ -155,6 +156,10 @@ function Capture() {
 /** Runs offscreen and removes itself when done (frees the WebGL context). */
 export default function ThumbnailFactory() {
   const done = useThumbs((s) => s.done)
+  // Flooring buttons of the room card (ui/Finishes.tsx): the floor drawings themselves, nothing to render
+  useEffect(() => {
+    for (const f of ALL_FLOORS) useThumbs.getState().set(`swatch:${f}`, floorSwatch(f))
+  }, [])
   if (done) return null
   return (
     <div aria-hidden style={{ position: 'fixed', left: -10000, top: 0, width: 160, height: 160, pointerEvents: 'none' }}>

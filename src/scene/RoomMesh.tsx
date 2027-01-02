@@ -2,7 +2,7 @@ import { useFrame, useThree, type ThreeElements, type ThreeEvent } from '@react-
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { HALF_WALL_H, inRoom, isOutdoor, rectBounds, rectsOf, runOpenings, shiftRoom, snap, WALL_CUT_H, WALL_H, WALL_IN, WALL_INNER_H, WALL_T, wallKey, wallRuns, type Opening, type Side, type WallRun } from '@/model/geometry'
+import { HALF_WALL_H, inRoom, isOutdoor, openEnds, rectBounds, rectsOf, runOpenings, shiftRoom, snap, WALL_CUT_H, WALL_H, WALL_IN, WALL_INNER_H, WALL_T, wallKey, wallRuns, type Opening, type Side, type WallRun } from '@/model/geometry'
 import { useHa } from '@/ha/store'
 import { t } from '@/i18n'
 import { activeLevel, useLayout } from '@/model/layoutStore'
@@ -60,8 +60,11 @@ function pieces(s0: number, s1: number, all: Opening[], top: number): Piece[] {
   return out
 }
 
-/** A wall run and the openings in it (passed to RoomMesh as a text signature). full: wall height above the floor (model/levels.ts). */
-type RunData = WallRun & { openings: Opening[]; full: number }
+/**
+ * A wall run and the openings in it (passed to RoomMesh as a text signature). full: wall height above the floor
+ * (model/levels.ts). flush: ends that stop at the room boundary (geometry.ts > openEnds).
+ */
+type RunData = WallRun & { openings: Opening[]; full: number; flush?: [boolean, boolean] }
 
 /**
  * A wall stops clicks and hover: objects behind a visible wall cannot be selected. R3F only dispatches the ray among
@@ -90,7 +93,7 @@ const pickedWallMat = mat(C.brandLight)
  * Wall height: all low in the plan view; an interior wall, depending on the setting, full height (not cut while the camera
  * turns, hides what is behind; default) or low (floor plan); an exterior wall is cut when facing the camera, else full.
  */
-function Wall({ run, interior, plan, innerFull, still, fps, roomId, picked }: { run: RunData; interior: boolean; plan: boolean; innerFull: boolean; still?: boolean; fps?: boolean; roomId: string; picked: boolean }) {
+function Wall({ run, interior, plan, innerFull, still, fps, roomId, picked, color }: { run: RunData; interior: boolean; plan: boolean; innerFull: boolean; still?: boolean; fps?: boolean; roomId: string; picked: boolean; color?: string }) {
   const refs = useRef<(THREE.Mesh | null)[]>([])
   const full = run.full
   const h = useRef(full)
@@ -100,7 +103,9 @@ function Wall({ run, interior, plan, innerFull, still, fps, roomId, picked }: { 
   // corners and the inner corner of an L close, and it overlaps a straight neighboring run (same material, invisible).
   const thick = interior ? WALL_IN : WALL_T
   const fixed = interior ? line - OUT[side] * (WALL_IN / 2) : line
-  const parts = useMemo(() => pieces(a0 - WALL_IN, a1 + WALL_IN, openings, full), [a0, a1, openings, full])
+  const e0 = run.flush?.[0] ? 0 : WALL_IN
+  const e1 = run.flush?.[1] ? 0 : WALL_IN
+  const parts = useMemo(() => pieces(a0 - e0, a1 + e1, openings, full), [a0, a1, e0, e1, openings, full])
   const invalidate = useThree((s) => s.invalidate)
   const settled = useRef(false)
   // Re-layout when the pieces, the interior/exterior state or the height (half wall) change (on-demand rendering does not
@@ -155,8 +160,8 @@ function Wall({ run, interior, plan, innerFull, still, fps, roomId, picked }: { 
             ref={(m) => {
               refs.current[i] = m
             }}
-            geometry={unitBox}
-            material={picked ? pickedWallMat : fps ? wallFpsMat : mat(C.wall)}
+            geometry={color ? paintedBox[side] : unitBox}
+            material={picked ? pickedWallMat : color ? paintMats(color, Boolean(fps)) : fps ? wallFpsMat : mat(C.wall)}
             position={horizontal ? [mid, (p.y0 + p.y1) / 2, fixed] : [fixed, (p.y0 + p.y1) / 2, mid]}
             scale={horizontal ? [len, p.y1 - p.y0, thick] : [thick, p.y1 - p.y0, len]}
             castShadow
@@ -193,6 +198,54 @@ const wallFpsMat = (() => {
   m.shadowSide = THREE.DoubleSide
   return m
 })()
+
+/*
+ * Painted walls (Room.wallColor): only the face toward the room and the ends (the sides of a door or window opening) take
+ * the color; the top and the outside stay white, so the house looks the same from outside. The box is grouped for three
+ * materials: 0 the rest, 1 the inner face, 2 the ends. Where two walls meet an inner face lies exactly on the end of
+ * another wall: the inner face is pulled forward and the ends pushed back a little, so the face always wins.
+ */
+const INNER_FACE: Record<Side, number> = { back: 4, front: 5, left: 0, right: 1 }
+const END_FACES: Record<Side, [number, number]> = { back: [0, 1], front: [0, 1], left: [4, 5], right: [4, 5] }
+function paintedGeometry(side: Side) {
+  const g = new THREE.BoxGeometry(1, 1, 1)
+  const index = Array.from(g.index!.array)
+  const faces = (list: number[]) => list.flatMap((f) => index.slice(f * 6, f * 6 + 6))
+  const inner = INNER_FACE[side]
+  const ends = END_FACES[side]
+  g.setIndex([...faces([0, 1, 2, 3, 4, 5].filter((f) => f !== inner && !ends.includes(f))), ...faces([inner]), ...faces(ends)])
+  g.clearGroups()
+  g.addGroup(0, 18, 0)
+  g.addGroup(18, 6, 1)
+  g.addGroup(24, 12, 2)
+  return g
+}
+const paintedBox: Record<Side, THREE.BufferGeometry> = { back: paintedGeometry('back'), front: paintedGeometry('front'), left: paintedGeometry('left'), right: paintedGeometry('right') }
+const paints = new Map<string, THREE.Material[]>()
+function paintMats(color: string, fps: boolean) {
+  const key = `${color}${fps ? '-fps' : ''}`
+  let list = paints.get(key)
+  if (!list) {
+    const rest = fps ? wallFpsMat : mat(C.wall)
+    const paint = (offset: number) => {
+      const m = rest.clone()
+      m.color.set(color)
+      m.polygonOffset = true
+      m.polygonOffsetFactor = offset
+      m.polygonOffsetUnits = offset
+      return m
+    }
+    list = [rest, paint(-1), paint(1)]
+    paints.set(key, list)
+    // Dragging in the color picker tries many colors: only the latest are kept (a dropped one is made again when needed)
+    for (const [old, [, ...own]] of paints) {
+      if (paints.size <= 48) break
+      for (const m of own) m.dispose()
+      paints.delete(old)
+    }
+  }
+  return list
+}
 const noRaycast = () => null
 const railGlass = new THREE.MeshStandardMaterial({ color: '#cfe6ff', transparent: true, opacity: 0.28, roughness: 0.1, depthWrite: false })
 function Railing({ run, pick, picked }: { run: RunData; pick?: (e: ThreeEvent<MouseEvent>) => void; picked?: boolean }) {
@@ -471,7 +524,12 @@ export function RoomMesh({ room, level: fixed, still: stillProp, drop = 0 }: { r
     const l = fixed ?? activeLevel(s)
     if (!l) return '[]'
     const me = l.rooms.find((r) => r.id === room.id) ?? room
-    return JSON.stringify(wallRuns(me, wallNeighbors(l, me, s.layout), 'walls', true).map((r) => ({ ...r, openings: runOpenings(r, l.items), full: s.layout ? runWallHeight(s.layout.levels, l, me, r.neighbor) : WALL_H })))
+    return JSON.stringify(
+      wallRuns(me, wallNeighbors(l, me, s.layout), 'walls', true).map((r) => {
+        const flush = openEnds(r, me, l.rooms)
+        return { ...r, openings: runOpenings(r, l.items), full: s.layout ? runWallHeight(s.layout.levels, l, me, r.neighbor) : WALL_H, ...(flush.includes(true) ? { flush } : {}) }
+      }),
+    )
   })
   const runs = useMemo(() => JSON.parse(sig) as RunData[], [sig])
   // The selected wall (Inspector > WallEdit) as this room's key of it: the wall between two rooms lights up on both sides
@@ -624,7 +682,7 @@ export function RoomMesh({ room, level: fixed, still: stillProp, drop = 0 }: { r
       {edging && edgeRuns.length > 0 && <GroundEdging runs={edgeRuns} floor={edging} />}
       {!outdoor &&
         runs.map((r) => (
-          <Wall key={`${r.side}${r.line.toFixed(3)}${r.a0.toFixed(3)}`} run={r} interior={r.interior} plan={plan} innerFull={innerFull} still={still} fps={fps && !still} roomId={room.id} picked={Boolean(picked) && wallKey(r) === picked} />
+          <Wall key={`${r.side}${r.line.toFixed(3)}${r.a0.toFixed(3)}`} run={r} interior={r.interior} plan={plan} innerFull={innerFull} still={still} fps={fps && !still} roomId={room.id} picked={Boolean(picked) && wallKey(r) === picked} color={room.wallColor} />
         ))}
       {openRuns.map((r) => (
         <OpenGuide key={`o${r.side}${r.line.toFixed(3)}${r.a0.toFixed(3)}`} run={r} roomId={room.id} picked={Boolean(picked) && wallKey(r) === picked} />

@@ -204,6 +204,20 @@ export function wallRuns(room: Room, rooms: Room[], mode: 'walls' | 'house' | 'o
   return runs
 }
 
+/**
+ * Whether a run goes on at its start and at its end into another indoor room with another wall color and no wall in
+ * between. Its end is then not extended by WALL_IN: the other room's wall starts right there, and the two colors would
+ * fight over the strip.
+ */
+export function openEnds(run: WallRun, room: Room, rooms: Room[]): [boolean, boolean] {
+  const at = (a: number) => {
+    const inside = run.line - OUT[run.side] * 0.05
+    const next = rooms.find((o) => o.id !== room.id && !isOutdoor(o) && (run.horizontal ? inRoom(o, a, inside) : inRoom(o, inside, a)))
+    return Boolean(next && next.wallColor !== room.wallColor && wallOpen(room, run.side, next))
+  }
+  return [at(run.a0 - 0.05), at(run.a1 + 0.05)]
+}
+
 /** Whether two rectangles overlap or share at least 0.5 m of edge, so together they are one piece (parts, merged rooms). */
 export function rectsTouch(a: Rect, b: Rect) {
   const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)

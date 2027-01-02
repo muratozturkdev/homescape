@@ -26,6 +26,7 @@ import { useView } from '@/scene/camera'
 import { AwayPeople } from './AwayPeople'
 import { BindingEditor, BindingSummary, itemName, itemStateLabel } from './Bindings'
 import { EntityControls } from './Controls'
+import { FloorPicker, WallPaint } from './Finishes'
 import { mergeSelected } from './mergeRooms'
 import { halfWall, removeRoom, removeRoomPart, removeWalls, restoreWalls, roomContentsCount, wallContentsCount } from './removal'
 import { roomWalls, type RoomWall } from '@/model/walls'
@@ -1367,23 +1368,6 @@ function ItemEdit({ item, room }: { item: Item; room?: Room }) {
 
 /* ---------- room ---------- */
 
-const FLOORS: [FloorMaterial, string][] = [
-  ['wood', t('Wood')],
-  ['tile', t('Tile')],
-  ['carpet', t('Carpet')],
-  ['concrete', t('Concrete')],
-  ['paving', t('Stone')],
-  ['deck', t('Deck')],
-  ['grass', t('Grass')],
-  // Front of the house and the street: road and parking lines run along the long side of the area
-  ['road', t('Road')],
-  ['sidewalk', t('Sidewalk')],
-  ['crosswalk', t('Crosswalk')],
-  ['parking', t('Parking')],
-  ['gravel', t('Gravel')],
-  ['water', t('Water')],
-]
-
 /** Room types: outdoor areas have no walls; balconies and terraces get a railing on their open edges. Each type brings its floor. */
 const FLOORS_DEFAULT: FloorMaterial[] = ['wood', 'concrete', 'deck', 'paving', 'grass']
 const ROOM_TYPES: [RoomType, string, FloorMaterial][] = [
@@ -1726,16 +1710,8 @@ function RoomEdit({ room }: { room: Room }) {
             </span>
           )}
         </div>
-        <div className="grid gap-1.5">
-          <span className="text-[12px] font-semibold text-ink-2">{t('Flooring')}</span>
-          <div className="grid grid-cols-4 gap-1.5">
-            {FLOORS.map(([f, label]) => (
-              <button key={f} type="button" onClick={() => updateRoom(room.id, { floor: f })} className={seg(room.floor === f)}>
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
+        <FloorPicker key={`floor-${room.id}`} room={room} />
+        {!isOutdoor(room) && <WallPaint key={`paint-${room.id}`} room={room} />}
         <label className="grid gap-1.5">
           <span className="text-[12px] font-semibold text-ink-2">{t('Home Assistant area')}</span>
           <select id={`area-${room.id}`} value={room.areaId ?? ''} onChange={(e) => updateRoom(room.id, { areaId: e.target.value || null, sensors: undefined })} className="rounded-xl border border-line bg-surface px-3 py-2 text-[13px]">

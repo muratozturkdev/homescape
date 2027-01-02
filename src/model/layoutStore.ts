@@ -51,7 +51,7 @@ const HISTORY = 60
 
 const STORE_KEY = 'homescape-layout-v1'
 /** Format of saved plans; plans in Home Assistant carry it too (ha/planSync.ts) */
-export const STORE_VERSION = 8
+export const STORE_VERSION = 9
 
 /** Writes a copy of the raw record to a separate key (silently skipped when storage is unavailable). */
 function keepCopy(key: string, raw: string | null) {
@@ -277,6 +277,7 @@ export function migrateLayout(layout: Layout, from: number): Layout {
   // that cannot read Room.open from writing over a plan that has it (ha/planSync.ts).
   // 7: half walls (Room.half), the same way: nothing to convert.
   // 8: apartment mode (Layout.apartment), the same way: older plans are houses.
+  // 9: wall colors (Room.wallColor) and more floor materials, the same way: older plans have white walls.
   return lay
 }
 
