@@ -1,6 +1,7 @@
 import { deviceClass, domainOf, isActive } from '@/ha/derive'
 import type { HassEntity } from '@/ha/types'
 import type { Item } from '@/model/types'
+import type { RobotRoute } from '../robotRoute'
 
 /** Values derived from entity state that decide how an item looks in the scene. */
 export interface Visual {
@@ -35,6 +36,8 @@ export interface Visual {
   free?: boolean
   /** Edit mode: swing direction marks (arcs) show on every door and window */
   edit: boolean
+  /** Robot vacuum sent to rooms (scene/robotRoute.ts): its way there and the lanes it drives, in world coordinates */
+  route?: RobotRoute
   /** User settings of the item: desk length, drawers, colors, last aquarium feeding */
   opts: ItemOpts
   /**

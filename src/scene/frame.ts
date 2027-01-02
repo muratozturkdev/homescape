@@ -31,6 +31,11 @@ export function markShadows(n = 2) {
   invalidate()
 }
 
+/** The shadow of something an ambient animation moves: redrawn with its next frame, without asking for one (or it would run at full rate) */
+export const ambientShadow = () => {
+  if (shadowFrames < 1) shadowFrames = 1
+}
+
 /** ShadowManager asks every frame: draw shadows in this frame? */
 export function takeShadowFrame() {
   if (shadowFrames <= 0) return false
@@ -40,6 +45,7 @@ export function takeShadowFrame() {
 
 /* ---------- ambient animations ---------- */
 
+let resting = false
 let ambient = 0
 /** Slow ambient animations (aquarium fish): half the frame rate is enough. */
 let slow = 0
@@ -53,8 +59,17 @@ export const ambientLeave = (isSlow = false) => {
   if (isSlow) slow = Math.max(0, slow - 1)
   else ambient = Math.max(0, ambient - 1)
 }
-export const ambientActive = () => ambient > 0
-export const slowAmbientActive = () => slow > 0
+/**
+ * A dimmed wall tablet (ui/TabletMode.tsx): ambient animations pause, and nobody starts anything new (street, pets). Who is
+ * on the way arrives first, so nobody freezes in the middle of a step. What really changes is still drawn.
+ */
+export const setResting = (on: boolean) => {
+  resting = on
+  if (!on) invalidate()
+}
+export const isResting = () => resting
+export const ambientActive = () => !resting && ambient > 0
+export const slowAmbientActive = () => !resting && slow > 0
 export const ambientCount = () => ambient + slow
 
 /** Frame rate of ambient animations: looks smooth but is not 60 (saves power). */

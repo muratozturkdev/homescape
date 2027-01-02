@@ -33,22 +33,25 @@ import {
 import { createContext, Fragment, useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { canToggle, coverCommand, MOMENTARY, mediaPlayPause, setBrightness, setTemperature, toggle, turnOffAll } from '@/ha/actions'
 import { deviceClass, domainOf, friendlyName, isActive, isReading, isUnavailable, num, stateLabel, supportsBrightness } from '@/ha/derive'
+import { powerText, useEnergy, wattsOf } from '@/ha/energy'
 import { useHa } from '@/ha/store'
 import type { HassEntity } from '@/ha/types'
 import { t, tc, tn } from '@/i18n'
 import { bindingsOf, itemLightIds } from '@/model/bindings'
 import { arrange, isHidden, isLeftOut, isPinned, isRowHidden, place, roomKey, rowOrder, step, stepPin, stepRow, toggleHidden, toggleLeftOut, togglePin, toggleRow } from '@/model/dashboardLayout'
-import { inRoom, isOutdoor, isStreetSurface } from '@/model/geometry'
+import { isOutdoor, isStreetSurface } from '@/model/geometry'
 import { activeHomeId, homesOf, levelName, useLayout } from '@/model/layoutStore'
 import { deviceRowKey, roomDevices } from '@/model/roomDevices'
 import { roomReading } from '@/model/roomSensors'
 import type { DashboardLayout, Item, Level, Room } from '@/model/types'
 import { formatDistance, useUnits } from '@/model/units'
 import { awayDistance } from '@/model/whereabouts'
-import { useView } from '@/scene/camera'
 import { AlarmControl, alarmTone } from './AlarmControl'
 import { itemName } from './Bindings'
-import { CameraSnapshot } from './Controls'
+import { CameraSnapshot } from './CameraView'
+import { useView } from '@/scene/camera'
+import { showInHome } from './showItem'
+import { DashboardNotes } from './Warnings'
 import { KIND_ICON } from './kindIcons'
 import { PersonPicture } from './PersonPicture'
 import { fmt } from './useHome'
@@ -455,12 +458,13 @@ function roomWeight(room: Room, level: Level, entities: Record<string, HassEntit
 }
 
 /** Side card: title and rows */
-function SideCard({ title, Icon, children }: { title: string; Icon: LucideIcon; children: React.ReactNode }) {
+function SideCard({ title, Icon, extra, children }: { title: string; Icon: LucideIcon; extra?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className={cardCls}>
       <p className={h2}>
         <Icon size={15} className="text-brand" />
         {title}
+        {extra}
       </p>
       <div className="grid grid-cols-1 gap-1">{children}</div>
     </section>
@@ -545,10 +549,12 @@ export default function Dashboard({ leaving = false }: { leaving?: boolean }) {
   const safety = rowsOf(known.filter((e) => e.entity_id.startsWith('binary_sensor.') && ['smoke', 'gas', 'carbon_monoxide', 'moisture', 'safety', 'problem'].includes(deviceClass(e))))
   const doorSensor = (e: HassEntity) => e.entity_id.startsWith('binary_sensor.') && ['door', 'window', 'opening', 'garage_door'].includes(deviceClass(e))
   const openings = known.filter((e) => inHome(e) && doorSensor(e) && e.state === 'on')
-  const meters = known.filter((e) => e.entity_id.startsWith('sensor.') && deviceClass(e) === 'power' && num(e.state) != null).sort((a, b) => (num(b.state) ?? 0) - (num(a.state) ?? 0))
+  const meters = known.filter((e) => e.entity_id.startsWith('sensor.') && deviceClass(e) === 'power' && num(e.state) != null).sort((a, b) => (wattsOf(b) ?? 0) - (wattsOf(a) ?? 0))
   const energy = rowsOf(meters, 8)
   const power = meters.filter(inHome)
-  const totalW = power.reduce((a, e) => a + (String(e.attributes.unit_of_measurement) === 'kW' ? (num(e.state) ?? 0) * 1000 : (num(e.state) ?? 0)), 0)
+  // The sources known (Energy settings, a home meter): what the home uses; adding every sensor up would count the meter and the panels in
+  const balance = useEnergy()
+  const totalW = balance.home != null && !balance.partial ? balance.home : power.length ? power.reduce((a, e) => a + (wattsOf(e) ?? 0), 0) : null
   const media = rowsOf(known.filter((e) => e.entity_id.startsWith('media_player.') && (isActive(e) || !inHome(e))))
   const persons = known.filter((e) => e.entity_id.startsWith('person.'))
   const people = persons.filter(inHome)
@@ -559,14 +565,7 @@ export default function Dashboard({ leaving = false }: { leaving?: boolean }) {
   // Door and window sensors have no row of their own: while customizing they are listed too, so one can be left out of the count
   const unplaced = known.filter((e) => (CONTROL.includes(domainOf(e.entity_id)) || (editing && doorSensor(e))) && !bound.has(e.entity_id) && !registry?.skip.includes(e.entity_id))
 
-  const open = (item: Item, level: Level) => {
-    const L = useLayout.getState()
-    useView.getState().setDashboard(false)
-    if (L.levelId !== level.id) L.setLevel(level.id)
-    L.select({ type: 'item', id: item.id })
-    const room = level.rooms.find((r) => inRoom(r, item.x, item.z))
-    if (room) useView.getState().request({ kind: 'room', id: room.id })
-  }
+  const open = (item: Item, level: Level) => showInHome(level, item)
 
   const chip = (k: string, Icon: LucideIcon, label: string, value: string, hot = false) => {
     const hidden = isHidden(dash, k)
@@ -735,7 +734,17 @@ export default function Dashboard({ leaving = false }: { leaving?: boolean }) {
     side.push({
       key: 'side:energy',
       node: (
-        <SideCard title={t('Energy')} Icon={Zap}>
+        <SideCard
+          title={t('Energy')}
+          Icon={Zap}
+          extra={
+            !editing && (
+              <button type="button" id="dash-energy-view" onClick={() => useView.getState().setEnergy(true)} className="ml-auto min-h-8 rounded-lg px-2 text-[12px] font-semibold text-brand hover:bg-surface-2">
+                {t('Show in 3D')}
+              </button>
+            )
+          }
+        >
           {energy.map((e) => (
             <DeviceRow key={e.entity_id} e={e} Icon={Zap} tools={leaveOut(e)} />
           ))}
@@ -831,11 +840,12 @@ export default function Dashboard({ leaving = false }: { leaving?: boolean }) {
               {t('A device hidden in the side column no longer counts in the summary tiles either.')}
             </p>
           )}
+          {!editing && <DashboardNotes />}
           <div className="dash-rise grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" style={rise(1)}>
             {chip('chip:lights', Lightbulb, t('Lights on'), `${lightsOn.length}/${planLights.length}`, lightsOn.length > 0)}
             {chip('chip:temperature', Thermometer, t('Average temperature'), avgTemp == null ? '-' : `${fmt(avgTemp)}°`)}
             {chip('chip:openings', House, t('Open doors / windows'), openings.length ? String(openings.length) : t('None'), openings.length > 0)}
-            {chip('chip:power', Zap, t('Power now'), power.length ? (totalW >= 1000 ? `${fmt(totalW / 1000, 2)} kW` : `${fmt(totalW, 0)} W`) : '-')}
+            {chip('chip:power', Zap, t('Power now'), powerText(totalW))}
             {alarm ? chip('chip:security', Shield, t('Security'), stateLabel(alarm), alarm.state === 'triggered') : chip('chip:people', Users, t('People at home'), people.length ? `${people.filter((p) => p.state === 'home').length}/${people.length}` : '-')}
           </div>
 

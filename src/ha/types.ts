@@ -35,6 +35,15 @@ export interface HaSnapshot {
   entities: (HassEntity & { area_id: string | null; device_model?: string })[]
 }
 
+/** A moment in an entity's history: its state (or the attribute asked for) from then on */
+export interface HistoryPoint {
+  /** Milliseconds */
+  t: number
+  s: string
+  /** The number, when it is one */
+  v: number | null
+}
+
 /** Connection layer. Demo, live (WebSocket) implement the same interface. */
 export interface HaSource {
   kind: 'demo' | 'live'
@@ -45,6 +54,10 @@ export interface HaSource {
   registry(): Promise<HaRegistry>
   /** Live only: Home Assistant's length unit setting ("km" or "mi"); read-only */
   lengthUnit?(): Promise<string | null>
+  /** States of an entity since a time, oldest first, from Home Assistant's recorder; `attribute` instead of the state */
+  history?(entityId: string, from: Date, attribute?: string): Promise<HistoryPoint[]>
+  /** Home Assistant's Energy settings as it answers energy/get_prefs (read by ha/energy.ts) */
+  energyPrefs?(): Promise<unknown>
   close(): void
   /** Demo only: adds or updates an entity in the local state (tests; never touches a real home) */
   inject?(e: HassEntity): void

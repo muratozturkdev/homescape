@@ -30,7 +30,7 @@ export const fakeUserData = {
 }
 
 /** hidden: entities the user hid in Home Assistant; home: more entities, their areas and the hidden or diagnostic ones */
-export async function fakeLive(areas: HaArea[] = [], hidden: string[] = [], home: { entities?: HassEntity[]; entityArea?: Record<string, string>; skip?: string[] } = {}) {
+export async function fakeLive(areas: HaArea[] = [], hidden: string[] = [], home: { entities?: HassEntity[]; entityArea?: Record<string, string>; skip?: string[]; history?: Record<string, [minutesAgo: number, state: string][]>; energy?: unknown } = {}) {
   fakeCalls.length = 0
   const entities: Entities = { ...Object.fromEntries((home.entities ?? []).map((e) => [e.entity_id, e])), 'light.real_lamp': { entity_id: 'light.real_lamp', state: 'off', attributes: { friendly_name: 'Real lamp' } } }
   const source: HaSource = {
@@ -45,6 +45,16 @@ export async function fakeLive(areas: HaArea[] = [], hidden: string[] = [], home
     },
     async registry() {
       return { areas, entityArea: home.entityArea ?? {}, skip: home.skip ?? [], hidden }
+    },
+    async history(id, from) {
+      fakeCalls.push({ domain: 'history', service: 'read', data: { entity_id: id, hours: Math.round((Date.now() - from.getTime()) / 3600_000) } })
+      const list = home.history?.[id]
+      if (!list) throw new Error('unknown_command')
+      return list.map(([ago, s]) => ({ t: Date.now() - ago * 60_000, s, v: Number.isFinite(Number(s)) ? Number(s) : null }))
+    },
+    async energyPrefs() {
+      if (!home.energy) throw new Error('not_found')
+      return home.energy
     },
     async lengthUnit() {
       return 'km'

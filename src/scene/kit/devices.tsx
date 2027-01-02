@@ -12,7 +12,7 @@ import { activeLevel, useLayout } from '@/model/layoutStore'
 import type { Room } from '@/model/types'
 import { useView } from '../camera'
 import { doorKey, useDoorTraffic } from '../doorTraffic'
-import { markShadows } from '../frame'
+import { ambientShadow, markShadows } from '../frame'
 import { Airflow, Glow, Mist, MusicNotes, Ripple, Spin, StripGlow, useAmbient, useEased, useLitMaterial, Wash } from './effects'
 import { C } from './palette'
 import { bandGlowTexture, glowTexture, siriTexture, softRectTexture, woodGrainTexture } from './textures'
@@ -755,8 +755,8 @@ export function DeskCamera({ v }: P) {
       moving = true
     }
     if (moving) {
-      markShadows(1)
-      if (!recording) state.invalidate()
+      if (recording) ambientShadow()
+      else markShadows(1)
     }
   })
   const ledMat = useLitMaterial('#8d93ae', live, recording ? C.alarm : C.ok, 1, 2.5)
@@ -1164,25 +1164,97 @@ export function Camera({ v }: P) {
 }
 
 const DOCK = new THREE.Vector3(0, 0, 0.22)
+/** Driving speed of a robot sent to a room, and on its way back (m/s) */
+const ROBOT_SPEED = 0.34
+const ROBOT_BACK = 0.8
 
+/**
+ * Robot vacuum on its dock. While cleaning it circles in front of the dock; sent to rooms from here (v.route, see
+ * scene/robotRoute.ts) it drives there, cleans the room in lanes, waits where it is while paused and drives back.
+ */
 export function RobotVacuum({ v }: P) {
   const body = useRef<THREE.Group>(null)
   const invalidate = useThree((s) => s.invalidate)
-  useAmbient(v.on)
-  useEffect(() => invalidate(), [v.on, invalidate])
-  useFrame((state) => {
+  // Where it is on the route: the points ahead of it, in world coordinates
+  const drive = useRef<{ route: NonNullable<Visual['route']>; ahead: { x: number; z: number }[]; at: { x: number; z: number }; started: boolean; back: boolean } | null>(null)
+  const { route, at, on, state: vacState } = v
+  useAmbient(on)
+  useEffect(() => invalidate(), [on, route, vacState, invalidate])
+  useEffect(() => {
+    const g = body.current
+    if (!route || !at || !g) return
+    // From where it is: on its dock, circling in front of it, or in the room it was sent to before
+    const c = Math.cos(at.rot)
+    const s = Math.sin(at.rot)
+    const from = { x: at.x + g.position.x * c + g.position.z * s, z: at.z - g.position.x * s + g.position.z * c }
+    drive.current = { route, ahead: drive.current ? [...route.lanes] : [...route.out, ...route.lanes], at: from, started: false, back: false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route])
+  const away = useRef(false)
+  useFrame((state, dt) => {
     const g = body.current
     if (!g) return
-    if (v.on) {
+    const d = drive.current
+    // The selection box stays around the dock: a box up to the robot in another room would cover half the floor
+    if (away.current !== Boolean(d)) {
+      away.current = Boolean(d)
+      g.traverse((o) => {
+        o.userData.selectionAid = away.current
+      })
+    }
+    if (d && at) {
+      // The order was sent, the vacuum has not started yet
+      if (on) d.started = true
+      if (!d.started || vacState === 'paused') return
+      if (!on && !d.back) {
+        d.back = true
+        d.ahead = d.route.home(d.at)
+      }
+      if (on && !d.back && !d.ahead.length) d.ahead = [...d.route.lanes]
+      let left = Math.min(dt, 0.12) * (d.back ? ROBOT_BACK : ROBOT_SPEED)
+      let heading: number | null = null
+      while (left > 0 && d.ahead.length) {
+        const [next] = d.ahead
+        const dx = next.x - d.at.x
+        const dz = next.z - d.at.z
+        const len = Math.hypot(dx, dz)
+        if (len > 1e-4) heading = Math.atan2(dx, dz)
+        if (len <= left) {
+          d.at = next
+          d.ahead.shift()
+          left -= len
+        } else {
+          d.at = { x: d.at.x + (dx / len) * left, z: d.at.z + (dz / len) * left }
+          left = 0
+        }
+      }
+      // World to the item's own frame
+      const wx = d.at.x - at.x
+      const wz = d.at.z - at.z
+      const c = Math.cos(at.rot)
+      const s = Math.sin(at.rot)
+      g.position.set(wx * c - wz * s, 0, wx * s + wz * c)
+      if (heading != null) {
+        const turn = THREE.MathUtils.euclideanModulo(heading - at.rot - g.rotation.y + Math.PI, Math.PI * 2) - Math.PI
+        g.rotation.y += turn * Math.min(1, dt * 7)
+      }
+      if (d.back) markShadows(1)
+      else ambientShadow()
+      if (d.back && !d.ahead.length) {
+        drive.current = null
+        g.rotation.y = 0
+      }
+      return
+    }
+    if (on) {
       const t = state.clock.elapsedTime * 0.5
       g.position.set(Math.sin(t) * 0.8, 0, Math.cos(t * 0.7) * 0.6 + 0.6)
       g.rotation.y = t
-      markShadows(1)
+      ambientShadow()
     } else if (g.position.distanceToSquared(DOCK) > 1e-5) {
       // Returning to the dock: request frames until it arrives.
       g.position.lerp(DOCK, 0.1)
       markShadows(1)
-      state.invalidate()
     }
   })
   return (

@@ -12,7 +12,7 @@ import { streetDepth, streetPart } from '@/model/apartment'
 import type { Activity } from '@/model/people'
 import type { Item, Level } from '@/model/types'
 import { type StreetKinds, useView } from './camera'
-import { markShadows } from './frame'
+import { isResting, markShadows } from './frame'
 import { Human } from './Human'
 import { animateHuman, type AnimState, type HumanRefs } from './humanAnim'
 import type { Look } from './humanModel'
@@ -511,6 +511,7 @@ function Street({ level, net, night, rain, kinds }: { level: Level; net: StreetN
     const id = window.setInterval(() => {
       const now = Date.now()
       const { night: nt, rain: rn } = env.current
+      if (isResting()) return leaveKids()
       // Test: with automatic spawning off the timers keep moving forward (kids still leave at night or in the rain)
       if (!streetDebug.auto) for (const k of ['car', 'walker', 'dog'] as const) next[k] = Math.max(next[k], now + 1000)
       if (now > next.car) {

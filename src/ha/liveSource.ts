@@ -9,6 +9,7 @@ import {
   type Connection,
 } from 'home-assistant-js-websocket'
 import { t } from '@/i18n'
+import { num } from './derive'
 import { hostConnection, servedByHomeAssistant } from './embed'
 import type { Entities, HaArea, HaRegistry, HaSource } from './types'
 
@@ -134,6 +135,18 @@ function sourceFromConnection(conn: Connection, label: string, owned: boolean): 
         entityModel: Object.fromEntries(ents.flatMap((e) => (e.device_id && deviceModel.has(e.device_id) ? [[e.entity_id, deviceModel.get(e.device_id)!]] : []))),
       }
     },
+    async history(id, from, attribute) {
+      const answer = await conn.sendMessagePromise<Record<string, { s: string; a?: Record<string, unknown>; lu: number; lc?: number }[]>>({
+        type: 'history/history_during_period',
+        start_time: from.toISOString(),
+        entity_ids: [id],
+        significant_changes_only: false,
+        minimal_response: !attribute,
+        no_attributes: !attribute,
+      })
+      return (answer[id] ?? []).map((p) => ({ t: (attribute ? p.lu : (p.lc ?? p.lu)) * 1000, s: p.s, v: num(attribute ? p.a?.[attribute] : p.s) }))
+    },
+    energyPrefs: () => conn.sendMessagePromise<unknown>({ type: 'energy/get_prefs' }),
     async lengthUnit() {
       const config = await conn.sendMessagePromise<{ unit_system?: { length?: string } } | null>({ type: 'get_config' })
       return config?.unit_system?.length ?? null

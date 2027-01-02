@@ -92,6 +92,15 @@ interface Window {
     fpsTeleport: (x: number, z: number, yaw?: number, pitch?: number) => Promise<void>
     /** Opens the sample home (src/demo/demoHomes.ts): sets it up as a new home if missing, otherwise switches to it; reset sets the plan up again. Returns the home's id. */
     loadDemo: (name: 'american', reset?: boolean) => string
+    /** Energy view (scene/EnergyFlow.tsx): opens or closes it, returns what it draws */
+    energy: (on?: boolean) => Promise<{
+      open: boolean
+      now: { solar: number | null; grid: number | null; battery: number | null; soc: number | null; home: number | null; partial: boolean; devices: { id: string; w: number; part: boolean }[] }
+      nodes: { id: string; kind: string; w: number; at: number[] }[]
+      links: { id: string; kind: string; w: number; from: number[]; to: number[] }[]
+    }>
+    /** Wall tablet mode (ui/tabletState.ts): changes the options, returns them */
+    tablet: (patch?: { on?: boolean; minutes?: number; home?: 'view' | 'dashboard'; dim?: boolean }) => { on: boolean; minutes: number; home: string; dim: boolean; level: string | null; idle: boolean }
     /** Test: Home Assistant service call on the demo source (applied locally); on a live connection it does not call and returns false */
     call: (domain: string, service: string, data: Record<string, unknown>) => Promise<boolean>
   }

@@ -58,7 +58,8 @@ interface HaState {
   connectDemo: () => Promise<void>
   connectLive: (hassUrl: string, token?: string | null, remember?: boolean) => Promise<void>
   disconnect: () => Promise<void>
-  call: (domain: string, service: string, data: Record<string, unknown>) => Promise<void>
+  /** Sends a command; false when it failed (the notice says why) */
+  call: (domain: string, service: string, data: Record<string, unknown>) => Promise<boolean>
   clearNotice: () => void
   /** Attaches a source (demo, live, or a fake live source for tests) */
   attach: (source: HaSource) => Promise<void>
@@ -81,14 +82,22 @@ export function isSimulated(entityId: string) {
   return isDemoExtra(entityId) && (useHa.getState().source?.kind === 'demo' || Boolean(overlay?.entities[entityId]))
 }
 
+/** The source that answers for an entity: the local one for the sample home's entities on a live connection */
+export const sourceOf = (entityId: string) => (overlay?.entities[entityId] ? overlay.source : useHa.getState().source)
+
 function errorText(err: unknown) {
   if (err === 1) return t('Could not connect (the Home Assistant address is unreachable).')
   if (err === 2) return t('Authentication failed. Sign in again or check the token.')
   if (err === 3) return t('Connection lost.')
   if (err === 4) return t('The Home Assistant address is required.')
   if (err instanceof Error) return err.message
+  // Home Assistant's own answer to a command: { code, message }
+  if (typeof err === 'object' && err !== null && 'message' in err && typeof err.message === 'string' && err.message) return err.message
   return t('Unknown error.')
 }
+
+/** vacuum.clean_area refused because the vacuum's map is not matched to areas in Home Assistant (ha/cleaning.ts) */
+const needsAreaMap = (err: unknown) => typeof err === 'object' && err !== null && 'translation_key' in err && ['area_mapping_not_configured', 'areas_not_mapped'].includes(String(err.translation_key))
 
 export const useHa = create<HaState>()((set, get) => {
   const merge = () => set({ entities: overlay ? { ...overlay.entities, ...mainEntities } : mainEntities })
@@ -198,11 +207,13 @@ export const useHa = create<HaState>()((set, get) => {
       // The sample home's entities are local (never sent to the real Home Assistant)
       const ids = Array.isArray(data.entity_id) ? (data.entity_id as string[]) : typeof data.entity_id === 'string' ? [data.entity_id] : []
       const source = overlay && ids.length && ids.every((id) => overlay!.entities[id]) ? overlay.source : get().source
-      if (!source) return
+      if (!source) return false
       try {
         await source.callService(domain, service, data)
+        return true
       } catch (err) {
-        set({ notice: t('Could not send the command: {error}', { error: errorText(err) }) })
+        set({ notice: needsAreaMap(err) ? t('This vacuum does not know the room yet. In Home Assistant, open the vacuum, then its settings, and match its map to your areas.') : t('Could not send the command: {error}', { error: errorText(err) }) })
+        return false
       }
     },
 

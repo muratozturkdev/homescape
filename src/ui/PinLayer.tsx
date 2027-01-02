@@ -9,9 +9,10 @@ import { itemName, itemStateLabel, quickReadings } from './Bindings'
 import { hasQuick } from './quickState'
 import type { Item, Room } from '@/model/types'
 import { isStreetSurface, roomArea } from '@/model/geometry'
-import { registerLabel } from '@/scene/labels'
 import { useView } from '@/scene/camera'
 import { t, tn } from '@/i18n'
+import { Anchor } from './Anchor'
+import { EnergyTags } from './EnergyTags'
 import { fmt, type RoomStats } from './useHome'
 
 /**
@@ -26,22 +27,6 @@ function nextOpening(item: Item): Pick<Item, 'hinge' | 'swing'> {
   const swing = item.swing ?? 'in'
   if (swing === 'in') return hinge === 'left' ? { hinge: 'right', swing: 'in' } : { hinge: 'right', swing: 'out' }
   return hinge === 'right' ? { hinge: 'left', swing: 'out' } : { hinge: 'left', swing: 'in' }
-}
-
-/** Container whose position LabelProjector writes every frame */
-function Anchor({ id, children }: { id: string; children: React.ReactNode }) {
-  return (
-    <div
-      ref={(el) => {
-        registerLabel(id, el)
-        return () => registerLabel(id, null)
-      }}
-      className="absolute left-0 top-0 will-change-transform"
-      style={{ transform: 'translate3d(-9999px, -9999px, 0)' }}
-    >
-      {children}
-    </div>
-  )
 }
 
 function RoomTag({ room, stats, edit }: { room: Room; stats?: RoomStats; edit: boolean }) {
@@ -161,16 +146,19 @@ export default function PinLayer({ stats }: { stats: Record<string, RoomStats> }
   const placing = usePlacement((s) => Boolean(s.target))
   // Room names can be turned off for view mode (MapControls > #labels-toggle): from afar they crowd the home
   const labels = useView((s) => s.labels)
+  // The energy view shows the power of the devices in their place
+  const energy = useView((s) => s.energy) && !edit
   return (
     <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
       <div className={`transition-opacity duration-200 ${placing ? 'opacity-25' : ''}`}>
         {/* Street surfaces (road, sidewalk, crosswalk, parking) show no name in view mode; in edit mode they show with their size */}
         {(level?.rooms ?? [])
-          .filter((r) => edit || (labels && !isStreetSurface(r)))
+          .filter((r) => edit || (labels && !energy && !isStreetSurface(r)))
           .map((r) => (
             <RoomTag key={r.id} room={r} stats={stats[r.id]} edit={edit} />
           ))}
       </div>
+      {energy && <EnergyTags />}
       {!placing && <SelectedTag />}
       <GhostTag />
     </div>

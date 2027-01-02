@@ -42,7 +42,7 @@ import type { Item, Level } from '@/model/types'
 import { useQuick } from '@/ui/quickState'
 import { clickSlop, pointerKind, useView } from './camera'
 import { fpsDebug } from './FpsControls'
-import { ambientEnter, ambientLeave } from './frame'
+import { ambientEnter, ambientLeave, isResting } from './frame'
 import { useAmbient } from './kit/effects'
 import { peopleDebug } from './People'
 import { PetBody } from './PetBody'
@@ -601,8 +601,8 @@ function PetsLive({ level, pets, mode, day, feeding }: { level: Level; pets: Ite
       const sc = a.look.scale
       const prevX = a.x
       const prevZ = a.z
-      // the next task
-      if (!a.react && !a.hop && a.arrived && t >= a.until) {
+      // the next task (none while the screen is dimmed)
+      if (!a.react && !a.hop && a.arrived && t >= a.until && !isResting()) {
         if (a.goal) a.last = a.goal.action
         think(a, t)
       }
@@ -961,7 +961,7 @@ function PetsLive({ level, pets, mode, day, feeding }: { level: Level; pets: Ite
       ambient.current = want
     }
     petsDebug.ambient = want
-    if (reacting || (lite && busy)) {
+    if (reacting || ((lite || isResting()) && busy)) {
       petsDebug.busy += 1
       state.invalidate()
     }

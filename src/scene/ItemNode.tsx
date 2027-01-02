@@ -29,6 +29,7 @@ import { quickObjects } from './hoverTargets'
 import { ItemSelection } from './Selection'
 import { OFF_VISUAL, type Visual } from './kit/visual'
 import { binsDebug, useBinOpen, useBins } from './bins'
+import { useRobotRoute } from './robotRoute'
 
 const UP = new THREE.Vector3(0, 1, 0)
 const plane = new THREE.Plane(UP, 0)
@@ -189,8 +190,9 @@ function ItemNodeImpl({ item, entity, related, night, levelId, still = false, dr
     state.invalidate()
   })
 
+  const route = useRobotRoute(item, () => lvOf(useLayout.getState()) ?? undefined)
   const v: Visual = useMemo(() => {
-    const opening = { related, interior, hingeRight, swingOut, fixed, double, free, edit, opts, at: { x: item.x, z: item.z, rot: item.rot, y: item.y } }
+    const opening = { related, interior, hingeRight, swingOut, fixed, double, free, edit, opts, route, at: { x: item.x, z: item.z, rot: item.rot, y: item.y } }
     if (!entity) {
       // An unbound solar garden light turns on by itself at night (roomLights.ts lights the garden)
       const solar = item.kind === 'gardenLight' && opts.powerSource === 'solar' && !item.entityId && night
@@ -213,7 +215,7 @@ function ItemNodeImpl({ item, entity, related, night, levelId, still = false, dr
       open: open ? 1 : 0,
       openParts,
     }
-  }, [entity, item.entityId, item.kind, item.x, item.z, item.rot, item.y, night, related, interior, hingeRight, swingOut, fixed, double, free, edit, opts, intensity, open, openParts])
+  }, [entity, item.entityId, item.kind, item.x, item.z, item.rot, item.y, night, related, interior, hingeRight, swingOut, fixed, double, free, edit, opts, route, intensity, open, openParts])
 
   const y = item.y ?? DEFAULT_Y[item.kind] ?? 0
   // The model is not re-rendered unless its look changes (selection, hover and floor change only update this node)

@@ -73,13 +73,13 @@ function groundFloor(): Level {
 
   // Indoors (house body x -7..6, z 0..10; garage x 6..12.5)
   const foyer = room('foyer', t('Foyer'), 'wood', -1.5, 5.5, 3, 4.5)
-  const living = room('living', t('Living room'), 'wood', -7, 5.5, 5.5, 4.5)
-  const office = room('office', t('Office'), 'wood', 1.5, 7, 4.5, 3)
-  const half = room('halfbath', t('Powder room'), 'tile', 1.5, 5.5, 2, 1.5)
+  const living = room('living', t('Living room'), 'herringbone', -7, 5.5, 5.5, 4.5, { wallColor: '#a9bd9f' })
+  const office = room('office', t('Office'), 'walnut', 1.5, 7, 4.5, 3, { wallColor: '#7893bd' })
+  const half = room('halfbath', t('Powder room'), 'terrazzo', 1.5, 5.5, 2, 1.5, { wallColor: '#efc6c1' })
   const pantry = room('pantry', t('Pantry'), 'tile', 3.5, 5.5, 2.5, 1.5)
   const family = room('family', t('Family room'), 'wood', -7, 0, 5.5, 5.5)
-  const kitchen = room('kitchen', t('Kitchen and dining'), 'tile', -1.5, 0, 7.5, 5.5)
-  const laundry = room('laundry', t('Laundry room'), 'tile', 6, 0, 3.5, 3.5)
+  const kitchen = room('kitchen', t('Kitchen and dining'), 'marble', -1.5, 0, 7.5, 5.5)
+  const laundry = room('laundry', t('Laundry room'), 'checker', 6, 0, 3.5, 3.5)
   const garage = room('garage', t('Garage'), 'concrete', 6, 3.5, 6.5, 6.5, { type: 'garage' })
 
   // Front yard and driveway
@@ -176,7 +176,7 @@ function groundFloor(): Level {
   wall(family, 'front', -3.6, 'door')
   wall(family, 'back', -2.6, 'door', { ...bind('binary_sensor.us_patio_door'), hinge: 'right' })
   wall(family, 'front', -5.3, 'tvUnit', { len: 2.2, top: '#8a5a3b', body: '#ffffff' })
-  put('tv', -5.3, 5.5 - WALL_IN - 0.1 - 0.01, PI, { ...bind('media_player.us_family_tv', 'light.us_family_tv_backlight'), y: 0.5, variant: 'stand', led: 'back' })
+  put('tv', -5.3, 5.5 - WALL_IN - 0.1 - 0.01, PI, { ...bind('media_player.us_family_tv', 'light.us_family_tv_backlight', 'sensor.us_family_tv_power'), y: 0.5, variant: 'stand', led: 'back' })
   put('soundbar', -5.3, 5.08, PI, { ...bind('media_player.us_family_soundbar'), y: 0.5 })
   put('console', -6.1, 5.25, PI, { ...bind('media_player.us_family_ps5'), y: 0.5, variant: 'ps5-v', len: 0.13 })
   put('router', -4.45, 5.25, PI, { ...bind('switch.us_router'), y: 0.5 })
@@ -200,7 +200,7 @@ function groundFloor(): Level {
   put('petToy', -3.6, 1.6, 0, { variant: 'ball' })
 
   /* --- kitchen and dining --- */
-  wall(kitchen, 'left', 0.425, 'fridge')
+  wall(kitchen, 'left', 0.425, 'fridge', bind('sensor.us_fridge_power'))
   wall(kitchen, 'left', 1.45, 'stove')
   wall(kitchen, 'left', 2.3, 'oven', { variant: 'tall' })
   wall(kitchen, 'left', 2.9, 'tallCabinet', { variant: 'pantry', body: '#3a3f5c' })
@@ -254,7 +254,7 @@ function groundFloor(): Level {
   put('gamingChair', 4.3, 8.1, PI, { body: '#1f2440', top: '#3f56e0' })
   put('drawerUnit', 3.65, 7.36, 0, { top: '#dcb98c', body: '#ffffff' })
   const DESK = 0.75
-  put('monitor', 4.05, 7.3, 0, { ...bind('switch.us_office_monitor', 'binary_sensor.us_office_pc'), y: DESK })
+  put('monitor', 4.05, 7.3, 0, { ...bind('switch.us_office_monitor', 'binary_sensor.us_office_pc', 'sensor.us_office_monitor_power'), y: DESK })
   put('monitorV', 4.8, 7.32, -0.35, { ...bind('switch.us_office_monitor', 'binary_sensor.us_office_pc'), y: DESK })
   put('keyboard', 4.05, 7.58, 0, { y: DESK })
   put('mousePad', 4.55, 7.58, 0, { y: DESK })
@@ -310,7 +310,7 @@ function groundFloor(): Level {
   wall(garage, 'left', 8.6, 'storageRack')
   wall(garage, 'back', 6.5, 'waterHeater', bind('water_heater.us_water_heater'))
   wall(garage, 'left', 4.4, 'boiler', bind('climate.us_boiler'))
-  wall(garage, 'back', 7.4, 'homeBattery', bind('sensor.us_home_battery', 'switch.us_home_battery_backup'))
+  wall(garage, 'back', 7.4, 'homeBattery', bind('sensor.us_home_battery', 'sensor.us_battery_power', 'switch.us_home_battery_backup'))
   wall(garage, 'back', 8.1, 'powerMeter', bind('sensor.us_home_power'))
   wall(garage, 'back', 7.4, 'siren', bind('siren.us_garage_siren'))
   wall(garage, 'right', 9.2, 'camera', bind('camera.us_garage'))
@@ -366,7 +366,7 @@ function groundFloor(): Level {
   put('trafficCone', 9.2, 16.5, 0)
 
   /* --- side yard: AC outdoor unit, drying rack, side gate --- */
-  wall(side, 'left', 5, 'acOutdoor', bind('climate.us_thermostat'))
+  wall(side, 'left', 5, 'acOutdoor', bind('climate.us_thermostat', 'sensor.us_ac_power'))
   put('clothesRack', 13.75, 1.75, PI / 2)
   put('gate', 13.75, 10.05, 0, { ...bind('lock.us_side_gate'), variant: 'metal' })
   put('fence', 12.85, 10.05, 0, { variant: 'metal', len: 0.6 })
@@ -387,7 +387,7 @@ function groundFloor(): Level {
 
   /* --- pool area: pool, hot tub, loungers, parasol, outdoor shower, weather station --- */
   put('pool', 8, -8.2, 0, { ...bind('switch.us_pool_pump', 'light.us_pool_light', 'sensor.us_pool_temperature'), len: 7, len2: 3.5 })
-  put('hotTub', 11.8, -5.3, 0, bind('switch.us_hot_tub', 'sensor.us_hot_tub_temperature'))
+  put('hotTub', 11.8, -5.3, 0, bind('switch.us_hot_tub', 'sensor.us_hot_tub_temperature', 'sensor.us_hot_tub_power'))
   put('lounger', 5, -5.05, PI, { body: '#c4714d' })
   put('lounger', 6.2, -5.05, PI, { body: '#c4714d' })
   put('parasol', 5.6, -4.6, 0, { body: '#f4efe6' })
@@ -536,11 +536,11 @@ function upperFloor(): Level {
   const { rooms, items, room, put, wall } = floorKit('u')
   const hall = room('hall', t('Upstairs hall'), 'wood', -1.5, 3, 3, 7)
   const master = room('master', t('Master bedroom'), 'carpet', -7, 4, 5.5, 6)
-  const ensuite = room('ensuite', t('Master bath'), 'tile', -7, 0, 3.5, 4)
+  const ensuite = room('ensuite', t('Master bath'), 'slate', -7, 0, 3.5, 4)
   const closet = room('closet', t('Walk-in closet'), 'wood', -3.5, 0, 2, 4)
   const bath = room('bath', t('Hall bath'), 'tile', -1.5, 0, 3, 3)
-  const mia = room('mia', t("Mia's room"), 'carpet', 1.5, 0, 4.5, 5)
-  const ethan = room('ethan', t("Ethan's room"), 'carpet', 1.5, 5, 4.5, 5)
+  const mia = room('mia', t("Mia's room"), 'carpet', 1.5, 0, 4.5, 5, { wallColor: '#d9c8ee' })
+  const ethan = room('ethan', t("Ethan's room"), 'carpet', 1.5, 5, 4.5, 5, { wallColor: '#8fb3c9' })
   // Over the garage (a strip of its roof stays open at the side) and the laundry room
   const bonus = room('bonus', t('Bonus room'), 'wood', 6, 3.5, 5, 6.5)
   const gym = room('gym', t('Home gym'), 'wood', 6, 0, 3.5, 3.5)
@@ -891,7 +891,7 @@ export function americanEntities(): HassEntity[] {
     ent('humidifier.us_master_diffuser', 'on', t('Master Diffuser'), { humidity: 50, mode: 'normal', available_modes: ['normal', 'eco'] }),
     ent('humidifier.us_laundry_dehumidifier', 'on', t('Laundry Dehumidifier'), { device_class: 'dehumidifier', humidity: 45, current_humidity: 55 }),
     // cleaning and garden
-    ent('vacuum.us_robot', 'cleaning', 'Roomba', { battery_level: 72, fan_speed: 'Standard', supported_features: 14204 }, 4),
+    ent('vacuum.us_robot', 'cleaning', 'Roomba', { battery_level: 72, fan_speed: 'Standard', supported_features: 30588 }, 4),
     ent('vacuum.us_stick_vacuum', 'docked', t('Dyson Stick Vacuum'), { battery_level: 100, supported_features: 12 }),
     ent('lawn_mower.us_mower', 'mowing', t('Robot Mower'), { supported_features: 7 }, 10),
     ent('valve.us_main_water', 'open', t('Main Water Valve'), { current_position: 100, reports_position: false, supported_features: 3 }),
@@ -943,7 +943,15 @@ export function americanEntities(): HassEntity[] {
     sensor('us_dishwasher_power', t('Dishwasher Power'), 0, 'power', 'W'),
     sensor('us_ev_charger_power', t('EV Charger Power'), 7200, 'power', 'W'),
     sensor('us_home_power', t('Home Power'), 3950, 'power', 'W'),
-    sensor('us_solar_power', t('Solar Production'), 4100, 'power', 'W'),
+    // Solar only by day; the other power sensors are worked out from what is on (demo/energy.ts)
+    sensor('us_solar_power', t('Solar Production'), new Date().getHours() >= 7 && new Date().getHours() < 19 ? 4100 : 0, 'power', 'W'),
+    sensor('us_battery_power', t('Battery Power'), 0, 'power', 'W'),
+    sensor('us_grid_power', t('Grid Power'), 0, 'power', 'W'),
+    sensor('us_fridge_power', t('Refrigerator Power'), 118, 'power', 'W'),
+    sensor('us_family_tv_power', t('Family Room TV Power'), 0, 'power', 'W'),
+    sensor('us_office_monitor_power', t('Office Desk Power'), 0, 'power', 'W'),
+    sensor('us_hot_tub_power', t('Hot Tub Power'), 0, 'power', 'W'),
+    sensor('us_ac_power', t('Heat Pump Power'), 0, 'power', 'W'),
     sensor('us_home_battery', 'Powerwall', 76, 'battery', '%'),
     sensor('us_suv_battery', t('SUV Battery'), 64, 'battery', '%'),
     sensor('us_ebike_battery', t('E-Bike Battery'), 88, 'battery', '%'),

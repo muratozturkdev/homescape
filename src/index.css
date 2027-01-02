@@ -143,6 +143,11 @@ canvas {
   color: var(--ink);
 }
 
+/* A menu inside a glass bar cannot blur the page behind it: it is solid, or the page shows through its text */
+.glass .glass {
+  background: var(--surface-solid);
+}
+
 /* Lite mode: the frosted glass blur is recomputed on every 3D frame; use a flat surface instead. */
 body[data-lite='1'] .glass,
 body[data-lite='1'] .backdrop-blur {

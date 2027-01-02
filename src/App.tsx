@@ -10,6 +10,9 @@ import { moveWithContents } from '@/model/containers'
 import { rotateRoom } from '@/ui/rotateRoom'
 import type { Item } from '@/model/types'
 import { AlarmBanner } from '@/ui/AlarmBanner'
+import { TabletMode } from '@/ui/TabletMode'
+import { useTablet } from '@/ui/tabletState'
+import { WarningNotes } from '@/ui/Warnings'
 import { generateLayout } from '@/model/generate'
 import { activeLevel, useLayout } from '@/model/layoutStore'
 import { useLocalDevices } from '@/model/localDevices'
@@ -592,6 +595,21 @@ export default function App() {
         const { target, via, rot, result } = usePlacement.getState()
         return { target, via, rot, result, notice: useHa.getState().notice }
       },
+      // Energy view (scene/EnergyFlow.tsx): opens or closes it, returns what it draws
+      energy: async (on) => {
+        if (on != null) useView.getState().setEnergy(on)
+        const [{ energyMap }, { energyNow, energyPrefs }] = await Promise.all([import('@/scene/energyMap'), import('@/ha/energy')])
+        const L = useLayout.getState()
+        const now = energyNow(useHa.getState().entities, energyPrefs(), L.layout)
+        const map = energyMap(L.layout!, activeLevel(L)!, now)
+        return { open: useView.getState().energy, now: { ...now, devices: now.devices.map(({ id, w, part }) => ({ id, w, part })) }, nodes: map.nodes.map(({ id, kind, w, at }) => ({ id, kind, w, at: [...at] })), links: map.links.map(({ id, kind, w, from, to }) => ({ id, kind, w, from: [...from], to: [...to] })) }
+      },
+      // Wall tablet mode (ui/TabletMode.tsx): changes the options, returns them
+      tablet: (patch) => {
+        if (patch) useTablet.getState().set(patch)
+        const { on, minutes, home, dim, level, idle } = useTablet.getState()
+        return { on, minutes, home, dim, level, idle }
+      },
       // Sample home (demo/demoHomes.ts): sets it up if missing, otherwise switches to it (reset: sets it up again); returns the home's id
       loadDemo: (name, reset) => openDemoHome(name, reset),
       // Test: service call on the demo source (applied locally); does nothing on a live connection
@@ -628,6 +646,7 @@ export default function App() {
               {!dashboard && (
                 <>
                   {!floorPlanWorkspace && (mode === 'view' ? <KpiTiles totals={totals} /> : <EditToolbar />)}
+                  {mode === 'view' && <WarningNotes />}
                   {!floorPlanWorkspace && <MapControls />}
                   <Inspector stats={stats} />
                   {!floorPlanWorkspace && (mode === 'edit' ? <BuildBar /> : <RoomBar stats={stats} />)}
@@ -642,6 +661,7 @@ export default function App() {
       {mode === 'edit' && !floorPlanWorkspace && <EmptyHint />}
       {mode === 'edit' && !floorPlanWorkspace && <MultiBar />}
       <AlarmBanner />
+      <TabletMode />
       <SearchPalette />
       <SyncPrompt />
       <PlanHistory />

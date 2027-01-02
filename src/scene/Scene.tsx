@@ -16,6 +16,7 @@ import { stairwellsOf } from '@/model/stairwell'
 import { cameraApi, FOV, useView } from './camera'
 import { CameraRig } from './CameraRig'
 import { Ground, RoomHandles } from './EditLayer'
+import { EnergyFlow } from './EnergyFlow'
 import { ApartmentFacade } from './Apartment'
 import { dropDepth, isApartment, isStreetRoom, streetDepth } from '@/model/apartment'
 import { HomeFlight } from './HomeFlight'
@@ -597,6 +598,7 @@ function Contents() {
       <Ground night={night} y={groundY} />
       {apartment && <ApartmentFacade />}
       <Levels night={night} />
+      <EnergyFlow />
       {edit && (
         <Suspense fallback={null}>
           <ReferencePlanLayer />

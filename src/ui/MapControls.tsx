@@ -1,5 +1,5 @@
 import { formatThickness, useUnits, type Units } from '@/model/units'
-import { Box, BrickWall, CircleHelp, Hand, House, Map, Minus, PanelRightClose, PanelRightOpen, Plus, Rotate3d, RotateCcw, RotateCw, Tag, Users, Warehouse, X } from 'lucide-react'
+import { Box, BrickWall, CircleHelp, Hand, House, Map, Minus, PanelRightClose, PanelRightOpen, Plus, Rotate3d, RotateCcw, RotateCw, Tag, Users, Warehouse, X, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { cameraApi, type StreetKinds, toggleRoof, useView } from '@/scene/camera'
 import { usePeoplePlan } from '@/scene/People'
@@ -184,6 +184,8 @@ export default function MapControls() {
   // A flat (apartment mode) has no roof, so no roof button either
   const flat = useLayout((s) => isApartment(s.layout))
   const labels = useView((s) => s.labels)
+  const energy = useView((s) => s.energy)
+  const edit = useLayout((s) => s.mode === 'edit')
   const setInnerWalls = useView((s) => s.setInnerWalls)
   const setLeftDrag = useView((s) => s.setLeftDrag)
   const panelOpen = usePanel((s) => s.open)
@@ -267,6 +269,11 @@ export default function MapControls() {
           <Tag size={16} />
         </button>
         <div className="mx-2 h-px bg-line [@media(max-height:820px)]:hidden" />
+        {!edit && (
+          <button type="button" id="energy-toggle" className={`${btn} ${energy ? 'text-brand' : ''}`} onClick={() => useView.getState().setEnergy(!energy)} title={energy ? t('Close the energy view') : t('Energy: see where the power comes from and where it goes')} aria-pressed={energy}>
+            <Zap size={16} />
+          </button>
+        )}
         <button type="button" className={`${btn} ${people ? 'text-brand' : ''}`} onClick={() => (setPeople((v) => !v), setHelp(false))} title={t('People: at home and outside (cars, pedestrians)')} aria-pressed={people}>
           <Users size={16} />
         </button>

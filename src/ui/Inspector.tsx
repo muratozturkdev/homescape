@@ -26,12 +26,15 @@ import { useView } from '@/scene/camera'
 import { AwayPeople } from './AwayPeople'
 import { BindingEditor, BindingSummary, itemName, itemStateLabel } from './Bindings'
 import { EntityControls } from './Controls'
+import { EnergyPanel } from './EnergyPanel'
+import { ItemHistory } from './HistoryGraph'
 import { FloorPicker, WallPaint } from './Finishes'
 import { mergeSelected } from './mergeRooms'
 import { halfWall, removeRoom, removeRoomPart, removeWalls, restoreWalls, roomContentsCount, wallContentsCount } from './removal'
 import { roomWalls, type RoomWall } from '@/model/walls'
 import { sashSensorIds, swapSashes } from '@/model/sashes'
 import { roomPanelRows } from '@/model/roomDevices'
+import { RoomClean } from './RoomClean'
 import { RoomSensors } from './RoomSensors'
 import { rotateRoom } from './rotateRoom'
 import { regenerateFromHa } from './regenerate'
@@ -174,6 +177,7 @@ function ItemView({ item, room }: { item: Item; room?: Room }) {
         )}
         {(item.kind === 'aquarium' || item.kind === 'fishbowl') && <AquariumFeed item={item} />}
         <BindingSummary item={item} />
+        <ItemHistory item={item} />
         {groupSize > 1 && (
           <p className="flex items-center gap-1.5 text-[12px] text-ink-2">
             <Group size={14} className="text-brand" />
@@ -1412,6 +1416,7 @@ function RoomView({ room, stats }: { room: Room; stats?: RoomStats }) {
           <PersonStanding size={15} />
           {t('Walk this room (first person)')}
         </button>
+        <RoomClean room={room} />
         <div className="grid gap-1">
           {empty && <p className="text-[13px] text-ink-3">{t('No bound devices in this room.')}</p>}
           {rows.map(({ item: it, e, tog }) => {
@@ -2084,6 +2089,7 @@ export default function Inspector({ stats }: { stats: Record<string, RoomStats> 
   // The build bar is hidden under a large floor plan surface: the panel can use its space
   const guide = useFloorPlanActive((s) => s.workspace !== null)
   const fps = useView((s) => s.fps)
+  const energy = useView((s) => s.energy)
   // Whether the panel is open (ui/panelState.ts): when closed it slides out to the right (down on narrow screens) and hides
   const open = usePanel((s) => s.open)
   const level = useLayout((s) => activeLevel(s))
@@ -2107,7 +2113,7 @@ export default function Inspector({ stats }: { stats: Record<string, RoomStats> 
   const helpOnly = !content && mode === 'edit' && (level?.rooms.length ?? 0) > 0
   // In the first-person walk only the card of the selected device (F) shows; the overview must not cover the screen
   if (!content && fps) return null
-  if (!content) content = mode === 'edit' ? <EditHelp /> : <Overview stats={stats} />
+  if (!content) content = mode === 'edit' ? <EditHelp /> : energy ? <EnergyPanel /> : <Overview stats={stats} />
 
   return (
     <>

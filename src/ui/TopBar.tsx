@@ -1,4 +1,4 @@
-import { CloudSun, Code, Download, EllipsisVertical, Eye, Feather, House, Languages, LayoutDashboard, Maximize, Minimize, Moon, Pencil, PersonStanding, Search, Sun, SunMoon, Tag, Wifi, WifiOff } from 'lucide-react'
+import { CloudSun, Code, Download, EllipsisVertical, Eye, Feather, House, Languages, LayoutDashboard, Maximize, Minimize, Moon, Pencil, PersonStanding, Search, Sun, SunMoon, Tablet, Tag, Wifi, WifiOff, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useHa } from '@/ha/store'
 import { useLayout, type Theme } from '@/model/layoutStore'
@@ -12,6 +12,8 @@ import { skyLabel, useWeather } from '@/ha/weather'
 import { currentLang, LANGUAGES, t } from '@/i18n'
 import { LanguageButton, LanguageList } from './LanguageMenu'
 import { REPO_URL, SITE } from '@/site'
+import { TabletButton, TabletOptions } from './TabletMode'
+import { useTablet } from './tabletState'
 import { openSiteIntro } from './siteIntroState'
 
 const THEMES: { id: Theme; label: string; Icon: typeof Sun }[] = [
@@ -36,7 +38,7 @@ function ConnectionPill({ onOpen }: { onOpen: () => void }) {
     >
       <span className={`size-2 rounded-full ${dot}`} />
       {live ? <Wifi size={14} /> : <WifiOff size={14} />}
-      <span className="hidden max-w-44 truncate xl:inline">{text}</span>
+      <span className="hidden max-w-44 truncate 2xl:inline">{text}</span>
     </button>
   )
 }
@@ -84,6 +86,7 @@ function MoreMenu({ onConnect }: { onConnect: () => void }) {
   const weather = useWeather()
   // Language list (on wide screens it is the language button of the top bar)
   const [lang, setLangOpen] = useState(false)
+  const [tablet, setTabletOpen] = useState(false)
   useEffect(() => {
     if (!open) return
     const onDown = (e: PointerEvent) => {
@@ -91,6 +94,7 @@ function MoreMenu({ onConnect }: { onConnect: () => void }) {
         setOpen(false)
         setSky(false)
         setLangOpen(false)
+        setTabletOpen(false)
       }
     }
     window.addEventListener('pointerdown', onDown, true)
@@ -100,6 +104,8 @@ function MoreMenu({ onConnect }: { onConnect: () => void }) {
   const row = 'flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[13px] text-ink hover:bg-surface-2'
   const fullscreen = useFullscreen()
   const labels = useView((s) => s.labels)
+  const energy = useView((s) => s.energy)
+  const wall = useTablet((s) => s.on)
   return (
     <div ref={ref} className="relative lg:hidden">
       <button
@@ -109,11 +115,12 @@ function MoreMenu({ onConnect }: { onConnect: () => void }) {
           setOpen((o) => !o)
           setSky(false)
           setLangOpen(false)
+          setTabletOpen(false)
         }} aria-expanded={open} className="grid size-9 place-items-center rounded-xl border border-line bg-surface text-ink-2" title={t('More')}>
         <EllipsisVertical size={16} />
       </button>
       {open && (
-        <div className={`glass absolute right-0 top-[calc(100%+8px)] z-50 grid max-h-[calc(100dvh-90px)] gap-1 overflow-y-auto rounded-2xl p-2 ${sky || lang ? 'w-72' : 'w-60'}`}>
+        <div className={`glass absolute right-0 top-[calc(100%+8px)] z-50 grid max-h-[calc(100dvh-90px)] gap-1 overflow-y-auto rounded-2xl p-2 ${sky || lang || tablet ? 'w-72' : 'w-60'}`}>
           <button
             type="button"
             className={row}
@@ -148,6 +155,19 @@ function MoreMenu({ onConnect }: { onConnect: () => void }) {
               <WeatherPicker />
             </div>
           )}
+          <button
+            type="button"
+            id="energy-toggle-mobile"
+            className={row}
+            aria-pressed={energy}
+            onClick={() => {
+              useView.getState().setEnergy(!energy)
+              setOpen(false)
+            }}
+          >
+            <Zap size={16} className={energy ? 'text-brand' : 'text-ink-3'} />
+            {energy ? t('Close the energy view') : t('Energy view')}
+          </button>
           <button type="button" id="labels-toggle-mobile" className={row} aria-pressed={labels} onClick={() => useView.getState().setLabels(!labels)}>
             <Tag size={16} className={labels ? 'text-brand' : 'text-ink-3'} />
             {labels ? t('Hide room names') : t('Show room names')}
@@ -166,6 +186,15 @@ function MoreMenu({ onConnect }: { onConnect: () => void }) {
               {fullscreen ? <Minimize size={16} className="text-ink-3" /> : <Maximize size={16} className="text-ink-3" />}
               {fullscreen ? t('Exit fullscreen') : t('Fullscreen')}
             </button>
+          )}
+          <button type="button" id="tablet-menu-mobile" className={row} aria-expanded={tablet} onClick={() => setTabletOpen((v) => !v)}>
+            <Tablet size={16} className={wall ? 'text-brand' : 'text-ink-3'} />
+            {wall ? t('Wall tablet mode: on') : t('Wall tablet mode: off')}
+          </button>
+          {tablet && (
+            <div className="px-3 pb-2 pt-1">
+              <TabletOptions />
+            </div>
           )}
           <button type="button" id="language-menu-mobile" className={row} aria-expanded={lang} onClick={() => setLangOpen((v) => !v)}>
             <Languages size={16} className="text-ink-3" />
@@ -289,8 +318,8 @@ export default function TopBar({ onConnect }: { onConnect: () => void }) {
             }`}
           >
             <Icon size={15} />
-            {/* Between phone and laptop widths only the active tab is labelled (longer languages fit the bar) */}
-            <span className={tab === id ? 'hidden sm:inline' : 'hidden lg:inline'}>{label}</span>
+            {/* Between phone and desktop widths only the active tab is labelled (longer languages fit the bar) */}
+            <span className={tab === id ? 'hidden sm:inline' : 'hidden xl:inline'}>{label}</span>
           </button>
         ))}
       </div>
@@ -322,7 +351,7 @@ export default function TopBar({ onConnect }: { onConnect: () => void }) {
           title={fps ? t('Exit first-person walk (Esc)') : t('First-person walk: explore the home through the eyes of a person and control devices')}
         >
           <PersonStanding size={16} />
-          <span className="hidden xl:inline">{fps ? t('Exit walk') : t('Walk')}</span>
+          <span className="hidden 2xl:inline">{fps ? t('Exit walk') : t('Walk')}</span>
         </button>
         <SoundButton />
         <button
@@ -349,6 +378,7 @@ export default function TopBar({ onConnect }: { onConnect: () => void }) {
         >
           <Current size={16} />
         </button>
+        <TabletButton />
         <LanguageButton />
         <div className="hidden lg:block">{SITE ? <SiteLinks /> : <ConnectionPill onOpen={onConnect} />}</div>
         <MoreMenu onConnect={onConnect} />

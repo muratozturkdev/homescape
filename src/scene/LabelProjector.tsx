@@ -8,6 +8,7 @@ import { dropDepth } from '@/model/apartment'
 import { ceilingLift } from '@/model/levels'
 import { presetRects, usePlacement } from '@/model/placement'
 import { DEFAULT_Y } from './kit/registry'
+import { energySpots } from './energyMap'
 import { labelEntries } from './labels'
 
 /**
@@ -33,6 +34,11 @@ function anchorFor(id: string, out: THREE.Vector3) {
     }
     return true
   }
+  const spot = energySpots.get(id)
+  if (spot) {
+    out.set(...spot)
+    return true
+  }
   if (!level) return false
   if (id.startsWith('room-')) {
     const r = level.rooms.find((x) => `room-${x.id}` === id)
@@ -54,9 +60,48 @@ function anchorFor(id: string, out: THREE.Vector3) {
   return false
 }
 
+/** Where each energy label was moved to last time (px), so it stays put while the camera turns */
+const moved = new Map<string, number>()
+/** Steps a crowded energy label tries: on its spot, above, below... */
+const STEPS = [0, -1, 1, -2, 2, -3, 3, -4, 4]
+
+interface Tag {
+  id: string
+  x: number
+  y: number
+  w: number
+  h: number
+  el: HTMLElement
+}
+/** Keeps the labels of the energy view apart: devices stand closer together than their labels are wide. One without room hides. */
+function spread(tags: Tag[]) {
+  const placed: Tag[] = []
+  const free = (q: Tag, y: number, gap: number) => placed.every((p) => Math.abs(p.x - q.x) * 2 >= p.w + q.w + gap || Math.abs(p.y - y) * 2 >= p.h + q.h + gap)
+  // The sources and the home first (the larger labels): they keep their place
+  for (const q of tags.sort((a, b) => b.h - a.h || b.w - a.w)) {
+    const was = moved.get(q.id) ?? 0
+    const step = free(q, q.y, was ? 14 : 4) ? 0 : was && free(q, q.y + was * 30, 2) ? was : STEPS.find((n) => free(q, q.y + n * 30, 4))
+    const vis = step == null ? 'hidden' : 'visible'
+    if (q.el.style.visibility !== vis) q.el.style.visibility = vis
+    if (step == null) continue
+    moved.set(q.id, step)
+    q.y += step * 30
+    placed.push(q)
+  }
+}
+
 export function LabelProjector() {
   const v = useMemo(() => new THREE.Vector3(), [])
   useFrame(({ camera, size }) => {
+    const write = (el: HTMLElement, x: number, y: number) => {
+      // Leave unchanged labels alone: needless style writes strain the browser.
+      const tf = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`
+      if (el.dataset.tf !== tf) {
+        el.dataset.tf = tf
+        el.style.transform = tf
+      }
+    }
+    const crowd: Tag[] = []
     for (const [id, el] of labelEntries()) {
       if (!anchorFor(id, v)) {
         if (el.style.visibility !== 'hidden') el.style.visibility = 'hidden'
@@ -66,14 +111,17 @@ export function LabelProjector() {
       const off = v.z > 1 || Math.abs(v.x) > 1.15 || Math.abs(v.y) > 1.15
       const x = (v.x * 0.5 + 0.5) * size.width
       const y = (-v.y * 0.5 + 0.5) * size.height
-      // Leave unchanged labels alone: needless style writes strain the browser.
-      const tf = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`
-      if (el.dataset.tf !== tf) {
-        el.dataset.tf = tf
-        el.style.transform = tf
+      if (!off && energySpots.has(id)) {
+        crowd.push({ id, x, y, w: el.offsetWidth, h: el.offsetHeight, el })
+        continue
       }
+      write(el, x, y)
       const vis = off ? 'hidden' : 'visible'
       if (el.style.visibility !== vis) el.style.visibility = vis
+    }
+    if (crowd.length) {
+      spread(crowd)
+      for (const q of crowd) write(q.el, q.x, q.y)
     }
   })
   return null

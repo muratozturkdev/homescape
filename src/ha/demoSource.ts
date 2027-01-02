@@ -1,3 +1,5 @@
+import { demoPower } from '@/demo/energy'
+import { demoHistory } from '@/demo/history'
 import type { Entities, HaSnapshot, HaSource, HassEntity } from './types'
 
 /*
@@ -55,8 +57,8 @@ export function createDemoSource(snapshot: HaSnapshot): HaSource {
     for (const [id, e] of Object.entries(entities)) if (!extraIds.has(id) && !(id in next)) next[id] = e
     extraIds = new Set(extras.map((e) => e.entity_id))
     entities = next
+    settle()
   }
-  applyExtras()
   const onExtras = () => {
     applyExtras()
     emit()
@@ -74,6 +76,12 @@ export function createDemoSource(snapshot: HaSnapshot): HaSource {
     }
     entities = { ...entities, [id]: next }
   }
+
+  /** The sample home's power sensors follow what is switched on */
+  const settle = () => {
+    for (const [id, w] of demoPower(entities)) if (entities[id]?.state !== String(w)) patch(id, String(w))
+  }
+  applyExtras()
 
   const apply = (domain: string, service: string, data: Data) => {
     for (const id of ids(data)) {
@@ -127,7 +135,7 @@ export function createDemoSource(snapshot: HaSnapshot): HaSource {
         const map: Record<string, string> = { alarm_arm_away: 'armed_away', alarm_arm_home: 'armed_home', alarm_arm_night: 'armed_night', alarm_arm_vacation: 'armed_vacation', alarm_arm_custom_bypass: 'armed_custom_bypass', alarm_disarm: 'disarmed', alarm_trigger: 'triggered' }
         if (map[service]) patch(id, map[service])
       } else if (domain === 'vacuum') {
-        const map: Record<string, string> = { start: 'cleaning', pause: 'paused', return_to_base: 'docked', stop: 'idle' }
+        const map: Record<string, string> = { start: 'cleaning', clean_area: 'cleaning', pause: 'paused', return_to_base: 'docked', stop: 'idle' }
         if (map[service]) patch(id, map[service])
       } else if (domain === 'humidifier' && service === 'set_mode') {
         patch(id, undefined, { mode: data.mode })
@@ -163,6 +171,7 @@ export function createDemoSource(snapshot: HaSnapshot): HaSource {
         // unknown service: ignore
       }
     }
+    settle()
     emit()
   }
 
@@ -200,6 +209,10 @@ export function createDemoSource(snapshot: HaSnapshot): HaSource {
     inject(e) {
       entities = { ...entities, [e.entity_id]: e }
       emit()
+    },
+    async history(id, from, attribute) {
+      const e = entities[id]
+      return e ? demoHistory(e, from, attribute) : []
     },
     async registry() {
       return {

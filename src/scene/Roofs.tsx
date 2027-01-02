@@ -108,6 +108,7 @@ export function Roofs() {
   const pref = useView((s) => s.roof)
   const plan = useView((s) => s.plan)
   const fps = useView((s) => s.fps)
+  const energy = useView((s) => s.energy)
   const lower = useView((s) => s.lowerFloors)
   const focus = useView((s) => s.focus)
   // A flat (apartment mode) has no roof: the roofs stay lifted and hidden, the walls are never "covered"
@@ -137,9 +138,9 @@ export function Roofs() {
       let want = false
       if (pref !== 'off' && drawn && !flat) {
         // Exposed roofs of lower floors (garage) follow the same rule: they lift when zooming in
-        if (fps || pref === 'on') want = true
+        if (fps || (pref === 'on' && !energy)) want = true
         // Lifts when zooming in (threshold: the home's diagonal; 15% hysteresis on the way back, so it does not flicker)
-        else if (mode === 'view' && !plan && focus.kind === 'house' && !selected) want = !near.current
+        else if (mode === 'view' && !plan && !energy && focus.kind === 'house' && !selected) want = !near.current
       }
       const a0 = alpha.current.get(en.id)
       const a = a0 == null ? (want ? 1 : 0) : Math.max(0, Math.min(1, a0 + (want ? 1 : -1) * dt * 2.5))

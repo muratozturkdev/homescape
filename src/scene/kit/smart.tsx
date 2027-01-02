@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { deviceClass, domainOf, isActive, num } from '@/ha/derive'
 import { currentLang, formatNumber } from '@/i18n'
 import { WALL_H } from '@/model/geometry'
-import { markShadows } from '../frame'
+import { ambientShadow, markShadows } from '../frame'
 import { Airflow, Glow, Mist, MusicNotes, Ripple, Spin, useAmbient, useLitMaterial } from './effects'
 import { C } from './palette'
 import { Ball, Box, Cyl, mat, rng } from './primitives'
@@ -1570,7 +1570,7 @@ function Printer3d({ v, printing }: P & { printing: boolean }) {
     g.position.y = BED + layer
     h.position.x = Math.sin(t * 2.3) * 0.022
     b.position.z = Math.cos(t * 1.9) * 0.022
-    markShadows(1)
+    ambientShadow()
   })
   return (
     <group>

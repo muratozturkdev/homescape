@@ -121,10 +121,13 @@ interface ViewState {
   fps: boolean
   /** Whether the dashboard (control panel) is open (ui/Dashboard.tsx) */
   dashboard: boolean
+  /** Energy view: power flows in the home (scene/EnergyFlow.tsx). Not remembered. */
+  energy: boolean
   /** Latest framing request for CameraRig to carry out; nonce increases with every request */
   focus: FocusTarget
   nonce: number
   setPlan: (plan: boolean) => void
+  setEnergy: (on: boolean) => void
   setPanKey: (on: boolean) => void
   setRotateKey: (on: boolean) => void
   setLeftDrag: (mode: LeftDrag) => void
@@ -163,6 +166,7 @@ export const useView = create<ViewState>()((set, get) => ({
   lite: readPref(LITE_KEY) === '1',
   fps: false,
   dashboard: false,
+  energy: false,
   focus: { kind: 'house' },
   nonce: 0,
   setPlan: (plan) => set({ plan, nonce: get().nonce + 1 }),
@@ -208,6 +212,13 @@ export const useView = create<ViewState>()((set, get) => ({
   setRoofStyle: (homeId, style) => {
     writePref(ROOF_STYLE_KEY, JSON.stringify({ ...parseRoofStyle(readOwnPref(ROOF_STYLE_KEY)), [homeId]: style }))
     set({ roofStyle: { ...get().roofStyle, [homeId]: style } })
+  },
+  setEnergy: (energy) => {
+    if (!energy) return set({ energy, nonce: get().nonce + 1 })
+    // A look at the whole home: nothing selected, seen from outside
+    useLayout.getState().setMode('view')
+    useLayout.getState().select(null)
+    set({ energy, fps: false, dashboard: false, focus: { kind: 'house' }, nonce: get().nonce + 1 })
   },
   setFps: (fps) => set({ fps, ...(fps ? { plan: false, dashboard: false } : { nonce: get().nonce + 1 }) }),
   setDashboard: (dashboard) => set({ dashboard }),

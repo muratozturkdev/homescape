@@ -9,7 +9,7 @@ import { GARAGE_DOOR, gardenLightDimensions, gardenLightScale, regularTreeScale 
 import { APERTURE_INSET, WALL_CUT_H, WALL_H, WALL_INNER_H, WALL_T } from '@/model/geometry'
 import { U_FLIGHT, U_GAP, U_LANDING, U_SIZE, wallSides } from '@/model/stairs'
 import { roofView, useView } from '../camera'
-import { markShadows } from '../frame'
+import { ambientShadow, markShadows } from '../frame'
 import { Glow, Mist, Spin, useAmbient, useEased, useLitMaterial } from './effects'
 import { C } from './palette'
 import { Ball, Box, Cyl, mat, rng } from './primitives'
@@ -738,8 +738,8 @@ export function LawnMower({ v }: P) {
     if (!mowing && g.position.distanceTo(MOWER_DOCK) < 0.25) yaw = MOWER_DOCK_YAW
     else if (dx * dx + dz * dz > 1e-8) yaw = Math.atan2(dx, dz)
     g.rotation.y += angleDiff(yaw, g.rotation.y) * Math.min(1, step * 4)
-    markShadows(1)
-    if (!mowing) state.invalidate()
+    if (mowing) ambientShadow()
+    else markShadows(1)
   })
   const docked = !mowing && v.state !== 'returning'
   const dockLed = useLitMaterial('#5a5f70', v.bound && !v.unavailable && docked, C.ok, 1, 2.4)

@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { activeLevel, useLayout } from '@/model/layoutStore'
 import { dropDepth } from '@/model/apartment'
 import { usePanel } from '@/ui/panelState'
+import { energyFrame } from './energyMap'
 import { cameraApi, homeFlight, registerControls, useView } from './camera'
 
 function apply() {
@@ -17,6 +18,7 @@ function apply() {
     // A room on a flat's street is framed down there (model/apartment.ts)
     if (room) return cameraApi.frame([room], 0.6, -dropDepth(s.layout, level, room))
   }
+  if (useView.getState().energy && s.mode === 'view' && s.layout) return cameraApi.frame(energyFrame(s.layout, level), 1)
   cameraApi.frame(level.rooms, 0.4)
 }
 
